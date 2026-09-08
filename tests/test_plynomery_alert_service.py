@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from moduly.mereni.plynomery.alerting.service import _rule_matches_event
+from moduly.mereni.plynomery.alerting.service import _build_html_body, _rule_matches_event
 from moduly.mereni.plynomery.plynomery_events import EVENT_LONG_HIGH_USAGE
 
 
@@ -54,3 +55,24 @@ def test_rule_matches_event_duration_threshold_is_inclusive():
         event=_event(duration_minutes=30),
         alert_state="ACTIVE_THRESHOLD",
     )
+
+
+def test_alert_email_formats_naive_event_times_without_utc_shift():
+    body = _build_html_body(
+        [
+            {
+                "rule_name": "High usage",
+                "identifikace": "G_P1",
+                "event_type": EVENT_LONG_HIGH_USAGE,
+                "severity": "LOW",
+                "start_time": datetime.datetime(2026, 4, 13, 8, 15, 0),
+                "end_time": datetime.datetime(2026, 4, 13, 9, 15, 0),
+                "duration_minutes": 60,
+                "alert_state": "ACTIVE_THRESHOLD",
+            }
+        ]
+    )
+
+    assert "13.04.2026 08:15" in body
+    assert "13.04.2026 09:15" in body
+    assert "13.04.2026 10:15" not in body

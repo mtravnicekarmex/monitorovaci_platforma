@@ -32,6 +32,7 @@ def test_build_candidate_matches_generic_outlier_rule():
         threshold_delta=12.0,
         current_objem=120.0,
         baseline_objem=85.0,
+        review_status="PENDING",
     )
 
     candidate = outlier_notifications._build_candidate(rule=rule, review=review)
@@ -66,6 +67,7 @@ def test_build_candidate_rejects_rule_for_other_event_type():
         threshold_delta=12.0,
         current_objem=120.0,
         baseline_objem=85.0,
+        review_status="PENDING",
     )
 
     assert outlier_notifications._build_candidate(rule=rule, review=review) is None
@@ -91,3 +93,5 @@ def test_build_html_body_contains_rule_and_severity():
     assert "A_V1" in body
     assert "HIGH" in body
     assert "35.000" in body
+    assert "13.04.2026 08:15" in body
+    assert "13.04.2026 10:15" not in body

@@ -91,3 +91,5 @@ def test_build_html_body_contains_rule_and_severity():
     assert "P1" in body
     assert "HIGH" in body
     assert "35.000" in body
+    assert "13.04.2026 08:15" in body
+    assert "13.04.2026 10:15" not in body

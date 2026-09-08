@@ -371,7 +371,7 @@ def _build_subject(items: list[dict[str, object]]) -> str:
 
 
 def _build_html_body(items: list[dict[str, object]]) -> str:
-    generated_at = _format_datetime(_to_local_time(utc_now_naive()))
+    generated_at = _format_datetime(utc_now_naive(), naive_is_utc=True)
     rows: list[str] = []
     for item in items:
         rows.append(
@@ -408,11 +408,15 @@ def _build_html_body(items: list[dict[str, object]]) -> str:
     )
 
 
-def _format_datetime(value: object) -> str:
+def _format_datetime(value: object, *, naive_is_utc: bool = False) -> str:
     if value is None:
         return "-"
     if isinstance(value, datetime.datetime):
-        return _to_local_time(value).strftime("%d.%m.%Y %H:%M")
+        if naive_is_utc:
+            return _to_local_time(value).strftime("%d.%m.%Y %H:%M")
+        if value.tzinfo is None or value.utcoffset() is None:
+            return value.strftime("%d.%m.%Y %H:%M")
+        return value.astimezone(LOCAL_TIMEZONE).strftime("%d.%m.%Y %H:%M")
     return str(value)
 
 

@@ -1113,10 +1113,12 @@ def test_leaflet_map_html_accepts_absolute_image_endpoint_without_token():
     assert "Bearer" not in html
 
 
-def test_leaflet_map_html_supports_mobile_device_location():
+def test_leaflet_map_html_supports_device_location_control():
     html = build_leaflet_map_html({"layers": []})
 
     assert "map-location-control" in html
+    assert ".map-location-control {\n      display: block;" in html
+    assert ".map-location-control {\n      display: none;" not in html
     assert 'window.matchMedia("(max-width: 720px)")' in html
     assert "navigator.geolocation" in html
     assert "map.locate({" in html

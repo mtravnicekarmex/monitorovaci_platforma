@@ -312,7 +312,7 @@ def build_leaflet_map_html(
       background: #ffffff;
     }}
     .map-location-control {{
-      display: none;
+      display: block;
     }}
     .map-location-control a.is-locating {{
       color: #2563eb;
@@ -695,9 +695,6 @@ def build_leaflet_map_html(
       .map-location-control a {{
         width: 44px;
         height: 44px;
-      }}
-      .map-location-control {{
-        display: block;
       }}
       .map-photo-lightbox {{
         padding: 12px;

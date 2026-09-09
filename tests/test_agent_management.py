@@ -78,7 +78,21 @@ def test_agent_management_overview_projects_safe_agent_activity(monkeypatch, tmp
     assert rows["external_health"].summary["state_source_connected"] is False
     assert rows["external_health"].summary["auto_import_enabled"] is True
     assert "remote_agent_audit_file_missing" in rows["external_health"].evidence_gaps
-    assert rows["database_availability"].summary == {
+    assert rows["external_health"].summary.items() >= {
+        "audit_source": "file",
+        "auto_import_enabled": True,
+        "endpoint_count": 9,
+        "managed_from_dashboard": False,
+        "state_source_connected": False,
+    }.items()
+    assert rows["external_health"].summary["status_explanation"] == (
+        "Dashboard nema posledni audit JSON ze vzdalene dohledove stanice."
+    )
+    assert rows["external_health"].summary["recommended_action"] == (
+        "Na dohledove stanici over Scheduled Task exportu a sdilenou slozku "
+        "incoming."
+    )
+    assert rows["database_availability"].summary.items() >= {
         "contract_version": 1,
         "delivered_event_count_24h": 0,
         "pending_event_count": 0,
@@ -86,9 +100,13 @@ def test_agent_management_overview_projects_safe_agent_activity(monkeypatch, tmp
         "service_count": 2,
         "stale_service_count": 0,
         "unavailable_service_count": 0,
-    }
+    }.items()
+    assert "status_explanation" in rows["database_availability"].summary
+    assert "recommended_action" in rows["database_availability"].summary
     assert rows["scheduler_metrics"].summary["job_count"] == 51
     assert rows["scheduler_metrics"].summary["error_job_count"] == 2
+    assert "status_explanation" in rows["scheduler_metrics"].summary
+    assert "recommended_action" in rows["scheduler_metrics"].summary
 
 
 def test_agent_management_reads_sanitized_remote_agent_audit(monkeypatch, tmp_path):
@@ -171,6 +189,13 @@ def test_agent_management_reads_sanitized_remote_agent_audit(monkeypatch, tmp_pa
     assert remote.summary["latest_transport_failure_count"] == 0
     assert remote.summary["active_state_count"] == 1
     assert remote.summary["delivery_enabled"] is True
+    assert remote.summary["status_explanation"] == (
+        "Agent eviduje aktivni incident ve stinovem incident store."
+    )
+    assert remote.summary["recommended_action"] == (
+        "Otevri incident state na dohledove stanici a oprav sluzbu uvedenou "
+        "v aktivnim incidentu."
+    )
     assert "heartbeat_transition_history_not_persisted" in remote.evidence_gaps
 
 
@@ -228,6 +253,12 @@ def test_agent_management_auto_imports_latest_remote_audit(monkeypatch, tmp_path
     assert remote.state_age_seconds == 60.0
     assert remote.summary["state_source_connected"] is True
     assert remote.summary["latest_heartbeat_status"] == "healthy"
+    assert remote.summary["status_explanation"] == (
+        "Agent exportuje cerstvy audit a posledni cyklus nehlasi problem."
+    )
+    assert remote.summary["recommended_action"] == (
+        "Bez zasahu; pokracuj v beznem dohledu."
+    )
     assert stored_payload["captured_at"] == "2026-09-09T08:29:00+00:00"
 
 

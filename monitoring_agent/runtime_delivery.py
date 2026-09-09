@@ -269,53 +269,213 @@ def _render_runtime_delivery_report(
     generated_at: datetime,
 ) -> str:
     state = snapshot.state_by_key().get(item.incident_key)
+    diagnosis = _incident_operator_diagnosis(item, state)
     state_lines = [
-        "Incident state: not present in current state snapshot.",
+        "Current incident state: not present in current state snapshot",
     ]
     if state is not None:
         state_lines = [
-            f"Incident state status: {state.status}",
+            f"Current incident state: {state.status}",
             f"Severity: {state.severity}",
-            f"Last reason: {state.last_reason}",
+            f"Subject: {state.subject}",
+            f"Kind: {state.kind}",
+            f"Last reason: {state.last_reason or '-'}",
+            f"Opened at: {_format_runtime_datetime(state.opened_at)}",
+            f"Recovered at: {_format_runtime_datetime(state.recovered_at)}",
+            f"Last observed at: {_format_runtime_datetime(state.last_observed_at)}",
+            f"Last cycle sequence: {state.last_cycle_sequence or '-'}",
             f"Failure count: {state.failure_count}",
             f"Recovery count: {state.recovery_count}",
             f"Occurrence count: {state.occurrence_count}",
-            (
-                "Last observed at: "
-                f"{state.last_observed_at.astimezone(timezone.utc).isoformat()}"
-            ),
         ]
     outbox_counts = _outbox_counts(snapshot)
     return "\n".join(
         [
-            "# Monitoring agent automatic TEST delivery",
+            "Monitoring agent event report",
+            "=============================",
             "",
             f"Generated at: {generated_at.astimezone(timezone.utc).isoformat()}",
             f"Incident key: {item.incident_key}",
             f"Action: {item.action}",
             f"Report reference: {item.report_reference}",
-            f"Idempotency key: {item.idempotency_key}",
             "",
-            "## Current incident facts",
+            "Co se stalo",
+            "------------",
+            diagnosis["what_happened"],
+            "",
+            "Co je potreba opravit",
+            "----------------------",
+            diagnosis["what_to_fix"],
+            "",
+            "Proc agent poslal alert",
+            "-----------------------",
+            diagnosis["why_alerted"],
+            "",
+            "Current incident facts",
+            "----------------------",
             *state_lines,
             "",
-            "## Outbox counts before delivery",
+            "Outbox counts before delivery",
+            "-----------------------------",
             (
                 "pending={pending}, in_progress={in_progress}, sent={sent}, "
                 "dead_letter={dead_letter}"
             ).format(**outbox_counts),
             "",
-            "## Safety boundary",
-            "This is automatic TEST delivery only.",
-            "The recipient is DELIVERY_TEST_RECIPIENT.",
-            "Legacy scheduler alerts remain authoritative.",
-            (
-                "No production recipient, alert replacement, process control, "
-                "remediation, or suppression is authorized."
-            ),
-            "",
         ]
     )
+
+
+def _incident_operator_diagnosis(
+    item: OutboxItem,
+    state: object | None,
+) -> dict[str, str]:
+    subject = getattr(state, "subject", None) or _subject_from_incident_key(
+        item.incident_key
+    )
+    kind = getattr(state, "kind", None) or _kind_from_incident_key(item.incident_key)
+    reason = getattr(state, "last_reason", None) or "not_available"
+    action = item.action
+
+    return {
+        "what_happened": _incident_what_happened(
+            action=action,
+            kind=str(kind),
+            subject=str(subject),
+            reason=str(reason),
+        ),
+        "what_to_fix": _incident_what_to_fix(
+            kind=str(kind),
+            subject=str(subject),
+            reason=str(reason),
+        ),
+        "why_alerted": _incident_why_alerted(action=action, reason=str(reason)),
+    }
+
+
+def _incident_what_happened(
+    *,
+    action: str,
+    kind: str,
+    subject: str,
+    reason: str,
+) -> str:
+    action_text = {
+        "opened": "Agent otevrel novy potvrzeny incident.",
+        "reopened": "Agent znovu otevrel drive vyreseny incident.",
+        "recovered": "Agent potvrdil obnovu sluzby.",
+    }.get(action, f"Agent zaznamenal akci incidentu: {action}.")
+    if action == "recovered":
+        return f"{action_text} Dotcena oblast: {subject}."
+    if kind == "endpoint":
+        return (
+            f"{action_text} Kontrola '{subject}' opakovane nevysla v poradku. "
+            f"Posledni duvod: {_human_reason(reason)}."
+        )
+    if kind == "target_wide":
+        return (
+            f"{action_text} Vice sledovanych facade endpointu ma transportni "
+            f"selhani. Posledni duvod: {_human_reason(reason)}."
+        )
+    if kind == "observer":
+        return (
+            f"{action_text} Problem je na strane dohledoveho agenta nebo jeho "
+            f"pristupu k monitoring facade. Posledni duvod: {_human_reason(reason)}."
+        )
+    if kind == "blind_spot":
+        return (
+            f"{action_text} Agent nema cerstvy dokonceny kontrolni cyklus. "
+            f"Posledni duvod: {_human_reason(reason)}."
+        )
+    return f"{action_text} Dotcena oblast: {subject}. Posledni duvod: {_human_reason(reason)}."
+
+
+def _incident_what_to_fix(*, kind: str, subject: str, reason: str) -> str:
+    if kind == "endpoint":
+        if subject == "system_scheduler":
+            return (
+                "Zkontroluj Scheduler Health v hlavnim dashboardu a oprav konkretni "
+                "job nebo scheduler krok, ktery drzi endpoint ve stavu degraded/error."
+            )
+        if subject == "system_database":
+            return (
+                "Zkontroluj dostupnost PostgreSQL/MSSQL a stav databazove health "
+                "facade na hlavni stanici."
+            )
+        if subject == "system_runtime":
+            return (
+                "Zkontroluj runtime hlavni aplikace, proces scheduleru/API a jejich "
+                "health endpointy."
+            )
+        if subject == "system_proxy":
+            return "Zkontroluj proxy/Caddy vrstvu a pruchod requestu na backend."
+        if subject == "external_web":
+            return "Zkontroluj verejnou dostupnost webu z dohledove stanice."
+        if subject in {"live", "ready"}:
+            return "Zkontroluj FastAPI health endpoint a dostupnost aplikace."
+        return f"Zkontroluj sledovany endpoint '{subject}' a jeho health detail."
+    if kind == "target_wide":
+        return (
+            "Zkontroluj sitovou dostupnost hlavni stanice, proxy/Caddy, FastAPI a "
+            "monitoring facade; selhani vypada sirsi nez jeden endpoint."
+        )
+    if kind == "observer":
+        return (
+            "Zkontroluj konfiguraci dohledoveho agenta, bearer pristup k facade, "
+            "cas systemu a dostupnost hlavni stanice z dohledove stanice."
+        )
+    if kind == "blind_spot":
+        return (
+            "Zkontroluj, ze Scheduled Task MonitoringAgentTest bezi a agent zapisuje "
+            "dokoncene cykly do sveho state store."
+        )
+    if reason.startswith("endpoint_payload_status:"):
+        return "Oprav stav sluzby, ktera vraci varovny nebo chybovy payload status."
+    return "Zkontroluj detail incidentu ve state store a navazujici dashboard health detail."
+
+
+def _incident_why_alerted(*, action: str, reason: str) -> str:
+    if action == "recovered":
+        return "Incident splnil recovery prah a agent posila informaci o obnoveni."
+    if reason == "recovery_confirmation_pending":
+        return "Agent ceka na dostatek zdravych cyklu pro potvrzeni obnovy."
+    return (
+        "Incident splnil potvrzovaci pravidla stinoveho incident enginu. "
+        f"Normalizovany duvod: {reason}."
+    )
+
+
+def _human_reason(reason: str) -> str:
+    if reason.startswith("endpoint_payload_status:"):
+        status = reason.split(":", 1)[1] or "unknown"
+        return f"endpoint vratil payload status '{status}'"
+    if reason == "endpoint_retryable_transport_failure":
+        return "HTTP kontrola selhala transportne i po retry"
+    if reason == "all_facade_endpoints_retryable_transport_failure":
+        return "vsechny facade endpointy mely retryable transportni selhani"
+    if reason.startswith("facade_contract_or_authentication_failure:"):
+        return "facade vratila neplatny kontrakt nebo autentizace selhala"
+    if reason == "latest_cycle_stale":
+        return "posledni dokonceny cyklus je prilis stary"
+    if reason == "no_complete_cycle_observed":
+        return "agent zatim nema dokonceny cyklus"
+    if reason == "recovery_confirmed":
+        return "obnova byla potvrzena"
+    if reason == "not_available":
+        return "detailni duvod neni v aktualnim snapshotu dostupny"
+    return reason
+
+
+def _subject_from_incident_key(incident_key: str) -> str:
+    if ":" not in incident_key:
+        return incident_key
+    return incident_key.split(":", 1)[1]
+
+
+def _kind_from_incident_key(incident_key: str) -> str:
+    if ":" not in incident_key:
+        return "unknown"
+    return incident_key.split(":", 1)[0]
 
 
 def _outbox_counts(snapshot: IncidentStoreSnapshot) -> dict[str, int]:
@@ -326,6 +486,12 @@ def _outbox_counts(snapshot: IncidentStoreSnapshot) -> dict[str, int]:
         "sent": counts[OUTBOX_SENT],
         "dead_letter": counts[OUTBOX_DEAD_LETTER],
     }
+
+
+def _format_runtime_datetime(value: datetime | None) -> str:
+    if value is None:
+        return "-"
+    return value.astimezone(timezone.utc).isoformat()
 
 
 def _aggregate_result_status(results: tuple[DeliveryAttemptResult, ...]) -> str:

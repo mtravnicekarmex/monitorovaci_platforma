@@ -148,7 +148,31 @@ def _remote_observer_agent(
             state_updated_at=None,
             state_age_seconds=None,
             stale_after_seconds=REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS,
-            summary=base_summary,
+            summary={
+                **base_summary,
+                "status_explanation": _remote_status_explanation(
+                    heartbeat_status=None,
+                    transport_failure_count=None,
+                    active_state_count=None,
+                    outbox_pending_count=None,
+                    state_age_seconds=None,
+                    evidence_gaps=[
+                        *extra_evidence_gaps,
+                        "remote_agent_audit_file_missing",
+                    ],
+                ),
+                "recommended_action": _remote_recommended_action(
+                    heartbeat_status=None,
+                    transport_failure_count=None,
+                    active_state_count=None,
+                    outbox_pending_count=None,
+                    state_age_seconds=None,
+                    evidence_gaps=[
+                        *extra_evidence_gaps,
+                        "remote_agent_audit_file_missing",
+                    ],
+                ),
+            },
             evidence_gaps=[
                 *extra_evidence_gaps,
                 "remote_agent_audit_file_missing",
@@ -161,7 +185,31 @@ def _remote_observer_agent(
             state_updated_at=None,
             state_age_seconds=None,
             stale_after_seconds=REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS,
-            summary=base_summary,
+            summary={
+                **base_summary,
+                "status_explanation": _remote_status_explanation(
+                    heartbeat_status=None,
+                    transport_failure_count=None,
+                    active_state_count=None,
+                    outbox_pending_count=None,
+                    state_age_seconds=None,
+                    evidence_gaps=[
+                        *extra_evidence_gaps,
+                        "remote_agent_audit_file_invalid",
+                    ],
+                ),
+                "recommended_action": _remote_recommended_action(
+                    heartbeat_status=None,
+                    transport_failure_count=None,
+                    active_state_count=None,
+                    outbox_pending_count=None,
+                    state_age_seconds=None,
+                    evidence_gaps=[
+                        *extra_evidence_gaps,
+                        "remote_agent_audit_file_invalid",
+                    ],
+                ),
+            },
             evidence_gaps=[
                 *extra_evidence_gaps,
                 "remote_agent_audit_file_invalid",
@@ -205,6 +253,22 @@ def _remote_observer_agent(
     summary = {
         **base_summary,
         "state_source_connected": True,
+        "status_explanation": _remote_status_explanation(
+            heartbeat_status=heartbeat_status,
+            transport_failure_count=transport_failure_count,
+            active_state_count=active_state_count,
+            outbox_pending_count=outbox_pending_count,
+            state_age_seconds=state_age_seconds,
+            evidence_gaps=evidence_gaps,
+        ),
+        "recommended_action": _remote_recommended_action(
+            heartbeat_status=heartbeat_status,
+            transport_failure_count=transport_failure_count,
+            active_state_count=active_state_count,
+            outbox_pending_count=outbox_pending_count,
+            state_age_seconds=state_age_seconds,
+            evidence_gaps=evidence_gaps,
+        ),
         "audit_contract_version": audit.get("audit_contract_version"),
         "endpoint_count": endpoint_count,
         "endpoint_set_version": configuration.get("endpoint_set_version"),
@@ -405,6 +469,8 @@ def _database_availability_agent() -> AdminMonitoringAgentRecord:
         ),
         summary={
             "contract_version": snapshot.contract_version,
+            "status_explanation": _database_status_explanation(snapshot),
+            "recommended_action": _database_recommended_action(snapshot),
             "delivered_event_count_24h": snapshot.delivered_event_count_24h,
             "pending_event_count": snapshot.pending_event_count,
             "recent_transition_count": snapshot.recent_transition_count,
@@ -437,6 +503,8 @@ def _scheduler_metrics_agent() -> AdminMonitoringAgentRecord:
         activity="Cte lokalni JSON metriky scheduleru a publikuje agregaty jobu.",
         summary={
             "contract_version": snapshot.contract_version,
+            "status_explanation": _scheduler_status_explanation(snapshot),
+            "recommended_action": _scheduler_recommended_action(snapshot),
             "degraded_job_count": snapshot.degraded_job_count,
             "error_job_count": snapshot.error_job_count,
             "failure_count_24h": snapshot.failure_count_24h,
@@ -461,3 +529,115 @@ def _overall_status(agents: list[AdminMonitoringAgentRecord]) -> str:
         statuses,
         key=lambda status: STATUS_ORDER.get(status, STATUS_ORDER["error"]),
     )
+
+
+def _remote_status_explanation(
+        *,
+        heartbeat_status: str | None,
+        transport_failure_count: int | None,
+        active_state_count: int | None,
+        outbox_pending_count: int | None,
+        state_age_seconds: float | None,
+        evidence_gaps: list[str],
+) -> str:
+    if "remote_agent_audit_file_missing" in evidence_gaps:
+        return "Dashboard nema posledni audit JSON ze vzdalene dohledove stanice."
+    if "remote_agent_audit_file_invalid" in evidence_gaps:
+        return "Dashboard nasel audit JSON, ale soubor neodpovida podporovanemu kontraktu."
+    if "remote_agent_audit_auto_import_failed" in evidence_gaps:
+        return "Automaticky import noveho auditu selhal; dashboard muze ukazovat starsi stav."
+    if state_age_seconds is None:
+        return "Cas posledniho auditu neni znamy."
+    if state_age_seconds > REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS:
+        return "Audit ze vzdalene stanice je starsi nez povoleny limit."
+    if heartbeat_status != "healthy":
+        return "Posledni cyklus vzdaleneho agenta neni plne zdravy."
+    if transport_failure_count not in (0, None):
+        return "V poslednim cyklu selhala alespon jedna HTTP kontrola."
+    if active_state_count not in (0, None):
+        return "Agent eviduje aktivni incident ve stinovem incident store."
+    if outbox_pending_count not in (0, None):
+        return "Agent ma pripraveny testovaci alert, ktery jeste nebyl dorucen nebo preskocen."
+    return "Agent exportuje cerstvy audit a posledni cyklus nehlasi problem."
+
+
+def _remote_recommended_action(
+        *,
+        heartbeat_status: str | None,
+        transport_failure_count: int | None,
+        active_state_count: int | None,
+        outbox_pending_count: int | None,
+        state_age_seconds: float | None,
+        evidence_gaps: list[str],
+) -> str:
+    if "remote_agent_audit_file_missing" in evidence_gaps:
+        return "Na dohledove stanici over Scheduled Task exportu a sdilenou slozku incoming."
+    if "remote_agent_audit_file_invalid" in evidence_gaps:
+        return "Vygeneruj audit znovu prikazem --audit-state a zkontroluj verzi kontraktu 8."
+    if "remote_agent_audit_auto_import_failed" in evidence_gaps:
+        return "Zkontroluj prava zapisu do data/monitoring_agents a validitu souboru v incoming."
+    if state_age_seconds is None:
+        return "Zkontroluj, ze exportni skript pridava captured_at."
+    if state_age_seconds > REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS:
+        return "Over, ze Scheduled Task MonitoringAgentAuditExport bezi kazdych 5 minut a konci kodem 0."
+    if heartbeat_status != "healthy" or transport_failure_count not in (0, None):
+        return "Na dohledove stanici spust --audit-state a z detailniho stavu urci selhavajici endpoint."
+    if active_state_count not in (0, None):
+        return "Otevri incident state na dohledove stanici a oprav sluzbu uvedenou v aktivnim incidentu."
+    if outbox_pending_count not in (0, None):
+        return "Zkontroluj test delivery konfiguraci a outbox; pending polozku bud doruc, nebo operator-skipni."
+    return "Bez zasahu; pokracuj v beznem dohledu."
+
+
+def _database_status_explanation(snapshot: object) -> str:
+    if snapshot.status == "unavailable":
+        return "Lokalni agent nenasel zdrojovy SQLite stav dostupnosti databazi."
+    if snapshot.status == "error":
+        return "Lokalni agent nedokazal zdroj dostupnosti bezpecne nacist."
+    if snapshot.unavailable_service_count:
+        return "Jedna nebo vice databazovych sluzeb je aktualne nedostupna."
+    if snapshot.stale_service_count:
+        return "Jedna nebo vice databazovych sluzeb nema cerstvy check."
+    if snapshot.pending_event_count:
+        return "Existuji nedorucene udalosti dostupnosti databazi."
+    return "PostgreSQL/MSSQL dostupnost je podle lokalniho agenta v poradku."
+
+
+def _database_recommended_action(snapshot: object) -> str:
+    if snapshot.status in {"unavailable", "error"}:
+        return "Over lokalni SQLite store dostupnosti databazi a stav scheduleru, ktery ho plni."
+    if snapshot.unavailable_service_count:
+        return "Zkontroluj pripojeni k nedostupne databazi a navazujici scheduler alert."
+    if snapshot.stale_service_count:
+        return "Over, ze scheduler stale zapisuje kontroly dostupnosti databazi."
+    if snapshot.pending_event_count:
+        return "Zkontroluj frontu udalosti dostupnosti a duvod nedoruceni."
+    return "Bez zasahu."
+
+
+def _scheduler_status_explanation(snapshot: object) -> str:
+    if snapshot.status == "unavailable":
+        return "Lokalni agent nenasel scheduler metrics JSON."
+    if snapshot.status == "error":
+        return "Lokalni agent nedokazal scheduler metrics JSON bezpecne nacist."
+    if not snapshot.scheduler_running:
+        return "Scheduler heartbeat neni aktivni."
+    if snapshot.error_job_count:
+        return "Jeden nebo vice scheduler jobu je v chybovem stavu."
+    if snapshot.degraded_job_count:
+        return "Jeden nebo vice scheduler jobu ma varovny stav."
+    if snapshot.failure_count_24h:
+        return "Za poslednich 24 hodin jsou evidovana selhani jobu."
+    return "Scheduler metriky jsou podle lokalniho agenta v poradku."
+
+
+def _scheduler_recommended_action(snapshot: object) -> str:
+    if snapshot.status in {"unavailable", "error"}:
+        return "Over existenci a format scheduler_metrics.json a zapis heartbeat."
+    if not snapshot.scheduler_running:
+        return "Zkontroluj proces scheduleru a spusteni hlavni sluzby."
+    if snapshot.error_job_count or snapshot.failure_count_24h:
+        return "Otevri detail Scheduler Health a oprav konkretni chybujici job."
+    if snapshot.degraded_job_count:
+        return "Zkontroluj joby ve varovnem stavu v detailu scheduleru."
+    return "Bez zasahu."

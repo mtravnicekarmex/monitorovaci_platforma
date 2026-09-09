@@ -321,7 +321,15 @@ At the end of every substantive session:
   `2026-08-21T11:08:28.897356+00:00`. The remaining active state is still
   one `endpoint:system_scheduler` incident; if it later recovers, the first
   recovery outbox item is expected to be sent automatically to the configured
-  test recipient only.
+  test recipient only. On 2026-09-09 the local source improved controlled test
+  alert email presentation with explicit `ALERT OPENED` / `ALERT REOPENED` /
+  `ALERT RECOVERED` subject labels and a structured plain-text body; this was
+  presentation-only and did not add production recipients, provider execution,
+  remediation, process control, alert suppression, or legacy-alert replacement.
+  Standalone commit `694e1bc4b636ee6b41d2df0c0fa2c5ecb806324a` was pushed to
+  `master` for the supervision station update. Follow-up standalone commit
+  `d29a30de9f292140f63c3de8be926fa3f74bee11` adds operator diagnosis sections
+  to test alert emails.
   On 2026-09-09 the main dashboard gained an admin-only `Sprava agentu`
   overview for the remote observer plus the two local monitoring agents. The
   remote observer is connected only through sanitized audit-v8 file input at

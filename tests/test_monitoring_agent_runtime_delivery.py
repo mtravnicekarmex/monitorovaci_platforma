@@ -206,7 +206,19 @@ def test_runtime_delivery_sends_one_due_item_and_marks_sent(tmp_path):
     assert summary.state_changed is True
     assert len(FakeTransport.envelopes) == 1
     assert FakeTransport.envelopes[0].recipient == TEST_RECIPIENT
-    assert "automatic TEST delivery" in FakeTransport.envelopes[0].body_text
+    assert FakeTransport.envelopes[0].subject.startswith(
+        "[monitoring-agent-test] ALERT OPENED:"
+    )
+    assert "Summary" in FakeTransport.envelopes[0].body_text
+    assert "Details" in FakeTransport.envelopes[0].body_text
+    assert "Monitoring agent event report" in FakeTransport.envelopes[0].body_text
+    assert "Co se stalo" in FakeTransport.envelopes[0].body_text
+    assert "Co je potreba opravit" in FakeTransport.envelopes[0].body_text
+    assert "Proc agent poslal alert" in FakeTransport.envelopes[0].body_text
+    assert "Zkontroluj dostupnost PostgreSQL/MSSQL" in FakeTransport.envelopes[0].body_text
+    assert "Current incident facts" in FakeTransport.envelopes[0].body_text
+    assert "Outbox counts before delivery" in FakeTransport.envelopes[0].body_text
+    assert "Boundary" in FakeTransport.envelopes[0].body_text
     assert "placeholder-password" not in FakeTransport.envelopes[0].body_text
     assert TEST_RECIPIENT not in json.dumps(payload)
     outbox_statuses = {item.status for item in store.load().outbox_items}

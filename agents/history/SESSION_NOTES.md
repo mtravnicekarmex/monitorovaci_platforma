@@ -22,6 +22,59 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-09-09 - Agent overview and test alert email clarity improved
+
+- Dashboard/API state: `services/api/services/agent_management.py` now adds
+  human-readable `status_explanation` and `recommended_action` values to each
+  agent summary. The admin-only `Sprava agentu` page shows those values before
+  the technical metric table and labels each metric with a Czech operator name
+  plus a short meaning where available.
+- Email state: `monitoring_agent/runtime_delivery.py` now includes operator
+  sections `Co se stalo`, `Co je potreba opravit`, and
+  `Proc agent poslal alert` in automatic test delivery reports. The diagnosis
+  is derived only from sanitized incident kind, subject, action, and normalized
+  reason.
+- Boundary: this remains presentation and interpretation of already-sanitized
+  state. It adds no raw payload output, `.env` reads, new recipients, provider
+  execution, production delivery, remediation, process control, alert
+  suppression, or legacy-alert replacement.
+- Standalone deployment source: commit
+  `d29a30de9f292140f63c3de8be926fa3f74bee11` was pushed to
+  `https://github.com/mtravnicekarmex/monitoring-agent-0.8.1.git` on
+  2026-09-09 with the runtime e-mail diagnosis change and regenerated
+  manifest files.
+- Verification: agent-management, authorization, monitoring-agent delivery,
+  runtime-delivery, state-store, incidents, and reporting tests returned
+  `282 passed`; compileall passed for the touched service, dashboard, delivery,
+  and test files; standalone runtime_delivery compileall and e-mail diagnosis
+  smoke test passed; `git diff --check` returned only LF/CRLF normalization
+  warnings.
+### 2026-09-09 - Monitoring-agent test alert email format improved
+
+- Source state: `monitoring_agent/delivery.py` now builds clearer plain-text
+  test-delivery envelopes. Subjects use action labels such as
+  `ALERT OPENED`, `ALERT REOPENED`, and `ALERT RECOVERED`, and subject
+  truncation preserves readable content instead of replacing short subjects
+  with the body truncation marker.
+- Runtime email body state: `monitoring_agent/runtime_delivery.py` now renders
+  a structured operator report with summary, current incident facts, outbox
+  counts, and the existing safety boundary. It keeps plain text, no
+  attachments, no HTML dependency, and the same redaction/bounds behavior.
+- Boundary: the change affects only email presentation. It does not add
+  production recipients, new delivery channels, provider execution, target
+  mutation, remediation, process control, alert suppression, or legacy-alert
+  replacement.
+- Standalone deployment source: commit
+  `694e1bc4b636ee6b41d2df0c0fa2c5ecb806324a` was pushed to
+  `https://github.com/mtravnicekarmex/monitoring-agent-0.8.1.git` on
+  2026-09-09 with the same `delivery.py` / `runtime_delivery.py` changes and
+  regenerated `manifest.json` / `manifest.sha256`.
+- Verification: focused delivery/runtime-delivery tests returned `15 passed`;
+  the broader monitoring-agent delivery/state/incidents/reporting matrix
+  returned `131 passed`; standalone compileall for `delivery.py` and
+  `runtime_delivery.py` passed; standalone envelope smoke test passed;
+  `git diff --check` returned only LF/CRLF normalization warnings.
+
 ### 2026-09-09 - Dashboard agent-management overview connected to remote audit file
 
 - Source state: admin-only Streamlit page

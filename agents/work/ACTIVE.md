@@ -338,6 +338,29 @@
   `outbox_pending_count=0`. The remote row remained `degraded` because the
   audit itself reported `latest_heartbeat_status="degraded"` and
   `latest_transport_failure_count=1`.
+- Test alert email format update on 2026-09-09:
+  `monitoring_agent/delivery.py` now uses clear subject labels
+  `ALERT OPENED`, `ALERT REOPENED`, and `ALERT RECOVERED`, while preserving a
+  readable truncated subject. `monitoring_agent/runtime_delivery.py` now
+  renders a structured plain-text operator report with summary, current
+  incident facts, outbox counts, and the existing safety boundary. This is a
+  presentation-only change to controlled test delivery; no production
+  recipients, provider execution, remediation, process control, alert
+  suppression, or legacy-alert replacement is added. Verification returned
+  `15 passed` for focused delivery/runtime-delivery tests and `131 passed`
+  for the broader monitoring-agent delivery/state/incidents/reporting matrix.
+  Standalone commit `694e1bc4b636ee6b41d2df0c0fa2c5ecb806324a` was pushed to
+  `https://github.com/mtravnicekarmex/monitoring-agent-0.8.1.git`; the
+  supervision station can pull this commit before restarting/verifying
+  `MonitoringAgentTest`.
+- Operator clarity update on 2026-09-09: `Sprava agentu` now displays a plain
+  status explanation, a recommended operator step, and Czech metric labels with
+  short meanings. Runtime test alert emails now include `Co se stalo`,
+  `Co je potreba opravit`, and `Proc agent poslal alert`, derived from sanitized
+  incident state only. Verification returned `282 passed` for the relevant
+  dashboard/API and monitoring-agent matrix. Standalone commit
+  `d29a30de9f292140f63c3de8be926fa3f74bee11` was pushed for remote-station
+  pull/restart verification.
 - Priority: normal
 - Plan: `../plans/monitoring/SCHEDULER_MONITORING_AGENT_PLAN.md`
 - Runtime design:

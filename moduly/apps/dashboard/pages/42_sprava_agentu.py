@@ -42,6 +42,81 @@ KIND_LABELS = {
     "remote_observer": "Vzdaleny dohled",
 }
 
+SUMMARY_FIELD_LABELS = {
+    "active_state_count": "Aktivni incidenty",
+    "audit_contract_version": "Verze audit kontraktu",
+    "audit_source": "Zdroj auditu",
+    "auto_import_enabled": "Automaticky import",
+    "complete_cycle_count": "Dokoncene cykly",
+    "contract_version": "Verze kontraktu",
+    "cross_run_overlap_count": "Prekryv mezi behy",
+    "degraded_job_count": "Joby ve varovani",
+    "delivered_event_count_24h": "Dorucene udalosti za 24 h",
+    "delivery_enabled": "Test delivery povolena",
+    "endpoint_count": "Pocet kontrol",
+    "endpoint_set_version": "Verze sady kontrol",
+    "error_job_count": "Joby v chybe",
+    "failure_count_24h": "Selhani za 24 h",
+    "in_progress_cycle_count": "Rozpracovane cykly",
+    "incomplete_cycle_count": "Nedokoncene cykly",
+    "job_count": "Pocet jobu",
+    "latest_heartbeat_status": "Stav posledniho cyklu",
+    "latest_observation_count": "Kontroly v poslednim cyklu",
+    "latest_transport_failure_count": "Selhane HTTP kontroly",
+    "managed_from_dashboard": "Rizeno z dashboardu",
+    "outbox_dead_letter_count": "Odlozene alerty",
+    "outbox_pending_count": "Cekajici alerty",
+    "outbox_sent_count": "Odeslane test alerty",
+    "overlap_count": "Prekryv cyklu",
+    "pending_event_count": "Cekajici udalosti",
+    "poll_interval_seconds": "Interval kontroly",
+    "poll_jitter_seconds": "Jitter intervalu",
+    "process_run_reentry_count": "Opakovany vstup procesu",
+    "recent_transition_count": "Nedavne zmeny",
+    "scheduler_running": "Scheduler bezi",
+    "service_count": "Pocet sluzeb",
+    "shadow_incidents_mode": "Rezim incidentu",
+    "shadow_incidents_present": "Incident store dostupny",
+    "state_source_connected": "Zdroj stavu pripojen",
+    "stale_service_count": "Sluzby bez cerstveho checku",
+    "success_count_24h": "Uspesne behy za 24 h",
+    "unavailable_service_count": "Nedostupne sluzby",
+}
+
+SUMMARY_FIELD_DESCRIPTIONS = {
+    "active_state_count": "Pocet incidentu, ktere agent povazuje za stale aktivni.",
+    "auto_import_enabled": "Dashboard pred zobrazenim sam nacita nejnovejsi JSON z incoming slozky.",
+    "complete_cycle_count": "Kolik plnych kontrolnich cyklu agent dokoncil od zacatku aktualni evidence.",
+    "cross_run_overlap_count": "Prekryv kontrol mezi dvema behy procesu; nenulova hodnota znamena podezreni na soubeh.",
+    "degraded_job_count": "Joby, ktere nejsou v chybe, ale vyzaduji pozornost.",
+    "delivered_event_count_24h": "Kolik udalosti dostupnosti databazi bylo za poslednich 24 hodin doruceno.",
+    "delivery_enabled": "Povoleni automaticke test delivery na agentovi.",
+    "endpoint_count": "Kolik endpointu nebo zdroju agent kontroluje v jednom cyklu.",
+    "error_job_count": "Pocet scheduler jobu, ktere jsou aktualne v chybovem stavu.",
+    "failure_count_24h": "Pocet selhani scheduler jobu za poslednich 24 hodin.",
+    "in_progress_cycle_count": "Cykly, ktere byly pri auditu rozpracovane.",
+    "incomplete_cycle_count": "Cykly, ktere se nedokoncily korektne.",
+    "latest_heartbeat_status": "Souhrnny vysledek posledniho kontrolniho cyklu.",
+    "latest_observation_count": "Kolik jednotlivych kontrol obsahoval posledni cyklus.",
+    "latest_transport_failure_count": "Kolik HTTP kontrol v poslednim cyklu selhalo na transportu.",
+    "managed_from_dashboard": "Zda dashboard umi agenta primo ridit. Pro dohledove agenty zustava false.",
+    "outbox_dead_letter_count": "Alerty vyrizene jako historicke nebo operator-skipnute.",
+    "outbox_pending_count": "Alerty pripravene k odeslani, ktere jeste nejsou vyrizene.",
+    "outbox_sent_count": "Pocet testovacich alertu oznacenych jako odeslane.",
+    "overlap_count": "Prekryv kontrolnich cyklu v jednom behu procesu.",
+    "pending_event_count": "Udalosti, ktere cekaji na zpracovani nebo doruceni.",
+    "poll_interval_seconds": "Zakladni interval mezi kontrolnimi cykly.",
+    "poll_jitter_seconds": "Povolene nahodne rozptyleni intervalu mezi cykly.",
+    "process_run_reentry_count": "Podezreni, ze se stejny proces vratil do kontrolni smycky soubezne.",
+    "scheduler_running": "Zda lokalni heartbeat rika, ze scheduler bezi.",
+    "shadow_incidents_mode": "Incidenty jsou zatim vyhodnocovane ve stinovem rezimu.",
+    "state_source_connected": "Zda dashboard nasel a precetl zdrojovy stav agenta.",
+    "stale_service_count": "Sluzby, ktere nemaji dostatecne cerstvy posledni check.",
+    "unavailable_service_count": "Databazove sluzby, ktere agent vidi jako nedostupne.",
+}
+
+HIGHLIGHT_SUMMARY_KEYS = {"status_explanation", "recommended_action"}
+
 
 def _require_access_token() -> str:
     access_token = get_auth_token()
@@ -93,6 +168,16 @@ def _format_seconds(value: object) -> str:
     return f"{seconds / 3600:.1f} h"
 
 
+def _format_summary_value(key: str, value: object) -> str:
+    if key.endswith("_seconds") and isinstance(value, (int, float)):
+        return _format_seconds(value)
+    if isinstance(value, bool):
+        return "ano" if value else "ne"
+    if value in (None, ""):
+        return "-"
+    return str(value)
+
+
 def _status_label(value: object) -> str:
     status = str(value or "unknown").lower()
     return STATUS_LABELS.get(status, status.upper())
@@ -132,10 +217,25 @@ def _summary_rows(agent: dict[str, object]) -> pd.DataFrame:
         return pd.DataFrame()
     return pd.DataFrame(
         [
-            {"metrika": str(key), "hodnota": str(value)}
+            {
+                "metrika": SUMMARY_FIELD_LABELS.get(str(key), str(key)),
+                "hodnota": _format_summary_value(str(key), value),
+                "vyznam": SUMMARY_FIELD_DESCRIPTIONS.get(str(key), ""),
+            }
             for key, value in sorted(summary.items())
+            if key not in HIGHLIGHT_SUMMARY_KEYS
         ]
     )
+
+
+def _summary_text(agent: dict[str, object], key: str) -> str | None:
+    summary = agent.get("summary")
+    if not isinstance(summary, dict):
+        return None
+    value = summary.get(key)
+    if value in (None, ""):
+        return None
+    return str(value)
 
 
 def _render_overall_status(status: str) -> None:
@@ -171,6 +271,18 @@ def _render_agent_detail(agent: dict[str, object]) -> None:
             f"rezim: {str(agent.get('mode') or '-')}"
         )
         st.write(str(agent.get("activity") or "-"))
+
+        explanation = _summary_text(agent, "status_explanation")
+        action = _summary_text(agent, "recommended_action")
+        if explanation:
+            if status == "ok":
+                st.success(explanation)
+            elif status in {"degraded", "unknown"}:
+                st.warning(explanation)
+            else:
+                st.error(explanation)
+        if action:
+            st.info(f"Doporuceny krok: {action}")
 
         summary_dataframe = _summary_rows(agent)
         if not summary_dataframe.empty:

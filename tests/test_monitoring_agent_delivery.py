@@ -269,7 +269,12 @@ def test_delivery_envelope_redacts_body_and_bounds_subject(tmp_path):
     )
 
     assert len(envelope.subject) <= 40
+    assert envelope.subject.startswith("[monitoring-agent-test] ALERT")
     assert len(envelope.body_text) <= 1_000
+    assert "Summary" in envelope.body_text
+    assert "Details" in envelope.body_text
+    assert "Boundary" in envelope.body_text
+    assert "Legacy scheduler alerts remain authoritative." in envelope.body_text
     assert "SHOULD_NOT_LEAK" not in envelope.body_text
     assert r"C:\Users\tra" not in envelope.body_text
     assert "private-run-1" not in envelope.body_text

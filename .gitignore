@@ -32,3 +32,10 @@ moduly/mereni/elektromery/data/**/*.xlsx
 frontend_next/tsconfig.tsbuildinfo
 
 .local-monitoring-agent-state/
+
+# Runtime monitoring-agent audit imports and canonical snapshots.
+data/monitoring_agents/*
+!data/monitoring_agents/.gitkeep
+!data/monitoring_agents/incoming/
+data/monitoring_agents/incoming/*
+!data/monitoring_agents/incoming/.gitkeep

@@ -87,6 +87,40 @@ class AdminMapLayersResponse(BaseModel):
     layers: list[AdminMapLayerRecord]
 
 
+class AdminMonitoringAgentRecord(BaseModel):
+    agent_key: str
+    name: str
+    kind: str = Field(..., pattern="^(remote_observer|local_agent)$")
+    location: str = Field(..., pattern="^(supervision_center|main_workstation)$")
+    mode: str
+    status: str = Field(..., pattern="^(ok|unknown|degraded|unavailable|error)$")
+    checked_at: datetime
+    state_updated_at: datetime | None = None
+    state_age_seconds: float | None = Field(default=None, ge=0)
+    stale_after_seconds: float | None = Field(default=None, gt=0)
+    activity: str
+    summary: dict[str, Any] = Field(default_factory=dict)
+    evidence_gaps: list[str] = Field(default_factory=list)
+    capabilities: list[str] = Field(default_factory=list)
+
+
+class AdminMonitoringAgentsResponse(BaseModel):
+    status: str = Field(..., pattern="^(ok|unknown|degraded|unavailable|error)$")
+    checked_at: datetime
+    total: int = Field(ge=0)
+    agents: list[AdminMonitoringAgentRecord]
+
+
+class AdminMonitoringAgentAuditUpdateRequest(BaseModel):
+    audit: dict[str, Any]
+
+
+class AdminMonitoringAgentAuditUpdateResponse(BaseModel):
+    status: str = Field(..., pattern="^updated$")
+    stored_at: datetime
+    output: AdminMonitoringAgentRecord
+
+
 class AdminMapLayerCreateRequest(BaseModel):
     layer_id: str = Field(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     title: str = Field(min_length=1, max_length=250)

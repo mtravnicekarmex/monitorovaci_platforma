@@ -61,6 +61,8 @@ EXPECTED_ADMIN_OPERATIONS = {
     ("POST", "/api/v1/admin/map-layers"),
     ("PATCH", "/api/v1/admin/map-layers/{layer_id}"),
     ("DELETE", "/api/v1/admin/map-layers/{layer_id}"),
+    ("GET", "/api/v1/admin/monitoring-agents"),
+    ("POST", "/api/v1/admin/monitoring-agents/remote-audit"),
     ("POST", "/api/v1/admin/revize"),
     ("PATCH", "/api/v1/admin/revize/{revize_id}"),
     ("POST", "/api/v1/admin/revize/{revize_id}/renew"),

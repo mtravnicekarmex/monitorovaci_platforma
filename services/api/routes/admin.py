@@ -13,6 +13,9 @@ from services.api.schemas.admin import (
     AdminMapLayerRecord,
     AdminMapLayersResponse,
     AdminMapLayerUpdateRequest,
+    AdminMonitoringAgentAuditUpdateRequest,
+    AdminMonitoringAgentAuditUpdateResponse,
+    AdminMonitoringAgentsResponse,
     AdminRevizeMutationRequest,
     AdminRevizeMutationResponse,
     AdminUserCreateRequest,
@@ -27,6 +30,10 @@ from services.api.services.dashboard_admin import (
     list_admin_users,
     list_all_device_options,
     update_admin_user,
+)
+from services.api.services.agent_management import (
+    collect_monitoring_agents_overview,
+    store_remote_agent_audit,
 )
 from services.api.services.dashboard_auth import DashboardUserContext
 from services.api.services.device_admin import create_device_admin, update_device_admin
@@ -270,6 +277,52 @@ def get_admin_map_layers(
 ) -> AdminMapLayersResponse:
     layers = list_map_layers_admin(current_user)
     return AdminMapLayersResponse(total=len(layers), layers=layers)
+
+
+@router.get(
+    "/monitoring-agents",
+    response_model=AdminMonitoringAgentsResponse,
+    summary="List monitoring agents",
+    description=(
+        "Vraci bezpecny admin prehled registrovanych monitoring agentu. "
+        "Endpoint pouze cte sanitizovane agent-owned snapshoty a neumi agenty "
+        "spoustet, zastavovat ani menit jejich konfiguraci."
+    ),
+)
+def get_admin_monitoring_agents(
+    current_user: DashboardUserContext = Depends(get_current_admin_user),
+) -> AdminMonitoringAgentsResponse:
+    del current_user
+    return collect_monitoring_agents_overview()
+
+
+@router.post(
+    "/monitoring-agents/remote-audit",
+    response_model=AdminMonitoringAgentAuditUpdateResponse,
+    summary="Update remote monitoring agent audit",
+    description=(
+        "Ulozi sanitizovany audit-v8 vystup vzdaleneho dohledoveho agenta pro "
+        "admin prehled. Endpoint neumi agenta spoustet, zastavovat ani menit "
+        "jeho konfiguraci."
+    ),
+)
+def update_remote_monitoring_agent_audit(
+    payload: AdminMonitoringAgentAuditUpdateRequest,
+    current_user: DashboardUserContext = Depends(get_current_admin_user),
+) -> AdminMonitoringAgentAuditUpdateResponse:
+    del current_user
+    try:
+        record = store_remote_agent_audit(payload.audit)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    return AdminMonitoringAgentAuditUpdateResponse(
+        status="updated",
+        stored_at=record.checked_at,
+        output=record,
+    )
 
 
 @router.post(

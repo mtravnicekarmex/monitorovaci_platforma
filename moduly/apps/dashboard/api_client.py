@@ -283,6 +283,28 @@ def delete_admin_map_layer(access_token: str, layer_id: str) -> None:
     )
 
 
+def get_admin_monitoring_agents(access_token: str) -> dict[str, object]:
+    response = _request(
+        "GET",
+        "/api/v1/admin/monitoring-agents",
+        access_token=access_token,
+    )
+    return dict(response.json())
+
+
+def update_remote_monitoring_agent_audit(
+    access_token: str,
+    audit: dict[str, object],
+) -> dict[str, object]:
+    response = _request(
+        "POST",
+        "/api/v1/admin/monitoring-agents/remote-audit",
+        access_token=access_token,
+        json_payload={"audit": audit},
+    )
+    return dict(response.json())
+
+
 def _json_compatible(value: object) -> object:
     if isinstance(value, (datetime.date, datetime.datetime)):
         return value.isoformat()

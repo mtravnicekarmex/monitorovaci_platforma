@@ -344,6 +344,14 @@ PAGES: tuple[DashboardPage, ...] = (
         admin_only=True,
     ),
     DashboardPage(
+        key="agent_management",
+        path="pages/42_sprava_agentu.py",
+        title="Sprava agentu",
+        icon=":material/settings_applications:",
+        sidebar_location="footer",
+        admin_only=True,
+    ),
+    DashboardPage(
         key="prediction_performance",
         path="pages/38_prediction_performance.py",
         title="Predikce modelu",

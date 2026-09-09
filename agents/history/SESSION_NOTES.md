@@ -6,7 +6,7 @@ Purpose: short current project baseline and handoff for
 
 ## Current baseline
 
-Date: 2026-08-21
+Date: 2026-09-09
 
 - Production surfaces are the scheduler from `main.py`, FastAPI from
   `services/api/main.py`, Streamlit from `moduly/apps/dashboard/login.py`, and
@@ -21,6 +21,71 @@ Date: 2026-08-21
   not move a plan between directories.
 
 ## Active handoff
+
+### 2026-09-09 - Dashboard agent-management overview connected to remote audit file
+
+- Source state: admin-only Streamlit page
+  `moduly/apps/dashboard/pages/42_sprava_agentu.py` is registered in
+  `moduly/apps/dashboard/navigation_config.py` as `agent_management`. The
+  page calls `GET /api/v1/admin/monitoring-agents` through the dashboard API
+  client and displays one remote observer plus the local DB-availability and
+  scheduler-metrics agents.
+- Backend state: `services/api/services/agent_management.py` aggregates safe
+  agent records for the dashboard. The remote observer reads only sanitized
+  audit-v8 file input from
+  `data/monitoring_agents/remote-agent-audit.json`. Before each overview, the
+  API automatically imports the newest valid JSON from
+  `data/monitoring_agents/incoming/`, validates
+  `event="agent_state_audit"` and `audit_contract_version=8`, computes
+  freshness, and projects heartbeat, transport, lifecycle, timing, and shadow
+  incident/outbox aggregate fields. Missing canonical and incoming audit files
+  show as `unavailable`; invalid audit files show as `error`. Automation
+  clients can still update the remote-audit file through
+  `/api/v1/admin/monitoring-agents/remote-audit`.
+- Operator helper: `scripts/update_remote_monitoring_agent_audit.ps1`
+  validates a supplied remote audit JSON and atomically writes the dashboard
+  input file. It rejects `.env` input, requires audit contract 8, and does not
+  call network services or control the remote Scheduled Task.
+- Supervision-station helper:
+  `scripts/export_remote_monitoring_agent_audit.ps1` runs only safe
+  `run_monitoring_agent.py --audit-state` in a supplied remote-agent checkout,
+  validates audit contract 8, adds `captured_at`, and atomically writes the
+  requested output path, normally the main workstation import share
+  `data/monitoring_agents/incoming/`.
+- Boundary: the dashboard remains read-only for agents. It does not start,
+  stop, restart, configure, poll the supervision station live, read remote
+  `.env`, send delivery, run providers, remediate, control processes, suppress
+  alerts, or replace legacy alerts.
+- Verification: the user confirmed the dashboard page displays. The missing
+  `data/monitoring_agents/remote-agent-audit.json` file was identified as the
+  cause of the remote row remaining unavailable/unknown before an audit JSON
+  is supplied; the implementation now auto-imports from
+  `data/monitoring_agents/incoming/` during overview reads. Focused
+  regression for agent management, dashboard navigation, and API authorization
+  returned `268 passed`; compileall passed for the touched backend/test files;
+  both PowerShell audit helper scripts parsed; the audit-update helper smoke
+  test passed against an existing sanitized remote-audit artifact;
+  `git diff --check` returned only LF/CRLF normalization warnings.
+- Runtime proof: on 2026-09-09 the supervision station registered
+  `MonitoringAgentAuditExport`. `Get-ScheduledTaskInfo` reported
+  `LastRunTime=09.09.2026 10:59:44`, `LastTaskResult=0`, and
+  `NextRunTime=09.09.2026 11:04:44`. The exported JSON arrived on the main
+  workstation at `data/monitoring_agents/incoming/remote-agent-audit.json`
+  with `LastWriteTimeUtc=2026-09-09 08:59:45`; the backend auto-imported it
+  to `data/monitoring_agents/remote-agent-audit.json` at
+  `LastWriteTimeUtc=2026-09-09 09:00:12`. The dashboard projection had
+  `state_source_connected=true`, `state_age_seconds=27.036729`,
+  `complete_cycle_count=1111`, `active_state_count=0`,
+  `outbox_pending_count=0`, and evidence gap
+  `heartbeat_transition_history_not_persisted`. The remote row remained
+  `degraded` because the remote audit itself reported
+  `latest_heartbeat_status="degraded"` and
+  `latest_transport_failure_count=1`, not because of import failure.
+- Repository hygiene: `data/monitoring_agents/remote-agent-audit.json` and
+  `data/monitoring_agents/incoming/*.json` are ignored runtime data.
+  `data/monitoring_agents/.gitkeep` and
+  `data/monitoring_agents/incoming/.gitkeep` keep the directory structure
+  trackable without committing live audit snapshots.
 
 ### 2026-09-02 - Optional CUZK cadastral overlay added to dashboard maps
 

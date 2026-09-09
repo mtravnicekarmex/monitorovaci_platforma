@@ -301,6 +301,43 @@
   Git manifest SHA-256
   `37e2967efa4edbf5cfcfdeaa5a9bb8e073ef417fd2499ed058cf7085a8daf61b`; it was
   pulled and wrapper-verified on the supervision station on 2026-08-21.
+- Dashboard overview update on 2026-09-09: `Sprava agentu` is now an
+  admin-only Streamlit page backed by
+  `/api/v1/admin/monitoring-agents`. It shows `external_health`,
+  `database_availability`, and `scheduler_metrics` in one place with
+  status, freshness, activity, evidence gaps, capabilities, and safe summary
+  fields. The remote observer uses only sanitized audit-v8 file input at
+  `data/monitoring_agents/remote-agent-audit.json`; before each overview the
+  API automatically imports the newest valid JSON from
+  `data/monitoring_agents/incoming/`. Missing canonical and incoming files are
+  `unavailable`, invalid files are `error`, and stale files degrade the row.
+  Automation clients can update the file through
+  `/api/v1/admin/monitoring-agents/remote-audit`;
+  `scripts/update_remote_monitoring_agent_audit.ps1` provides a validated
+  operator write path; and `scripts/export_remote_monitoring_agent_audit.ps1`
+  can be scheduled on the supervision station to run only safe
+  `--audit-state` and write to the main workstation import path. The local
+  workstation currently had no `data/monitoring_agents/remote-agent-audit.json`,
+  so the remote row remains unavailable until a current audit JSON is supplied
+  or dropped into the import directory. This adds no live remote polling,
+  remote task control, `.env` read, delivery, provider execution, remediation,
+  alert suppression, or legacy-alert replacement. Verification returned
+  `268 passed` for focused
+  agent-management/navigation/API-authorization tests, compileall passed, and
+  PowerShell helper parsing passed; the update helper smoke test passed
+  against an existing sanitized audit artifact.
+- Runtime proof on 2026-09-09: the supervision station registered
+  `MonitoringAgentAuditExport`; `Get-ScheduledTaskInfo` reported
+  `LastRunTime=09.09.2026 10:59:44`, `LastTaskResult=0`, and
+  `NextRunTime=09.09.2026 11:04:44`. The exported audit arrived in the main
+  workstation import path with `LastWriteTimeUtc=2026-09-09 08:59:45` and was
+  auto-imported to the canonical dashboard file at
+  `LastWriteTimeUtc=2026-09-09 09:00:12`. The dashboard projection had
+  `state_source_connected=true`, `state_age_seconds=27.036729`,
+  `complete_cycle_count=1111`, `active_state_count=0`, and
+  `outbox_pending_count=0`. The remote row remained `degraded` because the
+  audit itself reported `latest_heartbeat_status="degraded"` and
+  `latest_transport_failure_count=1`.
 - Priority: normal
 - Plan: `../plans/monitoring/SCHEDULER_MONITORING_AGENT_PLAN.md`
 - Runtime design:
@@ -911,7 +948,7 @@
 - Open gates: credential rotation, independent observation of the supervision
   center, reporting review UI, real interpretation provider execution,
   production delivery channels, and any legacy alert replacement.
-- Updated: 2026-08-21
+- Updated: 2026-09-09
 
 ## PLY-002 - Plynomery long high usage alert timing
 

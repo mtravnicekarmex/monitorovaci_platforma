@@ -322,6 +322,24 @@ At the end of every substantive session:
   one `endpoint:system_scheduler` incident; if it later recovers, the first
   recovery outbox item is expected to be sent automatically to the configured
   test recipient only.
+  On 2026-09-09 the main dashboard gained an admin-only `Sprava agentu`
+  overview for the remote observer plus the two local monitoring agents. The
+  remote observer is connected only through sanitized audit-v8 file input at
+  `data/monitoring_agents/remote-agent-audit.json`. Before each overview, the
+  API automatically imports the newest valid JSON from
+  `data/monitoring_agents/incoming/`, prepared from the supervision station's
+  safe `--audit-state` output or captured wrapper. The dashboard validates
+  `event="agent_state_audit"` and `audit_contract_version=8`, evaluates
+  freshness, heartbeat, transport failures, lifecycle writer evidence, and
+  shadow incident/outbox aggregates. Missing audit files are fail-visible as
+  `unavailable`; invalid audit files are fail-visible as `error`.
+  `scripts/export_remote_monitoring_agent_audit.ps1` can be scheduled on the
+  supervision station to run only safe `--audit-state` and write to the main
+  workstation import path; `scripts/update_remote_monitoring_agent_audit.ps1`
+  remains a validating operator helper.
+  This dashboard connection does not add live polling of the supervision
+  station, remote task start/stop/restart, `.env` reads, delivery
+  authorization, provider execution, remediation, or legacy-alert replacement.
   Treat the pulled Git commit hash as the active test-checkout identity; the original
   0.8.1 ZIP identity remains historical release evidence only until a new
   bundle is explicitly built.
@@ -494,6 +512,18 @@ At the end of every substantive session:
 - `services/api/services/monitoring_facade.py`: explicit projectors from the
   existing Health collectors and approved local-agent snapshots into the safe
   monitoring response contracts.
+- `services/api/routes/admin.py`: admin-only operational API routes,
+  including the read-only `/api/v1/admin/monitoring-agents` overview and the
+  `/api/v1/admin/monitoring-agents/remote-audit` validated audit update
+  endpoint for automation clients.
+- `services/api/services/agent_management.py`: dashboard-facing read-only
+  agent overview. It aggregates the remote observer from sanitized audit-v8
+  file input at `data/monitoring_agents/remote-agent-audit.json` plus the
+  local DB-availability and scheduler-metrics agent facades. On each overview
+  call it automatically imports the newest valid JSON from
+  `data/monitoring_agents/incoming/`, rejects invalid remote audit files, and
+  exposes only safe summaries; it does not poll the supervision station or
+  control agent processes.
 - `services/api/services/scheduler_health.py`: shared detailed Scheduler Health
   collector reused by the administrator route and safe monitoring facade.
 - `services/api/routes/map.py`: general map API for layer catalog, features, filter options, and authorized device images.
@@ -508,6 +538,12 @@ At the end of every substantive session:
 - `moduly/apps/dashboard/database/db_init.py`: dashboard and feature table bootstrap.
 - `moduly/apps/dashboard/pages/37_system_health.py`: Streamlit admin page for
   safe system health and post-restart verification checks.
+- `moduly/apps/dashboard/pages/42_sprava_agentu.py`: Streamlit admin-only
+  agent-management page. It displays the remote observer and local monitoring
+  agents from `/api/v1/admin/monitoring-agents`, including status, freshness,
+  activity, evidence gaps, safe summary fields, and explicit non-management
+  capabilities. The remote-audit import is automatic through the backend
+  import directory.
 - `moduly/apps/dashboard/pages/38_prediction_performance.py`: Streamlit
   admin page for cross-media prediction candidate performance and
   per-identifier selected-model snapshots.
@@ -529,6 +565,17 @@ At the end of every substantive session:
   ORM model for `monitoring.smartfuelpass_relace`.
 - `moduly/apps/smartfuelpass/database/db_init.py`: SmartFuelPass table and
   migration bootstrap, including additive schema changes.
+- `scripts/update_remote_monitoring_agent_audit.ps1`: operator helper for
+  validating a sanitized remote monitoring-agent audit JSON and atomically
+  writing `data/monitoring_agents/remote-agent-audit.json` for the dashboard
+  overview. It rejects `.env` input, requires audit contract 8, and does not
+  contact the network or control the remote Scheduled Task.
+- `scripts/export_remote_monitoring_agent_audit.ps1`: supervision-station
+  helper intended for scheduling. It runs only the safe
+  `run_monitoring_agent.py --audit-state` command in a supplied remote-agent
+  checkout, validates audit contract 8, adds `captured_at`, and atomically
+  writes the requested output path, normally the main workstation's
+  `data/monitoring_agents/incoming/` share.
 - `frontend_next/`: experimental Next.js MVP. It is not the active production dashboard and is not currently used in daily operation. Treat it as a future migration/prototype area, not as the source of truth for current dashboard behavior.
 - `.streamlit/config.toml`: Streamlit server and navigation settings.
 - `Caddyfile`: tracked mirror of the deployed public proxy configuration at `C:\Program Files\Caddy\Caddyfile`.

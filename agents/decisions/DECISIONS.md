@@ -5367,3 +5367,53 @@ Consequences:
 - Availability and tile freshness follow the external public ČÚZK WMTS
   service. If ČÚZK changes the service contract, only the tile URL/options in
   the shared map renderer should need adjustment.
+
+## DEC-173: Dashboard agent management consumes remote audit by file
+
+Date: 2026-09-09
+
+Status: Accepted
+
+Decision:
+
+- The Streamlit dashboard exposes an admin-only `Sprava agentu` page backed by
+  read-only FastAPI endpoint `/api/v1/admin/monitoring-agents`.
+- The page is an overview and evidence surface for monitoring agents. It
+  shows the remote observer and the local DB-availability and scheduler-metrics
+  agents in one place, including status, freshness, activity, evidence gaps,
+  capabilities, and safe aggregate summary fields.
+- The remote observer is connected through sanitized audit-v8 file input at
+  `data/monitoring_agents/remote-agent-audit.json`. Before each overview, the
+  API automatically imports the newest valid JSON from
+  `data/monitoring_agents/incoming/`. The expected source is the supervision
+  station's safe `--audit-state` JSON, optionally wrapped with `captured_at`.
+- The API validates `event="agent_state_audit"` and
+  `audit_contract_version=8` before projecting remote data. Missing canonical
+  and incoming audit files remain visible as `unavailable`; invalid files
+  remain visible as `error`.
+- Automation clients can update the dashboard input through
+  `/api/v1/admin/monitoring-agents/remote-audit`. The endpoint writes only
+  the validated local audit file and returns the projected remote-agent
+  record.
+- `scripts/export_remote_monitoring_agent_audit.ps1` is the
+  supervision-station helper intended for scheduling. It runs only the safe
+  `run_monitoring_agent.py --audit-state` command in a supplied remote-agent
+  checkout, validates audit contract 8, adds `captured_at`, and atomically
+  writes the requested output path, normally the main workstation's
+  `data/monitoring_agents/incoming/` share.
+- `scripts/update_remote_monitoring_agent_audit.ps1` is the operator helper
+  for validating a supplied audit JSON and atomically writing the dashboard
+  input file. It rejects `.env` input and does not call network services.
+
+Consequences:
+
+- The dashboard can display the remote agent's latest safe audit state without
+  adding inbound API surface to the supervision station.
+- Freshness is explicit. A stale remote audit file degrades the remote-agent
+  row instead of hiding the evidence gap.
+- Routine JSON import is automatic once the supervision station drops a valid
+  audit file into the import directory.
+- This does not authorize dashboard-based remote task start/stop/restart,
+  live polling of the supervision station, remote `.env` reads, production
+  delivery, provider execution, remediation, process control, alert
+  suppression, or legacy-alert replacement.

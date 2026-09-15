@@ -672,7 +672,7 @@ def _normalize_last_status(value: object) -> str:
 
 
 def _derive_job_status(*, last_status_class: str, failure_count: int) -> str:
-    if last_status_class == "error":
+    if last_status_class == "error" and failure_count > 0:
         return JOB_STATUS_ERROR
     if failure_count > 0 or last_status_class in {"skipped", "other"}:
         return JOB_STATUS_DEGRADED

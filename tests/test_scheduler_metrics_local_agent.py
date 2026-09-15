@@ -52,6 +52,55 @@ def test_scheduler_metrics_local_agent_collects_safe_bounded_aggregate(tmp_path)
     assert "skipped (" not in serialized
 
 
+def test_scheduler_metrics_local_agent_treats_old_error_without_recent_failures_as_recovered(
+    tmp_path,
+):
+    metrics_file = tmp_path / "scheduler_metrics.json"
+    payload = {
+        "scheduler_running": True,
+        "last_heartbeat": PRAGUE_NOW,
+        "jobs": {
+            "old_error_job": {
+                "last_run": "2026-08-10T00:15:00",
+                "last_status": "error",
+                "last_duration_seconds": 2.0,
+                "next_run": None,
+                "failure_count_24h": 0,
+                "success_count_24h": 0,
+            },
+            "recovered_job": {
+                "last_run": "2026-08-17T12:55:00",
+                "last_status": "success",
+                "last_duration_seconds": 1.5,
+                "next_run": "2026-08-17T13:16:05+02:00",
+                "failure_count_24h": 0,
+                "success_count_24h": 1,
+            },
+        },
+        "job_success_timestamps": {
+            "recovered_job": ["2026-08-17T12:55:00"],
+        },
+        "job_failure_timestamps": {},
+        "job_duration_samples": {},
+    }
+    metrics_file.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    snapshot = collect_scheduler_metrics_local_agent_snapshot(
+        metrics_file=metrics_file,
+        checked_at=BASE_TIME,
+    )
+
+    jobs = {job.job_id: job for job in snapshot.jobs}
+    assert snapshot.status == "ok"
+    assert snapshot.error_job_count == 0
+    assert snapshot.failure_count_24h == 0
+    assert jobs["old_error_job"].last_status_class == "error"
+    assert jobs["old_error_job"].status == "ok"
+
+
 def test_scheduler_metrics_local_agent_writes_and_loads_agent_owned_state(tmp_path):
     metrics_file = tmp_path / "scheduler_metrics.json"
     state_file = tmp_path / "agent-state" / "state.json"

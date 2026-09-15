@@ -58,9 +58,9 @@ _COLUMN_ALIASES = {
     "format": ("Format", "Formát"),
     "power_type": ("Typ výkonu",),
     "tariff": ("Název tarifu",),
-    "amount": ("Suma",),
+    "amount": ("Částka bez provize",),
     "commission": ("Provize",),
-    "amount_without_commission": ("Částka bez provize",),
+    "amount_with_commission": ("Suma",),
     "currency": ("Měna",),
     "adhoc": ("AdHoc nabíjení",),
 }
@@ -383,9 +383,9 @@ def _parse_excel_row(
         elif kwh < 0:
             errors.append("Energie je záporná.")
         if suma is None:
-            errors.append("Chybí Suma.")
+            errors.append("Chybí Částka bez provize.")
         elif suma < 0:
-            errors.append("Suma je záporná.")
+            errors.append("Částka bez provize je záporná.")
         if started_at is None:
             errors.append("Chybí nebo nejde přečíst Čas spuštění.")
         if ended_at is None:

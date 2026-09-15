@@ -36,6 +36,7 @@ def _completed_row(
     end: str = "21.07.2026 13:00:30",
     energy: str = "12,345 kWh",
     amount: str = "185,18 Kč",
+    amount_with_commission: str = "222,22 Kč",
     connector_id: str = "CZ*ARM*E1",
     tariff: str = "ARMEX HOLDING 15Kč",
 ) -> dict[str, object]:
@@ -50,7 +51,8 @@ def _completed_row(
         "Název EV lokace": "Armex - Budova E - Děčín, dlouhá adresa",
         "Konektor EVSE ID": connector_id,
         "Název tarifu": tariff,
-        "Suma": amount,
+        "Suma": amount_with_commission,
+        "Částka bez provize": amount,
     }
 
 
@@ -63,6 +65,7 @@ def test_parse_smartfuelpass_excel_rows_maps_xlsx_to_db_shape():
                 "Stav": "Zrušeno",
                 "Energie": "-",
                 "Suma": "-",
+                "Částka bez provize": "-",
             },
         ]
     )
@@ -121,6 +124,7 @@ def test_build_smartfuelpass_excel_preview_marks_new_existing_and_ignored_rows()
                 "Stav": "Zrušeno",
                 "Energie": "-",
                 "Suma": "-",
+                "Částka bez provize": "-",
             },
         ]
     )

@@ -35,7 +35,7 @@ SECTIONS: tuple[DashboardSection, ...] = (
     DashboardSection(key="kalorimetry", label="Kalorimetry", icon="♨️"),
     DashboardSection(key="revize", label="Revize", icon="📋", requires_device_permissions=False),
     DashboardSection(key="pronajem", label="Pronájem", icon="🏢", requires_device_permissions=False),
-    DashboardSection(key="mapove_podklady", label="Mapove podklady", icon="🗺️", requires_device_permissions=False),
+    DashboardSection(key="mapove_podklady", label="Evidence", icon="🗺", requires_device_permissions=False),
     DashboardSection(key="sprava", label="Správa", icon="⚙️", requires_device_permissions=False),
 )
 
@@ -272,7 +272,7 @@ PAGES: tuple[DashboardPage, ...] = (
     DashboardPage(
         key="revize_map",
         path="pages/40_revize_mapa.py",
-        title="Mapa",
+        title="Mapa - revize",
         icon="🗺",
         section_key="revize",
         configurable=True,
@@ -288,8 +288,8 @@ PAGES: tuple[DashboardPage, ...] = (
     DashboardPage(
         key="mapove_podklady_map",
         path="pages/36_mapove_podklady.py",
-        title="Mapa",
-        icon="🗺️",
+        title="Mapa - evidence",
+        icon="🗺",
         section_key="mapove_podklady",
         configurable=True,
     ),

@@ -2023,11 +2023,125 @@ def build_leaflet_map_html(
       attribution: "&copy; CUZK"
     }});
 
+    const decinTechnicalInfrastructureSource = "https://gis.mmdecin.cz/services/mapserver/common/dtmm/gservice";
+    const externalInfrastructureLayers = [
+      {{ title: "Vodovod (Děčín GIS)", layers: "dtm-voda", opacity: 0.82 }},
+      {{ title: "Plynovod (Děčín GIS)", layers: "dtm-plyn", opacity: 0.82 }},
+      {{ title: "Kanalizace (Děčín GIS)", layers: "dtm-kanal", opacity: 0.82 }},
+      {{ title: "Elektřina (Děčín GIS)", layers: "dtm-silno", opacity: 0.82 }}
+    ];
+    const DecinWmsImageLayer = L.Layer.extend({{
+      initialize: function(layerConfig, options) {{
+        this.layerConfig = layerConfig;
+        L.setOptions(this, options);
+        this._imageLayer = null;
+        this._requestId = 0;
+        this._update = this._update.bind(this);
+      }},
+      onAdd: function(targetMap) {{
+        this._map = targetMap;
+        targetMap.on("moveend zoomend resize", this._update);
+        this._update();
+      }},
+      onRemove: function(targetMap) {{
+        targetMap.off("moveend zoomend resize", this._update);
+        if (this._imageLayer) {{
+          targetMap.removeLayer(this._imageLayer);
+          this._imageLayer = null;
+        }}
+        this._map = null;
+        this._requestId += 1;
+      }},
+      setOpacity: function(opacity) {{
+        this.options.opacity = opacity;
+        if (this._imageLayer) {{
+          this._imageLayer.setOpacity(opacity);
+        }}
+        return this;
+      }},
+      _update: function() {{
+        if (!this._map) {{
+          return;
+        }}
+        const size = this._map.getSize();
+        if (!size || size.x <= 0 || size.y <= 0) {{
+          return;
+        }}
+        const bounds = this._map.getBounds();
+        const crs = this._map.options.crs;
+        const southWest = crs.project(bounds.getSouthWest());
+        const northEast = crs.project(bounds.getNorthEast());
+        const bbox = [
+          southWest.x,
+          southWest.y,
+          northEast.x,
+          northEast.y
+        ].join(",");
+        const params = new URLSearchParams({{
+          SERVICE: "WMS",
+          VERSION: "1.3.0",
+          REQUEST: "GetMap",
+          LAYERS: this.layerConfig.layers,
+          STYLES: "",
+          FORMAT: "image/png",
+          TRANSPARENT: "true",
+          CRS: "EPSG:3857",
+          BBOX: bbox,
+          WIDTH: String(Math.max(1, Math.round(size.x))),
+          HEIGHT: String(Math.max(1, Math.round(size.y)))
+        }});
+        const imageUrl = `${{decinTechnicalInfrastructureSource}}?${{params.toString()}}`;
+        const requestId = this._requestId + 1;
+        this._requestId = requestId;
+        const nextImageLayer = L.imageOverlay(imageUrl, bounds, {{
+          opacity: this.options.opacity,
+          pane: this.options.pane,
+          interactive: false,
+          crossOrigin: true
+        }});
+        nextImageLayer.once("load", () => {{
+          if (!this._map || requestId !== this._requestId) {{
+            if (this._map) {{
+              this._map.removeLayer(nextImageLayer);
+            }}
+            return;
+          }}
+          if (this._imageLayer) {{
+            this._map.removeLayer(this._imageLayer);
+          }}
+          this._imageLayer = nextImageLayer;
+        }});
+        nextImageLayer.once("error", () => {{
+          if (this._map) {{
+            this._map.removeLayer(nextImageLayer);
+          }}
+          if (this._map && requestId === this._requestId && this._imageLayer) {{
+            this._imageLayer.setOpacity(this.options.opacity * 0.55);
+          }}
+        }});
+        nextImageLayer.addTo(this._map);
+      }}
+    }});
+
+    function createDecinInfrastructureLayer(layerConfig, index) {{
+      const paneName = `external-infrastructure-pane-${{index}}`;
+      const pane = map.getPane(paneName) || map.createPane(paneName);
+      pane.style.zIndex = String(360 + index);
+      return new DecinWmsImageLayer(layerConfig, {{
+        opacity: layerConfig.opacity,
+        pane: paneName,
+        attribution: "&copy; Statutární město Děčín / T-MAPY"
+      }});
+    }}
+
     const emptyBaseLayer = L.layerGroup();
 
     const overlayLayers = {{
       "Katastralni mapa (CUZK)": cadastralOverlayLayer
     }};
+    externalInfrastructureLayers.forEach((layerConfig, index) => {{
+      overlayLayers[layerConfig.title] = createDecinInfrastructureLayer(layerConfig, index);
+    }});
     const leafletLayers = [];
     let currentLocationMarker = null;
     let currentAccuracyCircle = null;

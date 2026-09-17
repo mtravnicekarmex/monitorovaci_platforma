@@ -45,6 +45,29 @@ def test_leaflet_map_html_exposes_osm_and_aerial_base_layers():
     assert "L.control.layers" in html
 
 
+def test_leaflet_map_html_exposes_decin_infrastructure_wms_overlays():
+    html = build_leaflet_map_html({"layers": []})
+
+    assert "https://gis.mmdecin.cz/services/mapserver/common/dtmm/gservice" in html
+    assert "const externalInfrastructureLayers = [" in html
+    assert '{ title: "Vodovod (Děčín GIS)", layers: "dtm-voda", opacity: 0.82 }' in html
+    assert '{ title: "Plynovod (Děčín GIS)", layers: "dtm-plyn", opacity: 0.82 }' in html
+    assert '{ title: "Kanalizace (Děčín GIS)", layers: "dtm-kanal", opacity: 0.82 }' in html
+    assert '{ title: "Elektřina (Děčín GIS)", layers: "dtm-silno", opacity: 0.82 }' in html
+    assert "const DecinWmsImageLayer = L.Layer.extend" in html
+    assert "new URLSearchParams" in html
+    assert 'VERSION: "1.3.0"' in html
+    assert 'FORMAT: "image/png"' in html
+    assert 'TRANSPARENT: "true"' in html
+    assert 'CRS: "EPSG:3857"' in html
+    assert "WIDTH: String(Math.max(1, Math.round(size.x)))" in html
+    assert "HEIGHT: String(Math.max(1, Math.round(size.y)))" in html
+    assert "L.imageOverlay(imageUrl, bounds" in html
+    assert 'targetMap.on("moveend zoomend resize", this._update)' in html
+    assert "new DecinWmsImageLayer(layerConfig" in html
+    assert "overlayLayers[layerConfig.title] = createDecinInfrastructureLayer(layerConfig, index)" in html
+
+
 def test_leaflet_map_html_can_fill_parent_height():
     payload = {
         "primary_layer_id": "vodomery",

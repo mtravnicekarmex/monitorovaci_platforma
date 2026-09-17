@@ -53,6 +53,19 @@ class BranchDashboardConfig:
     membership_resolver: Callable[[datetime], list[str]]
 
 
+@dataclass(frozen=True)
+class BranchLimitProjectionAlert:
+    key: str
+    title: str
+    billing_ident: str
+    target_date: date
+    daily_limit: float
+    expected_end_of_day: float
+    expected_vs_limit: float
+    actual_total: float
+    last_actual_timestamp: datetime | None
+
+
 BRANCH_DASHBOARD_CONFIGS: tuple[BranchDashboardConfig, ...] = (
     BranchDashboardConfig(
         key="SCVK_HE",
@@ -1716,6 +1729,72 @@ def load_branch_day_overview(
             )
 
     return branch_payloads
+
+
+def build_branch_limit_projection_alerts(
+    branch_payloads: Iterable[dict[str, object]],
+    *,
+    target_date: date,
+) -> list[BranchLimitProjectionAlert]:
+    alerts: list[BranchLimitProjectionAlert] = []
+    for branch in branch_payloads:
+        daily_limit = _to_rounded_float(branch.get("daily_limit"))
+        expected_end_of_day = _to_rounded_float(branch.get("expected_end_of_day"))
+        expected_vs_limit = _to_rounded_float(branch.get("expected_vs_limit"))
+        if daily_limit is None or expected_end_of_day is None or expected_vs_limit is None:
+            continue
+        if expected_vs_limit <= 0:
+            continue
+
+        last_actual_timestamp = branch.get("last_actual_timestamp")
+        if isinstance(last_actual_timestamp, pd.Timestamp):
+            last_actual_timestamp = last_actual_timestamp.to_pydatetime()
+        elif last_actual_timestamp is not None and not isinstance(last_actual_timestamp, datetime):
+            last_actual_timestamp = pd.to_datetime(last_actual_timestamp, errors="coerce")
+            last_actual_timestamp = (
+                last_actual_timestamp.to_pydatetime()
+                if not pd.isna(last_actual_timestamp)
+                else None
+            )
+
+        alerts.append(
+            BranchLimitProjectionAlert(
+                key=str(branch["key"]),
+                title=str(branch["title"]),
+                billing_ident=str(branch["billing_ident"]),
+                target_date=target_date,
+                daily_limit=daily_limit,
+                expected_end_of_day=expected_end_of_day,
+                expected_vs_limit=expected_vs_limit,
+                actual_total=_to_rounded_float(branch.get("actual_total")) or 0.0,
+                last_actual_timestamp=last_actual_timestamp,
+            )
+        )
+    return alerts
+
+
+def load_branch_limit_projection_alerts(
+    *,
+    target_date: date,
+) -> list[BranchLimitProjectionAlert]:
+    scheduler_context = DashboardUserContext(
+        username="scheduler",
+        email=None,
+        is_admin=True,
+        is_active=True,
+        allowed_sections=(),
+        allowed_pages=(),
+        allowed_devices=(),
+        last_login_at=None,
+        token_version=0,
+    )
+    return build_branch_limit_projection_alerts(
+        load_branch_day_overview(
+            scheduler_context,
+            target_date=target_date,
+        ),
+        target_date=target_date,
+    )
 
 
 def _load_branch_archived_prediction_rows(

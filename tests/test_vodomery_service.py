@@ -466,6 +466,48 @@ def test_load_branch_day_overview_marks_missing_prediction_snapshot_unavailable(
     ]
 
 
+def test_build_branch_limit_projection_alerts_returns_only_exceeded_limits():
+    alerts = vodomery_service.build_branch_limit_projection_alerts(
+        [
+            {
+                "key": "SCVK_HE",
+                "title": "HECHT",
+                "billing_ident": "SCVK_HE",
+                "daily_limit": 10.0,
+                "expected_end_of_day": 12.25,
+                "expected_vs_limit": 2.25,
+                "actual_total": 7.5,
+                "last_actual_timestamp": datetime.datetime(2026, 9, 17, 10, 15),
+            },
+            {
+                "key": "SCVK_DV",
+                "title": "DOKTOR voda",
+                "billing_ident": "SCVK_DV",
+                "daily_limit": 8.0,
+                "expected_end_of_day": 7.5,
+                "expected_vs_limit": -0.5,
+                "actual_total": 2.0,
+                "last_actual_timestamp": datetime.datetime(2026, 9, 17, 10, 15),
+            },
+        ],
+        target_date=datetime.date(2026, 9, 17),
+    )
+
+    assert alerts == [
+        vodomery_service.BranchLimitProjectionAlert(
+            key="SCVK_HE",
+            title="HECHT",
+            billing_ident="SCVK_HE",
+            target_date=datetime.date(2026, 9, 17),
+            daily_limit=10.0,
+            expected_end_of_day=12.25,
+            expected_vs_limit=2.25,
+            actual_total=7.5,
+            last_actual_timestamp=datetime.datetime(2026, 9, 17, 10, 15),
+        )
+    ]
+
+
 def test_serialize_dataframe_rows_converts_datetime_columns_without_future_warning():
     frame = pd.DataFrame(
         {

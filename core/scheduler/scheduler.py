@@ -62,6 +62,10 @@ from moduly.mereni.vodomery.vodomery_prediction import (
 from moduly.mereni.vodomery.vodomery_anomaly import score_new_measurements
 from moduly.mereni.prediction import SELECTION_MODE_ACTIVE
 from moduly.mereni.vodomery.alerting import process_vodomery_alerts
+from services.api.services.vodomery import (
+    BranchLimitProjectionAlert,
+    load_branch_limit_projection_alerts,
+)
 from moduly.mereni.vodomery.reporting import (
     send_daily_vodomery_branch_report,
     send_daily_vodomery_billing_summary_report,
@@ -114,6 +118,7 @@ ADMIN_ALERT_EMAIL_CACHE_MAX_AGE_SECONDS = 24 * 60 * 60
 SCHEDULER_MISFIRE_GRACE_SECONDS = config("SCHEDULER_MISFIRE_GRACE_SECONDS", default=900, cast=int)
 DATABASE_ERROR_RECIPIENTS_ENV_KEY = "DATABASE_ERROR_RECIPIENTS"
 RUNTIME_ERROR_RECIPIENTS_ENV_KEY = "RUNTIME_ERROR_RECIPIENTS"
+VODOMERY_BRANCH_LIMIT_ALERT_RECIPIENTS_ENV_KEY = "VETVE_PREKROCENI_ALERT"
 DATABASE_AVAILABILITY_MONITOR_JOB_ID = "quarter_hour_job"
 DATABASE_AVAILABILITY_CHECKS = (
     ("postgres", "PostgreSQL", ENGINE_PG),
@@ -129,6 +134,9 @@ RUNTIME_HTTP_TIMEOUT_SECONDS = 2
 RUNTIME_TCP_TIMEOUT_SECONDS = 2
 RUNTIME_CHECK_ATTEMPTS = 2
 RUNTIME_CHECK_RETRY_DELAY_SECONDS = 1
+VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH = (
+    SCHEDULER_DIR / "data" / "vodomery_branch_limit_alerts.json"
+)
 _ADMIN_ALERT_EMAIL_CACHE_GUARD = threading.Lock()
 _ALERT_URI_CREDENTIALS_PATTERN = re.compile(
     r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?P<credentials>[^/@\s]+)@",
@@ -706,6 +714,175 @@ def _load_runtime_error_recipients() -> tuple[str, ...]:
         _normalize_alert_targets(raw_recipients.split(",")),
         context_label=RUNTIME_ERROR_RECIPIENTS_ENV_KEY,
     )
+
+
+def _load_vodomery_branch_limit_recipients() -> tuple[str, ...]:
+    raw_recipients = str(
+        config(VODOMERY_BRANCH_LIMIT_ALERT_RECIPIENTS_ENV_KEY, default="")
+        or ""
+    ).strip()
+    context_label = VODOMERY_BRANCH_LIMIT_ALERT_RECIPIENTS_ENV_KEY
+    if not raw_recipients:
+        raw_recipients = str(config("MY_EMAIL", default="") or "").strip()
+        context_label = "MY_EMAIL"
+    return filter_placeholder_recipients(
+        _normalize_alert_targets(raw_recipients.split(",")),
+        context_label=context_label,
+    )
+
+
+def _load_vodomery_branch_limit_alert_state() -> dict[str, object]:
+    try:
+        return json.loads(
+            VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH.read_text(encoding="utf-8")
+        )
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:
+        logger.warning(
+            "VODOMERY BRANCH LIMIT ALERT STATE IGNORED | path=%s | error=%s",
+            VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH,
+            exc,
+        )
+        return {}
+
+
+def _save_vodomery_branch_limit_alert_state(state: dict[str, object]) -> None:
+    VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH.with_suffix(".tmp")
+    temp_path.write_text(
+        json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    temp_path.replace(VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH)
+
+
+def _vodomery_branch_limit_alert_key(alert: BranchLimitProjectionAlert) -> str:
+    return f"{alert.target_date.isoformat()}|{alert.billing_ident}"
+
+
+def _format_vodomery_volume(value: float) -> str:
+    return f"{value:.3f} m3"
+
+
+def _format_vodomery_branch_limit_time(value: datetime | None) -> str:
+    if value is None:
+        return "-"
+    if value.tzinfo is None:
+        return value.strftime("%Y-%m-%d %H:%M:%S")
+    return value.astimezone(ZoneInfo(SCHEDULER_TIMEZONE_NAME)).strftime(
+        "%Y-%m-%d %H:%M:%S %Z"
+    )
+
+
+def _build_vodomery_branch_limit_alert_body(
+    alerts: tuple[BranchLimitProjectionAlert, ...],
+) -> str:
+    lines = [
+        "Predikce spotreby vodomernych vetvi predpoklada prekroceni denniho limitu.",
+        "",
+    ]
+    for alert in alerts:
+        lines.extend(
+            [
+                f"Vetev: {alert.title} ({alert.billing_ident})",
+                f"Den: {alert.target_date.strftime('%d.%m.%Y')}",
+                f"Denni limit: {_format_vodomery_volume(alert.daily_limit)}",
+                (
+                    "Ocekavana spotreba na konci dne: "
+                    f"{_format_vodomery_volume(alert.expected_end_of_day)}"
+                ),
+                f"Predikovane prekroceni: {_format_vodomery_volume(alert.expected_vs_limit)}",
+                f"Skutecna spotreba zatim: {_format_vodomery_volume(alert.actual_total)}",
+                (
+                    "Posledni skutecne mereni: "
+                    f"{_format_vodomery_branch_limit_time(alert.last_actual_timestamp)}"
+                ),
+                "",
+            ]
+        )
+    lines.append("Alert byl vyhodnocen v quarter_hour_job.")
+    return "\n".join(lines)
+
+
+def _send_vodomery_branch_limit_alerts(
+    alerts: tuple[BranchLimitProjectionAlert, ...],
+) -> bool:
+    if not alerts:
+        return False
+    recipients = _load_vodomery_branch_limit_recipients()
+    if not recipients:
+        logger.warning(
+            "VODOMERY BRANCH LIMIT ALERT SKIPPED | env=%s or MY_EMAIL not configured",
+            VODOMERY_BRANCH_LIMIT_ALERT_RECIPIENTS_ENV_KEY,
+        )
+        return False
+
+    if len(alerts) == 1:
+        subject_detail = f"{alerts[0].title} {alerts[0].target_date.strftime('%d.%m.%Y')}"
+    else:
+        subject_detail = f"{len(alerts)} vetve {alerts[0].target_date.strftime('%d.%m.%Y')}"
+    subject = f"[ALERT] Vodomery | Predikce prekroceni denniho limitu | {subject_detail}"
+    body = _build_vodomery_branch_limit_alert_body(alerts)
+
+    for recipient in recipients:
+        send_email_outlook(
+            email_receiver=recipient,
+            sender_alias=config("O_EMAIL_ALARM", default=None),
+            subject=subject,
+            body=body,
+            is_html=False,
+        )
+    return True
+
+
+def process_vodomery_branch_limit_prediction_alerts() -> dict[str, int]:
+    target_date = prague_today()
+    alerts = tuple(load_branch_limit_projection_alerts(target_date=target_date))
+    current_keys = {
+        _vodomery_branch_limit_alert_key(alert)
+        for alert in alerts
+    }
+    state = _load_vodomery_branch_limit_alert_state()
+    active_state = state.get("active")
+    if not isinstance(active_state, dict):
+        active_state = {}
+
+    pending_alerts = tuple(
+        alert
+        for alert in alerts
+        if _vodomery_branch_limit_alert_key(alert) not in active_state
+    )
+    emails_sent = 0
+    if pending_alerts and _send_vodomery_branch_limit_alerts(pending_alerts):
+        emails_sent = 1
+        notified_at = datetime.now(ZoneInfo(SCHEDULER_TIMEZONE_NAME)).isoformat()
+        for alert in pending_alerts:
+            active_state[_vodomery_branch_limit_alert_key(alert)] = {
+                "notified_at": notified_at,
+                "title": alert.title,
+                "billing_ident": alert.billing_ident,
+                "expected_vs_limit": alert.expected_vs_limit,
+                "expected_end_of_day": alert.expected_end_of_day,
+            }
+
+    retained_active_state = {
+        key: value
+        for key, value in active_state.items()
+        if key in current_keys or not key.startswith(f"{target_date.isoformat()}|")
+    }
+    state["active"] = retained_active_state
+    state["last_checked_at"] = datetime.now(
+        ZoneInfo(SCHEDULER_TIMEZONE_NAME)
+    ).isoformat()
+    state["last_target_date"] = target_date.isoformat()
+    _save_vodomery_branch_limit_alert_state(state)
+
+    return {
+        "active": len(alerts),
+        "new": len(pending_alerts),
+        "emails_sent": emails_sent,
+    }
 
 
 def _send_database_availability_alert(
@@ -1428,6 +1605,7 @@ def quarter_hour_job():
         active_event_ids=active_event_result.get("active_event_ids", []),
         resolved_event_ids=active_event_result.get("resolved_event_ids", []),
     )
+    safe_call(process_vodomery_branch_limit_prediction_alerts)
     safe_call(plynomery_db_import)
     active_plynomery_model_version = safe_call(
         get_plynomery_runtime_model_version,

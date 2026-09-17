@@ -678,6 +678,61 @@ def test_database_recovery_alert_summarizes_outage_for_all_recipients(monkeypatc
     assert "connection refused" not in operator_message["body"]
 
 
+def test_vodomery_branch_limit_prediction_alert_sends_once_until_cleared(monkeypatch, tmp_path):
+    sent_messages = []
+    target_date = datetime.date(2026, 9, 17)
+    alert = scheduler.BranchLimitProjectionAlert(
+        key="SCVK_HE",
+        title="HECHT",
+        billing_ident="SCVK_HE",
+        target_date=target_date,
+        daily_limit=10.0,
+        expected_end_of_day=12.25,
+        expected_vs_limit=2.25,
+        actual_total=7.5,
+        last_actual_timestamp=datetime.datetime(2026, 9, 17, 10, 15),
+    )
+    alert_sequences = iter(([alert], [alert], [], [alert]))
+    values = {
+        "VETVE_PREKROCENI_ALERT": "water@armex.cz",
+        "O_EMAIL_ALARM": "alarm@armex.cz",
+    }
+
+    monkeypatch.setattr(scheduler, "prague_today", lambda: target_date)
+    monkeypatch.setattr(
+        scheduler,
+        "VODOMERY_BRANCH_LIMIT_ALERT_STATE_PATH",
+        tmp_path / "vodomery-branch-limit-alerts.json",
+    )
+    monkeypatch.setattr(
+        scheduler,
+        "load_branch_limit_projection_alerts",
+        lambda *, target_date: list(next(alert_sequences)),
+    )
+    monkeypatch.setattr(scheduler, "config", lambda key, default="": values.get(key, default))
+    monkeypatch.setattr(
+        scheduler,
+        "send_email_outlook",
+        lambda **kwargs: sent_messages.append(kwargs),
+    )
+
+    first_result = scheduler.process_vodomery_branch_limit_prediction_alerts()
+    second_result = scheduler.process_vodomery_branch_limit_prediction_alerts()
+    cleared_result = scheduler.process_vodomery_branch_limit_prediction_alerts()
+    third_result = scheduler.process_vodomery_branch_limit_prediction_alerts()
+
+    assert first_result == {"active": 1, "new": 1, "emails_sent": 1}
+    assert second_result == {"active": 1, "new": 0, "emails_sent": 0}
+    assert cleared_result == {"active": 0, "new": 0, "emails_sent": 0}
+    assert third_result == {"active": 1, "new": 1, "emails_sent": 1}
+    assert [message["email_receiver"] for message in sent_messages] == [
+        "water@armex.cz",
+        "water@armex.cz",
+    ]
+    assert sent_messages[0]["sender_alias"] == "alarm@armex.cz"
+    assert "Predikovane prekroceni: 2.250 m3" in sent_messages[0]["body"]
+
+
 def test_active_admin_email_cache_stores_only_hashes(monkeypatch, tmp_path):
     cache_path = tmp_path / "admin-alert-cache.json"
 
@@ -1271,6 +1326,9 @@ def test_quarter_hour_job_scores_all_candidate_models_and_alerts_active_only(mon
         alert_payloads.append((active_event_ids, resolved_event_ids))
         return None
 
+    def fake_process_vodomery_branch_limit_prediction_alerts():
+        return {"active": 0, "new": 0, "emails_sent": 0}
+
     def fake_plynomery_import():
         return None
 
@@ -1334,6 +1392,11 @@ def test_quarter_hour_job_scores_all_candidate_models_and_alerts_active_only(mon
     monkeypatch.setattr(scheduler, "score_new_measurements", fake_score_new_measurements)
     monkeypatch.setattr(scheduler, "detect_events_from_scores", fake_detect_events_from_scores)
     monkeypatch.setattr(scheduler, "process_vodomery_alerts", fake_process_vodomery_alerts)
+    monkeypatch.setattr(
+        scheduler,
+        "process_vodomery_branch_limit_prediction_alerts",
+        fake_process_vodomery_branch_limit_prediction_alerts,
+    )
     monkeypatch.setattr(scheduler, "plynomery_db_import", fake_plynomery_import)
     monkeypatch.setattr(scheduler, "get_plynomery_runtime_model_version", fake_get_plynomery_runtime_model_version)
     monkeypatch.setattr(scheduler, "get_plynomery_candidate_model_versions", lambda: (1, 2))
@@ -1364,6 +1427,7 @@ def test_quarter_hour_job_scores_all_candidate_models_and_alerts_active_only(mon
         "fake_score_new_measurements",
         "fake_detect_events_from_scores",
         "fake_process_vodomery_alerts",
+        "fake_process_vodomery_branch_limit_prediction_alerts",
         "fake_plynomery_import",
         "fake_get_plynomery_runtime_model_version",
         "fake_score_new_plynomery_measurements",

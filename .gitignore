@@ -20,6 +20,7 @@ services/api/logs/
 core/scheduler/locks/*.lock
 core/scheduler/data/*.parquet
 core/scheduler/data/*.sqlite3*
+core/scheduler/data/vodomery_branch_limit_alerts.json
 data/*.parquet
 data/smartfuelpass/session_cookies.json
 data/smartfuelpass/auto_login_session.json

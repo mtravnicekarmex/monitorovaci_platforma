@@ -28,6 +28,7 @@ from moduly.mereni.vodomery.database.models import Vodomer_areal_Zarizeni
 class DeviceListColumn:
     attr: str
     label: str
+    editable: bool = True
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,7 @@ DEVICE_LIST_CONFIGS: dict[str, DeviceListConfig] = {
             DeviceListColumn("objekt", "Objekt"),
             DeviceListColumn("patro", "Patro"),
             DeviceListColumn("mistnost", "Místnost"),
-            DeviceListColumn("vetev", "Větev"),
+            DeviceListColumn("vetev", "Větev", editable=False),
             DeviceListColumn("foto", "Foto"),
         ),
     ),
@@ -213,6 +214,8 @@ def _field_placeholder(model: type[Any], attr: str) -> str:
 def build_create_fields(config: DeviceListConfig) -> tuple[DeviceCreateField, ...]:
     fields: list[DeviceCreateField] = []
     for column in config.columns:
+        if not column.editable:
+            continue
         if _is_auto_primary_key(config.model, column.attr):
             continue
         fields.append(

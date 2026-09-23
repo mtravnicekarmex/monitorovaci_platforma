@@ -21,6 +21,7 @@ def test_build_create_fields_skips_auto_primary_key():
     field_attrs = [field.attr for field in fields]
 
     assert "id" not in field_attrs
+    assert "vetev" not in field_attrs
     assert "seriove_cislo" in field_attrs
     assert next(field for field in fields if field.attr == "seriove_cislo").required is True
 
@@ -31,7 +32,16 @@ def test_build_edit_fields_skips_primary_key():
 
     assert "identifikace" not in [field.attr for field in vodomery_fields]
     assert "id" not in [field.attr for field in manometry_fields]
+    assert "vetev" not in [field.attr for field in manometry_fields]
     assert "seriove_cislo" in [field.attr for field in manometry_fields]
+
+
+def test_non_editable_device_list_columns_remain_visible_but_skip_forms():
+    config = device_list_shared.DEVICE_LIST_CONFIGS["manometry"]
+
+    assert "vetev" in [column.attr for column in config.columns]
+    assert "vetev" not in [field.attr for field in device_list_shared.build_create_fields(config)]
+    assert "vetev" not in [field.attr for field in device_list_shared.build_edit_fields(config)]
 
 
 def test_meter_device_list_forms_include_node_id():

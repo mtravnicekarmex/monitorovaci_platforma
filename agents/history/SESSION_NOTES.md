@@ -22,6 +22,249 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-09-21 - Follow-up dashboard outlier-review DDL lock fix
+
+- After the restart, `API_dashboard_caddy` was running with
+  `LastTaskResult=0`; FastAPI, Streamlit, Caddy, and the scheduler listener
+  set were present. `/health/live` and Streamlit health responded OK.
+- The dashboard `Review outlieru` error was still caused by
+  `monitoring.kalorimetry_outlier_reviews`, not by
+  `moduly/mereni/vodomery/SCVK/historie_vetve.py` directly. The linked module
+  remained importable; the failure mode was a database lock behind the
+  combined outlier-review page.
+- New operational finding: even after the scheduler-session self-lock fix,
+  dashboard read/update functions still called
+  `ensure_*_outlier_review_table()` on ordinary Review outlieru requests. A
+  dashboard/API request could therefore queue `CREATE INDEX IF NOT EXISTS`
+  against `kalorimetry_outlier_reviews` while a scheduler import transaction
+  held row/write locks, recreating a lock queue.
+- Immediate operation performed on 2026-09-21: PostgreSQL backends `13360`,
+  `16028`, `16072`, `16200`, and `17216` were terminated because they were
+  either `idle in transaction` after inserting kalorimetry outlier rows or
+  waiting on `CREATE INDEX IF NOT EXISTS
+  ix_kalorimetry_outlier_review_status_date`. A follow-up lock check returned
+  zero locks for the affected kalorimetry tables.
+- Source fix added locally: vodomery, plynomery, and kalorimetry
+  `list_outlier_reviews()` and `update_outlier_review()` no longer run DDL
+  `ensure_*_outlier_review_table()` during normal dashboard operations. The
+  earlier scheduler-session guard remains in place for supplied SQLAlchemy
+  sessions.
+- Verification: local service reads returned aggregate pending counts
+  `vodomery=2`, `plynomery=0`, and `kalorimetry=8`; the `08:47:05+02:00`
+  `quarter_hour_job` completed successfully with `DONE kalorimetry_db_import`
+  and `JOB SUCCESS`. `python -m compileall -q` passed for the changed helpers
+  and regression test. `tests/test_outlier_review_helpers.py`,
+  `tests/test_kalorimetry_db_import.py`, `tests/test_vodomery_db_import.py`,
+  and `tests/test_plynomery_db_import.py` returned `41 passed`.
+- Current caveat: the running API/dashboard Python processes were started
+  before the latest dashboard read/update fix, so their in-memory code can
+  still perform the old DDL ensure until the aplikační stack is restarted.
+  Restart is still required before treating the dashboard fix as deployed.
+- `/health/ready` still returned `unavailable` after the DB locks were
+  cleared; this endpoint reflects the API process readiness flag, not the
+  detailed scheduler/import result. Use the scheduler log, listener checks,
+  DB lock checks, and direct outlier-review service/API behavior for this
+  incident follow-up.
+- Follow-up source check for operator review found two UI/update issues on the
+  same shared page. First, `parse_outlier_review_datetime()` converted aware
+  ISO strings through the workstation timezone; outlier-review DB columns are
+  timezone-naive operational measurement times, so the shared dashboard now
+  strips timezone info without wall-clock conversion before formatting. Second,
+  vodomery, plynomery, and kalorimetry `apply_outlier_review_update()` still
+  ran DDL `ensure_*_outlier_review_table()` at the start of PATCH processing,
+  and vodomery rebuild also called `ensure_event_tables()` inside the update
+  transaction. These normal Review outlieru update paths now avoid DDL so the
+  first click on `CONFIRMED_OUTLIER` is not exposed to the same lock/DDL race
+  that previously affected page loads.
+- Verification for this follow-up: compileall passed for the shared dashboard
+  helper, shared page, three outlier apply modules, and updated tests.
+  `tests/test_dashboard_outlier_review_shared.py`,
+  `tests/test_outlier_review_helpers.py`, `tests/test_kalorimetry_db_import.py`,
+  `tests/test_vodomery_db_import.py`, and `tests/test_plynomery_db_import.py`
+  returned `46 passed`. `git diff --check` reported only LF/CRLF
+  normalization warnings. Restart the app stack before treating these two
+  dashboard fixes as deployed in the running Streamlit/API processes.
+- On 2026-09-22, follow-up review of a reported kalorimetry confirmed
+  consumption found no current review row for `Gmt6`; the active confirmed
+  sequence was `Gmt5` from `2026-09-22T02:00:03` through
+  `2026-09-22T07:15:03`. The affected rows remained `platne=false` with
+  `delta=NULL` because each individual gap review rebuilt only from its own
+  timestamp and loaded review overrides only from that timestamp forward.
+  `moduly/mereni/kalorimetry/database/outlier_review_apply.py` now resolves
+  `GAP_MEAN` rebuild start to `baseline_date` when available, and active score
+  rebuild uses the same start. A one-time repair was applied for review
+  `1958` (`Gmt5`, baseline `2026-09-21T16:30:03`): 61 actual rows were
+  reinserted/rebuilt, 61 active scores were rebuilt, and verification from
+  `2026-09-22T02:00:03` through `2026-09-22T07:30:03` showed 23 rows with
+  zero `delta IS NULL` and zero `platne=false`. Regression coverage was added
+  in `tests/test_kalorimetry_db_import.py`; targeted tests returned
+  `21 passed`, compileall passed, and `git diff --check` reported only LF/CRLF
+  normalization warnings.
+- Post-restart verification on 2026-09-22 after the application stack restart:
+  `API_dashboard_caddy` was running with `LastTaskResult=0`; FastAPI
+  `/health/live` and `/health/ready` returned OK, Streamlit health returned
+  OK, and Caddy/FastAPI/Streamlit listeners were present. The first
+  post-restart `quarter_hour_job` at `2026-09-22T08:16:05+02:00` completed
+  successfully at `08:16:14`, including `kalorimetry_db_import`, scoring, and
+  event detection. PostgreSQL then showed zero waiting outlier-review locks and
+  zero `idle in transaction` sessions. The repaired `Gmt5` confirmed window
+  from `2026-09-22T02:00:03` through `2026-09-22T07:30:03` still had 23 rows
+  with zero `delta IS NULL` and zero `platne=false`; today's kalorimetry data
+  through `2026-09-22T08:15:13` had 476 rows with zero `delta IS NULL` and
+  zero `platne=false`.
+- Follow-up design and source step on 2026-09-22 for meter-replacement
+  handling: the planned `monitoring.vymeny_meridel` table will be the
+  authoritative confirmation source for real meter replacements, so a zero or
+  negative cumulative reading should not by itself be treated as a reset unless
+  it is backed by a replacement record. Existing `expected_zero` tables remain
+  per-medium expected-zero lists, not replacement audit evidence. As a
+  prerequisite, `node_id` was made consistent across operational device lists:
+  the MS SQL table `dbo.Zarizeni_elektromery` was altered idempotently to add
+  `node_id BIGINT NULL`, the four MS SQLAlchemy device models gained
+  `node_id`, and the dashboard `Seznam` forms for vodomery, plynomery,
+  elektromery, and kalorimetry now include `Node ID`. The requested
+  replacement behavior is recorded for implementation with
+  `vymeny_meridel`: the replaced meter gets `node_id=NULL`, a note
+  `platnost do dd.mm.yyyy`, and identifikace suffixed
+  ` - do dd.mm.yyyy`; the new meter receives the replaced meter's `node_id`
+  and note `výměna dd.mm.yyyy`.
+
+### 2026-09-21 - Follow-up restart handoff for kalorimetry outlier-review self-lock
+
+- Post-restart finding: the workstation startup task `API_dashboard_caddy`
+  completed with `LastTaskResult=0`, FastAPI listened on `127.0.0.1:8000`,
+  Streamlit on `127.0.0.1:8001`, Caddy admin on `127.0.0.1:2019`, and Caddy
+  listened on ports `80` and `443`. `/health/live` and Streamlit health were
+  OK; `/health/ready` returned to `ready` after stale PostgreSQL locks were
+  cleared.
+- Operational cause found after restart: PostgreSQL had stale
+  `idle in transaction` backends holding locks on
+  `monitoring."Mereni_kalorimetry_vse"` and
+  `monitoring.kalorimetry_outlier_reviews`. These blocked
+  `kalorimetry_db_import` and the dashboard `Review outlieru` combined page
+  when it tried to include kalorimetry outlier reviews.
+- Immediate operation performed on 2026-09-21: stale PostgreSQL backends
+  `3104`, `7444`, and `13332` were terminated to release those locks. The
+  lock check for the kalorimetry measurement/import/outlier tables then
+  returned zero locks, the isolated kalorimetry outlier-review read returned,
+  and API readiness was `ready`.
+- Root code defect fixed locally: the vodomery, plynomery, and kalorimetry
+  outlier-review helpers no longer call their DDL `ensure_*_outlier_review_table`
+  function through a second database connection when an active SQLAlchemy
+  `Session` is supplied. This prevents self-locking while the scheduler import
+  already holds a write transaction and is creating/upserting outlier review
+  candidates.
+- Source changes added in this follow-up:
+  `moduly/mereni/vodomery/database/outlier_reviews.py`,
+  `moduly/mereni/plynomery/database/outlier_reviews.py`,
+  `moduly/mereni/kalorimetry/database/outlier_reviews.py`, and
+  `tests/test_outlier_review_helpers.py`.
+- Verification after the fix:
+  `python -m compileall -q` passed for the three outlier-review helper files;
+  `tests/test_outlier_review_helpers.py`, `tests/test_kalorimetry_db_import.py`,
+  `tests/test_vodomery_db_import.py`, and `tests/test_plynomery_db_import.py`
+  returned `38 passed`; `git diff --check` reported only LF/CRLF normalization
+  warnings.
+- Current production caveat: the running scheduler process still has the old
+  Python code loaded. The `08:16:05+02:00` `quarter_hour_job` reached
+  `kalorimetry_db_import` and then had to be released by terminating the old
+  backend, so metrics show the latest `quarter_hour_job` and
+  `kalorimetry_db_import` as `error`, with `consecutive_skip_count=0` and next
+  scheduled run `2026-09-21T08:35:05+02:00`.
+- Deployment expectation: production processes need another workstation
+  restart for the outlier-review self-lock fix to take effect in the scheduler
+  and API process. Without that restart, the next quarter-hour cycle can hit
+  the same old-code self-lock when kalorimetry outlier candidates are present.
+- Sensitive boundary: do not print `.env`, bearer tokens, cookies, SMTP
+  credentials, raw meter rows, raw SQL parameter values, or raw operational
+  payloads. Use aggregate statuses, counts, timestamps, and lock summaries.
+- Post-restart verification steps for this follow-up:
+  1. Confirm `API_dashboard_caddy` finished with `LastTaskResult=0`.
+  2. Confirm FastAPI, Streamlit, Caddy, and the scheduler process/listeners are
+     present.
+  3. Confirm `/health/live`, `/health/ready`, and Streamlit health return OK.
+  4. Confirm PostgreSQL has zero waiting or `idle in transaction` locks on
+     `Mereni_kalorimetry_vse`, `kalorimetry_import_state`, and
+     `kalorimetry_outlier_reviews`.
+  5. Confirm the first post-restart `quarter_hour_job` logs
+     `DONE kalorimetry_db_import` and `JOB SUCCESS`.
+  6. Confirm `core/scheduler/logs/scheduler_metrics.json` records fresh
+     `last_started` and `last_completed` for `quarter_hour_job`, with
+     `consecutive_skip_count=0`.
+  7. Confirm dashboard `Review outlieru` can load the combined queue including
+     kalorimetry without hanging.
+  8. Confirm `Vodomery / Prehled vetve` sees fresh unified vodomery data after
+     the resumed quarter-hour import pipeline.
+
+### 2026-09-21 - Restart handoff for stuck quarter-hour scheduler run
+
+- Reason for restart: `quarter_hour_job` became stuck after the
+  `2026-09-21 00:47:05+02:00` run. The log reached
+  `START kalorimetry_db_import` and a kalorimetry invalid-outlier warning, but
+  did not record `DONE kalorimetry_db_import` or `JOB SUCCESS` for that run.
+  Later `quarter_hour_job` runs were skipped with `reason=max_instances`,
+  leaving `monitoring."Mereni_vodomery_vse"` stale for dashboard pages such
+  as `Vodomery / Prehled vetve`.
+- Data state before restart: raw SCVK rows existed in
+  `dbo."Mereni_vodomery_SCVK"` for `2026-09-21` through `06:40`, but unified
+  `monitoring."Mereni_vodomery_vse"` had no `zdroj='SCVK'` rows for the same
+  date and AREAL data stopped around `00:45:50`. This indicates a stalled
+  quarter-hour import/scoring pipeline, not a page rendering defect.
+- Source changes staged in the working tree but not committed:
+  `core/scheduler/metrics.py` records `last_started`, `last_completed`, and
+  `consecutive_skip_count`; `core/scheduler/scheduler.py` records job start
+  after acquiring the scheduler lock; `local_monitoring_agents/scheduler_metrics.py`
+  flags repeated `max_instances` and overdue starts without matching
+  completion; `services/api/services/system_health.py` projects these cases as
+  scheduler job `error`; tests were updated in
+  `tests/test_scheduler_metrics.py`,
+  `tests/test_scheduler_metrics_local_agent.py`, and
+  `tests/test_system_health.py`.
+- Verification before restart:
+  `tests/test_scheduler_metrics.py`,
+  `tests/test_scheduler_metrics_local_agent.py`, `tests/test_scheduler.py`,
+  `tests/test_agent_management.py`, `tests/test_monitoring_facade.py`, and
+  `tests/test_system_health.py` returned `116 passed`; compileall passed for
+  the touched scheduler, local-agent, API service, and test modules;
+  `git diff --check` reported only LF/CRLF normalization warnings.
+- Current working tree before restart: the seven files above are modified.
+  Existing untracked `agents/plans/vodomery/` remains present and was not
+  touched for this task.
+- Deployment expectation: production processes still need a workstation
+  restart before these source changes affect the running scheduler/API.
+  Restarting should also clear the current in-process APScheduler
+  `max_instances` condition. No remote `MonitoringAgentTest` code change is
+  required because the existing remote observer already polls
+  `/api/v1/monitoring/health/system/scheduler`, whose response schema is
+  unchanged and will now expose `status="error"` for stuck scheduled jobs.
+- Sensitive boundary: do not print `.env`, bearer tokens, cookies, SMTP
+  credentials, raw SCVK payloads, raw meter rows, or raw operational secrets.
+  The restart and follow-up checks should use aggregate statuses and counts.
+- Expected post-restart processes/listeners: FastAPI on `127.0.0.1:8000`,
+  Streamlit on `127.0.0.1:8001`, Caddy on public ports `80` and `443` with
+  admin API on `127.0.0.1:2019`, and the scheduler process from `main.py`.
+- Post-restart verification steps:
+  1. Confirm the startup task finished successfully and expected Python/Caddy
+     listeners are present.
+  2. Check local API readiness and Streamlit/Caddy routing through the
+     supported local Caddy TLS/SNI path; do not treat public-hairpin timeout
+     from the same host as an outage.
+  3. Confirm `core/scheduler/logs/scheduler.log` has a fresh scheduler start
+     and no continuing `quarter_hour_job` `max_instances` skips after restart.
+  4. Confirm `core/scheduler/logs/scheduler_metrics.json` has a fresh
+     scheduler heartbeat and new `last_started` / `last_completed` fields
+     after a completed job.
+  5. Confirm the next `quarter_hour_job` completes or run the existing safe
+     dashboard/system health checks to verify scheduler status.
+  6. Recheck aggregate vodomery data freshness for `2026-09-21` in
+     `monitoring."Mereni_vodomery_vse"` and verify `Přehled větve` now sees
+     updated data after the import pipeline resumes.
+  7. Confirm `/api/v1/monitoring/health/system/scheduler` remains schema
+     compatible and reports healthy once the scheduler catches up.
+  8. Confirm the remote `MonitoringAgentTest` remains running and receives
+     current system scheduler status on its normal polling cycle; no remote
+     pull/restart is required for this change.
+
 ### 2026-09-09 - Agent overview and test alert email clarity improved
 
 - Dashboard/API state: `services/api/services/agent_management.py` now adds

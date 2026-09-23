@@ -68,6 +68,7 @@ DEVICE_LIST_CONFIGS: dict[str, DeviceListConfig] = {
             DeviceListColumn("filtr", "Filtr"),
             DeviceListColumn("poznamka_vodomery", "Poznámka"),
             DeviceListColumn("foto", "Foto"),
+            DeviceListColumn("node_id", "Node ID"),
         ),
     ),
     "plynomery": DeviceListConfig(
@@ -89,6 +90,7 @@ DEVICE_LIST_CONFIGS: dict[str, DeviceListConfig] = {
             DeviceListColumn("platnost_cejchu", "Platnost cejchu"),
             DeviceListColumn("poznamka_plynomery", "Poznámka"),
             DeviceListColumn("foto", "Foto"),
+            DeviceListColumn("node_id", "Node ID"),
         ),
     ),
     "elektromery": DeviceListConfig(
@@ -117,6 +119,7 @@ DEVICE_LIST_CONFIGS: dict[str, DeviceListConfig] = {
             DeviceListColumn("mis_id", "MIS ID"),
             DeviceListColumn("met_id", "MET ID"),
             DeviceListColumn("foto", "Foto"),
+            DeviceListColumn("node_id", "Node ID"),
         ),
     ),
     "kalorimetry": DeviceListConfig(
@@ -138,6 +141,7 @@ DEVICE_LIST_CONFIGS: dict[str, DeviceListConfig] = {
             DeviceListColumn("platnost_cejchu", "Platnost cejchu"),
             DeviceListColumn("poznamka_kalorimetry", "Poznámka"),
             DeviceListColumn("foto", "Foto"),
+            DeviceListColumn("node_id", "Node ID"),
         ),
     ),
     "manometry": DeviceListConfig(

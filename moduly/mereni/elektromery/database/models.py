@@ -38,6 +38,7 @@ class Elektromer_areal_Zarizeni(Base):
     mis_id: Mapped[int] = mapped_column(BigInteger, nullable=True)
     met_id: Mapped[int] = mapped_column(BigInteger, nullable=True)
     foto: Mapped[str] = mapped_column(String(550), nullable=True)
+    node_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     # Relationships
 

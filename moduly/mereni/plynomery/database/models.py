@@ -32,6 +32,7 @@ class Plynomer_areal_Zarizeni(Base):
     platnost_cejchu: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=True)
     poznamka_plynomery: Mapped[str] = mapped_column(String(250), nullable=True)
     foto: Mapped[str] = mapped_column(String(550), nullable=True)
+    node_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
     # Relationships

@@ -104,6 +104,7 @@ class Vodomer_areal_Zarizeni(Base):
     filtr: Mapped[str] = mapped_column(String(250), nullable=True)
     poznamka_vodomery: Mapped[str] = mapped_column(String(250), nullable=True)
     foto: Mapped[str] = mapped_column(String(550), nullable=True)
+    node_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
     # Relationships

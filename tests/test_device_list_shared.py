@@ -34,6 +34,15 @@ def test_build_edit_fields_skips_primary_key():
     assert "seriove_cislo" in [field.attr for field in manometry_fields]
 
 
+def test_meter_device_list_forms_include_node_id():
+    for meter_key in ("vodomery", "plynomery", "elektromery", "kalorimetry"):
+        create_fields = device_list_shared.build_create_fields(device_list_shared.DEVICE_LIST_CONFIGS[meter_key])
+        edit_fields = device_list_shared.build_edit_fields(device_list_shared.DEVICE_LIST_CONFIGS[meter_key])
+
+        assert "node_id" in [field.attr for field in create_fields]
+        assert "node_id" in [field.attr for field in edit_fields]
+
+
 def test_primary_key_attr_requires_single_primary_key():
     assert device_list_shared._primary_key_attr(Elektromer_areal_Zarizeni) == "identifikace"
     assert device_list_shared._primary_key_attr(Manometr_areal_Zarizeni) == "id"
@@ -41,6 +50,7 @@ def test_primary_key_attr_requires_single_primary_key():
 
 def test_coerce_form_value_parses_bigint_and_datetime():
     assert device_list_shared._coerce_form_value(Elektromer_areal_Zarizeni, "EAN", "859 123") == 859123
+    assert device_list_shared._coerce_form_value(Elektromer_areal_Zarizeni, "node_id", "42") == 42
     assert device_list_shared._coerce_form_value(
         Elektromer_areal_Zarizeni,
         "platnost_od",

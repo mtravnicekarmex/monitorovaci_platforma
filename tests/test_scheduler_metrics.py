@@ -16,8 +16,10 @@ def test_scheduler_metrics_store_persists_and_reloads(tmp_path):
 
     store.mark_scheduler_started()
     store.set_job_next_run("quarter_hour_job", datetime(2026, 4, 10, 10, 15, 5))
+    store.record_job_started("quarter_hour_job")
     store.record_job_success("quarter_hour_job", 1.25)
     store.record_job_error("daily_job", 2.5)
+    store.record_job_skipped("hourly_job", "lock_busy")
     store.record_job_skipped("hourly_job", "lock_busy")
 
     reloaded = SchedulerMetricsStore(metrics_path=metrics_path)
@@ -25,8 +27,11 @@ def test_scheduler_metrics_store_persists_and_reloads(tmp_path):
     assert reloaded.is_scheduler_running() is True
     assert reloaded.jobs["quarter_hour_job"].next_run == datetime(2026, 4, 10, 10, 15, 5)
     assert reloaded.jobs["quarter_hour_job"].last_status == "success"
+    assert reloaded.jobs["quarter_hour_job"].last_started is not None
+    assert reloaded.jobs["quarter_hour_job"].last_completed is not None
     assert reloaded.jobs["daily_job"].failure_count_24h == 1
     assert reloaded.jobs["hourly_job"].last_status == "skipped (lock_busy)"
+    assert reloaded.jobs["hourly_job"].consecutive_skip_count == 2
     assert reloaded.get_avg_duration("quarter_hour_job") == 1.25
 
 

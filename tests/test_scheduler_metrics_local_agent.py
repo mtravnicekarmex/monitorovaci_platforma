@@ -101,6 +101,52 @@ def test_scheduler_metrics_local_agent_treats_old_error_without_recent_failures_
     assert jobs["old_error_job"].status == "ok"
 
 
+def test_scheduler_metrics_local_agent_flags_repeated_max_instances_and_stuck_run(
+    tmp_path,
+):
+    metrics_file = tmp_path / "scheduler_metrics.json"
+    payload = {
+        "scheduler_running": True,
+        "last_heartbeat": PRAGUE_NOW,
+        "jobs": {
+            "quarter_hour_job": {
+                "last_run": "2026-08-17T12:47:05",
+                "last_status": "skipped (max_instances)",
+                "last_duration_seconds": None,
+                "last_started": "2026-08-17T12:05:05",
+                "last_completed": "2026-08-17T11:47:12",
+                "next_run": "2026-08-17T13:16:05+02:00",
+                "failure_count_24h": 0,
+                "success_count_24h": 20,
+                "consecutive_skip_count": 4,
+            },
+        },
+        "job_success_timestamps": {
+            "quarter_hour_job": ["2026-08-17T11:47:12"],
+        },
+        "job_failure_timestamps": {},
+        "job_duration_samples": {},
+    }
+    metrics_file.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    snapshot = collect_scheduler_metrics_local_agent_snapshot(
+        metrics_file=metrics_file,
+        checked_at=BASE_TIME,
+        job_stuck_after_seconds=900,
+    )
+
+    jobs = {job.job_id: job for job in snapshot.jobs}
+    assert snapshot.status == "degraded"
+    assert snapshot.error_job_count == 1
+    assert jobs["quarter_hour_job"].status == "error"
+    assert jobs["quarter_hour_job"].last_status_class == "skipped"
+    assert "scheduled_job_repeated_max_instances" in snapshot.evidence_gaps
+    assert "scheduler_job_run_overdue" in snapshot.evidence_gaps
+
+
 def test_scheduler_metrics_local_agent_writes_and_loads_agent_owned_state(tmp_path):
     metrics_file = tmp_path / "scheduler_metrics.json"
     state_file = tmp_path / "agent-state" / "state.json"

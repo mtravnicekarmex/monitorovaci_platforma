@@ -616,6 +616,38 @@ def test_collect_system_scheduler_health_reports_failure_metrics(monkeypatch):
     assert "failures" in jobs_by_id["daily_job"].detail
 
 
+def test_collect_system_scheduler_health_reports_repeated_max_instances_as_error(monkeypatch):
+    reference_time = datetime.now()
+    jobs = _fake_scheduler_jobs(reference_time=reference_time)
+    jobs["quarter_hour_job"].last_status = "skipped (max_instances)"
+    jobs["quarter_hour_job"].last_started = reference_time - timedelta(hours=1)
+    jobs["quarter_hour_job"].last_completed = reference_time - timedelta(hours=2)
+    jobs["quarter_hour_job"].consecutive_skip_count = 4
+
+    class FakeMetricsStore:
+        last_heartbeat = reference_time - timedelta(seconds=30)
+
+        def __init__(self):
+            self.jobs = jobs
+
+        def is_scheduler_running(self):
+            return True
+
+    monkeypatch.setattr(
+        system_health,
+        "get_metrics_store",
+        lambda *args, **kwargs: FakeMetricsStore(),
+    )
+
+    response = system_health.collect_system_scheduler_health()
+    jobs_by_id = {job.job_id: job for job in response.jobs}
+
+    assert response.status == "error"
+    assert jobs_by_id["quarter_hour_job"].status == "error"
+    assert "prior run is still active" in jobs_by_id["quarter_hour_job"].detail
+    assert "without a matching completion" in jobs_by_id["quarter_hour_job"].detail
+
+
 def test_collect_system_scheduler_health_reports_stopped_scheduler(monkeypatch):
     reference_time = datetime.now()
 

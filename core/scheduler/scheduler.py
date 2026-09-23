@@ -1430,6 +1430,7 @@ def _build_locked_job(fn, decorator_lock_names):
         acquired_locks = _try_acquire_job_locks(resolved_lock_names)
         if acquired_locks is None:
             return SkippedJobResult(reason="lock_busy", lock_names=resolved_lock_names)
+        get_metrics_store().record_job_started(fn.__name__)
         try:
             return fn(*args, **kwargs)
         finally:

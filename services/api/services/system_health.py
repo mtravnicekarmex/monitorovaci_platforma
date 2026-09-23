@@ -55,6 +55,8 @@ LOCAL_CADDY_HOST = "127.0.0.1"
 LOCAL_CADDY_TIMEOUT_SECONDS = 8
 SCHEDULER_CORE_JOB_ID = "quarter_hour_job"
 SCHEDULER_CORE_JOB_MAX_AGE_SECONDS = 45 * 60
+SCHEDULER_JOB_STUCK_AFTER_SECONDS = 30 * 60
+SCHEDULER_REPEATED_SKIP_THRESHOLD = 2
 SMARTFUELPASS_SYNC_JOB_ID = "sync_charge_sessions_to_db"
 SMARTFUELPASS_INTERACTIVE_JOB_ID = "smartfuelpass_interactive_import"
 SMARTFUELPASS_EXCEL_IMPORT_JOB_ID = "smartfuelpass_excel_import"
@@ -783,6 +785,26 @@ def _build_scheduler_job_status(
     if metrics.next_run is None:
         status = "degraded"
         details.append("Job has no next run in scheduler metrics.")
+
+    if (
+        "max_instances" in last_status_lower
+        and metrics.consecutive_skip_count >= SCHEDULER_REPEATED_SKIP_THRESHOLD
+    ):
+        status = "error"
+        details.append("Job has been skipped repeatedly because a prior run is still active.")
+
+    running_age_seconds = _seconds_since(now, metrics.last_started)
+    if (
+        metrics.last_started is not None
+        and (
+            metrics.last_completed is None
+            or metrics.last_completed < metrics.last_started
+        )
+        and running_age_seconds is not None
+        and running_age_seconds > SCHEDULER_JOB_STUCK_AFTER_SECONDS
+    ):
+        status = "error"
+        details.append("Job has a recorded start without a matching completion and is overdue.")
 
     if job_id == SCHEDULER_CORE_JOB_ID:
         last_run_age_seconds = _seconds_since(now, metrics.last_run)

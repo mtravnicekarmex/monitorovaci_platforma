@@ -18,9 +18,12 @@ class JobMetrics:
     last_run: datetime | None = None
     last_status: str = "unknown"
     last_duration_seconds: float | None = None
+    last_started: datetime | None = None
+    last_completed: datetime | None = None
     next_run: datetime | None = None
     failure_count_24h: int = 0
     success_count_24h: int = 0
+    consecutive_skip_count: int = 0
 
 
 @dataclass
@@ -96,6 +99,8 @@ class SchedulerMetricsStore:
             metrics.last_run = now
             metrics.last_status = "success"
             metrics.last_duration_seconds = duration_seconds
+            metrics.last_completed = now
+            metrics.consecutive_skip_count = 0
             self._job_success_timestamps[job_id].append(now)
             if duration_seconds is not None:
                 self._job_durations_24h[job_id].append(
@@ -111,8 +116,16 @@ class SchedulerMetricsStore:
             metrics.last_run = now
             metrics.last_status = "error"
             metrics.last_duration_seconds = duration_seconds
+            metrics.last_completed = now
+            metrics.consecutive_skip_count = 0
             self._job_failure_timestamps[job_id].append(now)
             self._prune_job_locked(job_id)
+            self._save_locked()
+
+    def record_job_started(self, job_id: str) -> None:
+        with self._lock:
+            metrics = self.jobs[job_id]
+            metrics.last_started = datetime.now()
             self._save_locked()
 
     def record_job_skipped(self, job_id: str, reason: str) -> None:
@@ -121,6 +134,7 @@ class SchedulerMetricsStore:
             metrics.last_run = datetime.now()
             metrics.last_status = f"skipped ({reason})"
             metrics.last_duration_seconds = None
+            metrics.consecutive_skip_count += 1
             self._prune_job_locked(job_id)
             self._save_locked()
 
@@ -173,9 +187,12 @@ class SchedulerMetricsStore:
                 last_run=self._parse_datetime(raw_job.get("last_run")),
                 last_status=str(raw_job.get("last_status") or "unknown"),
                 last_duration_seconds=self._parse_float(raw_job.get("last_duration_seconds")),
+                last_started=self._parse_datetime(raw_job.get("last_started")),
+                last_completed=self._parse_datetime(raw_job.get("last_completed")),
                 next_run=self._parse_datetime(raw_job.get("next_run")),
                 failure_count_24h=int(raw_job.get("failure_count_24h") or 0),
                 success_count_24h=int(raw_job.get("success_count_24h") or 0),
+                consecutive_skip_count=int(raw_job.get("consecutive_skip_count") or 0),
             )
 
         for job_id, timestamps in dict(payload.get("job_success_timestamps") or {}).items():
@@ -222,9 +239,12 @@ class SchedulerMetricsStore:
                     "last_run": self._format_datetime(job.last_run),
                     "last_status": job.last_status,
                     "last_duration_seconds": job.last_duration_seconds,
+                    "last_started": self._format_datetime(job.last_started),
+                    "last_completed": self._format_datetime(job.last_completed),
                     "next_run": self._format_datetime(job.next_run),
                     "failure_count_24h": job.failure_count_24h,
                     "success_count_24h": job.success_count_24h,
+                    "consecutive_skip_count": job.consecutive_skip_count,
                 }
                 for job_id, job in self.jobs.items()
             },

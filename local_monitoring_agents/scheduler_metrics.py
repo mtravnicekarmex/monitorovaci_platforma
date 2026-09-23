@@ -39,6 +39,8 @@ JOB_STATUSES = {
     JOB_STATUS_UNKNOWN,
 }
 DEFAULT_MAX_JOBS = 200
+DEFAULT_JOB_STUCK_AFTER_SECONDS = 1800
+REPEATED_SKIP_THRESHOLD = 2
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCHEDULER_METRICS_LOCAL_AGENT_STATE_FILE = (
     PROJECT_ROOT
@@ -431,6 +433,7 @@ def collect_scheduler_metrics_local_agent_snapshot(
     metrics_file: Path | None = None,
     checked_at: datetime | None = None,
     heartbeat_ttl_seconds: int = SCHEDULER_HEARTBEAT_TTL_SECONDS,
+    job_stuck_after_seconds: int = DEFAULT_JOB_STUCK_AFTER_SECONDS,
     max_jobs: int = DEFAULT_MAX_JOBS,
 ) -> SchedulerMetricsLocalAgentSnapshot:
     resolved_checked_at = _normalize_datetime(checked_at or _utc_now())
@@ -442,6 +445,12 @@ def collect_scheduler_metrics_local_agent_snapshot(
         raise ValueError("heartbeat_ttl_seconds must be positive")
     if isinstance(max_jobs, bool) or max_jobs < 1:
         raise ValueError("max_jobs must be positive")
+    if (
+        isinstance(job_stuck_after_seconds, bool)
+        or not isinstance(job_stuck_after_seconds, int)
+        or job_stuck_after_seconds < 1
+    ):
+        raise ValueError("job_stuck_after_seconds must be positive")
     source_file = (metrics_file or SCHEDULER_METRICS_PATH).resolve()
     if not source_file.exists():
         return _error_snapshot(
@@ -481,6 +490,7 @@ def collect_scheduler_metrics_local_agent_snapshot(
                 job_id=str(job_id),
                 raw_job=raw_job,
                 checked_at=resolved_checked_at,
+                job_stuck_after_seconds=job_stuck_after_seconds,
             )
             for job_id, raw_job in sorted(jobs_payload.items())
         )
@@ -514,6 +524,20 @@ def collect_scheduler_metrics_local_agent_snapshot(
         evidence_gaps.append("stale_scheduler_heartbeat")
     if not jobs:
         evidence_gaps.append("no_scheduler_jobs")
+    if any(
+        _job_payload_has_repeated_max_instances(raw_job)
+        for raw_job in jobs_payload.values()
+    ):
+        evidence_gaps.append("scheduled_job_repeated_max_instances")
+    if any(
+        _job_payload_has_stuck_run(
+            raw_job,
+            checked_at=resolved_checked_at,
+            job_stuck_after_seconds=job_stuck_after_seconds,
+        )
+        for raw_job in jobs_payload.values()
+    ):
+        evidence_gaps.append("scheduler_job_run_overdue")
     status = _derive_snapshot_status(
         scheduler_running=scheduler_running,
         job_count=len(jobs),
@@ -546,6 +570,7 @@ def run_scheduler_metrics_local_agent_once(
     state_file: Path | None = None,
     checked_at: datetime | None = None,
     heartbeat_ttl_seconds: int = SCHEDULER_HEARTBEAT_TTL_SECONDS,
+    job_stuck_after_seconds: int = DEFAULT_JOB_STUCK_AFTER_SECONDS,
     max_jobs: int = DEFAULT_MAX_JOBS,
 ) -> SchedulerMetricsLocalAgentSnapshot:
     store = SchedulerMetricsLocalAgentStateStore(state_file)
@@ -554,6 +579,7 @@ def run_scheduler_metrics_local_agent_once(
             metrics_file=metrics_file,
             checked_at=checked_at,
             heartbeat_ttl_seconds=heartbeat_ttl_seconds,
+            job_stuck_after_seconds=job_stuck_after_seconds,
             max_jobs=max_jobs,
         )
         store.write(snapshot)
@@ -629,6 +655,7 @@ def _job_payload_to_aggregate(
     job_id: str,
     raw_job: object,
     checked_at: datetime,
+    job_stuck_after_seconds: int,
 ) -> SchedulerMetricsJobAggregate:
     if not job_id.strip():
         raise SchedulerMetricsLocalAgentError("job_id is required")
@@ -641,6 +668,12 @@ def _job_payload_to_aggregate(
     next_run_at = _parse_source_datetime_or_none(job.get("next_run"))
     last_status_class = _normalize_last_status(job.get("last_status"))
     status = _derive_job_status(last_status_class=last_status_class, failure_count=failure_count)
+    if _job_payload_has_repeated_max_instances(job) or _job_payload_has_stuck_run(
+        job,
+        checked_at=checked_at,
+        job_stuck_after_seconds=job_stuck_after_seconds,
+    ):
+        status = JOB_STATUS_ERROR
     return SchedulerMetricsJobAggregate(
         job_id=job_id.strip(),
         status=status,
@@ -654,6 +687,34 @@ def _job_payload_to_aggregate(
         failure_count_24h=failure_count,
         failure_rate_24h=failure_rate,
     )
+
+
+def _job_payload_has_repeated_max_instances(raw_job: object) -> bool:
+    job = _require_object(raw_job, context="job")
+    last_status = str(job.get("last_status") or "").strip().lower()
+    consecutive_skip_count = _coerce_non_negative_int(
+        job.get("consecutive_skip_count")
+    )
+    return (
+        "max_instances" in last_status
+        and consecutive_skip_count >= REPEATED_SKIP_THRESHOLD
+    )
+
+
+def _job_payload_has_stuck_run(
+    raw_job: object,
+    *,
+    checked_at: datetime,
+    job_stuck_after_seconds: int,
+) -> bool:
+    job = _require_object(raw_job, context="job")
+    last_started = _parse_source_datetime_or_none(job.get("last_started"))
+    if last_started is None:
+        return False
+    last_completed = _parse_source_datetime_or_none(job.get("last_completed"))
+    if last_completed is not None and last_completed >= last_started:
+        return False
+    return _age_seconds(last_started, checked_at) > job_stuck_after_seconds
 
 
 def _normalize_last_status(value: object) -> str:

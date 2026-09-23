@@ -19,7 +19,6 @@ from moduly.mereni.vodomery.database.models import (
     VodomeryProfilesAnomaly,
 )
 from moduly.mereni.vodomery.database.outlier_reviews import (
-    ensure_vodomery_outlier_review_table,
     normalize_review_note,
     normalize_review_status,
     serialize_review_row,
@@ -36,7 +35,6 @@ from moduly.mereni.vodomery.vodomery_events import (
     _duration_minutes,
     _event_opening_stats,
     _score_triggers_event,
-    ensure_event_tables,
 )
 from moduly.mereni.vodomery.vodomery_anomaly import (
     _build_per_identifier_selected_score_rows,
@@ -57,8 +55,6 @@ def apply_outlier_review_update(
     review_note: str | None = None,
     actor: str | None = None,
 ) -> dict[str, object]:
-    ensure_vodomery_outlier_review_table()
-
     resolved_status = normalize_review_status(review_status)
     resolved_note = normalize_review_note(review_note)
 
@@ -441,8 +437,6 @@ def _rebuild_events_for_ident(
     identifikace: str,
     model_version: int,
 ) -> dict[str, object]:
-    ensure_event_tables()
-
     event_ids = session.execute(
         select(VodomeryAnomalyEvent.id).where(
             VodomeryAnomalyEvent.identifikace == identifikace,

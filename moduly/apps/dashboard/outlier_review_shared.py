@@ -165,7 +165,7 @@ def parse_outlier_review_datetime(value: object) -> datetime | None:
         except ValueError:
             return None
         if parsed.tzinfo is not None:
-            parsed = parsed.astimezone().replace(tzinfo=None)
+            parsed = parsed.replace(tzinfo=None)
         return parsed
     return None
 

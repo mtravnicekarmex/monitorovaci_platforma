@@ -21,7 +21,6 @@ from moduly.mereni.plynomery.database.models import (
     PlynomeryWeatherModelProfile,
 )
 from moduly.mereni.plynomery.database.outlier_reviews import (
-    ensure_plynomery_outlier_review_table,
     normalize_review_note,
     normalize_review_status,
     serialize_review_row,
@@ -63,8 +62,6 @@ def apply_outlier_review_update(
     review_note: str | None = None,
     actor: str | None = None,
 ) -> dict[str, object]:
-    ensure_plynomery_outlier_review_table()
-
     resolved_status = normalize_review_status(review_status)
     resolved_note = normalize_review_note(review_note)
 

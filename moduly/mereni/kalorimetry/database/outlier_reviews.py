@@ -139,12 +139,13 @@ def load_outlier_review_ids_by_keys(
     *,
     session: Session | None = None,
 ) -> dict[tuple[str, object, str], int]:
-    ensure_kalorimetry_outlier_review_table()
     if not keys:
         return {}
 
     unique_keys = list(dict.fromkeys(keys))
     owns_session = session is None
+    if owns_session:
+        ensure_kalorimetry_outlier_review_table()
     db_session = session or Session(ENGINE_PG, autoflush=False, expire_on_commit=False)
     try:
         rows = db_session.execute(
@@ -170,11 +171,12 @@ def upsert_outlier_review_candidates(
     *,
     session: Session | None = None,
 ) -> int:
-    ensure_kalorimetry_outlier_review_table()
     if not rows:
         return 0
 
     owns_session = session is None
+    if owns_session:
+        ensure_kalorimetry_outlier_review_table()
     db_session = session or Session(ENGINE_PG, autoflush=False, expire_on_commit=False)
     try:
         insert_stmt = insert(KalorimetryOutlierReview).values(rows)
@@ -215,7 +217,6 @@ def list_outlier_reviews(
     source_filter: str = "VSE",
     limit: int = 200,
 ) -> list[dict[str, object]]:
-    ensure_kalorimetry_outlier_review_table()
     resolved_source = normalize_source_filter(source_filter)
     resolved_ident = str(identifikace or "").strip() or None
     resolved_limit = max(1, min(int(limit), 1000))
@@ -248,7 +249,6 @@ def update_outlier_review(
     review_note: str | None = None,
     actor: str | None = None,
 ) -> dict[str, object]:
-    ensure_kalorimetry_outlier_review_table()
     resolved_status = normalize_review_status(review_status)
     resolved_note = normalize_review_note(review_note)
 

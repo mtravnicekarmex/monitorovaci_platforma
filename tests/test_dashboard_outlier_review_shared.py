@@ -5,10 +5,12 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.apps.dashboard.outlier_review_shared import (
     build_outlier_review_device_options,
+    format_outlier_review_timestamp,
     get_outlier_review_source_options,
     get_selected_outlier_review_module_keys,
     merge_outlier_review_rows,
     normalize_outlier_review_row,
+    parse_outlier_review_datetime,
 )
 
 
@@ -76,3 +78,11 @@ def test_build_outlier_review_device_options_prefixes_devices_by_module():
         ("plynomery", "PLY-01"),
         ("kalorimetry", "KAL-01"),
     ]
+
+
+def test_outlier_review_datetime_parser_preserves_api_wall_clock_time_with_offset():
+    parsed = parse_outlier_review_datetime("2026-09-21T03:00:05+00:00")
+
+    assert parsed is not None
+    assert parsed.isoformat() == "2026-09-21T03:00:05"
+    assert format_outlier_review_timestamp("2026-09-21T03:00:05+00:00") == "21.09.2026 03:00"

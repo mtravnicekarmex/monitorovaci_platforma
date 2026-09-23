@@ -8,6 +8,7 @@ import pytest
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.kalorimetry.database import kalorimetry_db_vse
+from moduly.mereni.kalorimetry.database import outlier_review_apply as kalorimetry_review_apply
 from moduly.mereni.kalorimetry.database.models import Mereni_kalorimetry
 from moduly.mereni.time_semantics import (
     SOURCE_TIMEZONE_EUROPE_PRAGUE,
@@ -239,6 +240,79 @@ def test_prepare_rows_respects_confirmed_consumption_override(monkeypatch):
     assert rows[0]["platne"] is True
     assert rows[0]["delta"] == pytest.approx(20.0)
     assert reviews == []
+
+
+def test_prepare_rows_recomputes_confirmed_gap_sequence_from_baseline(monkeypatch):
+    last_valid = SimpleNamespace(
+        spotreba_energie=100.0,
+        objem=10.0,
+        date=datetime.datetime(2026, 4, 10, 10, 0, 0),
+        seriove_cislo=1,
+    )
+    gap_rows = [
+        {
+            "recid": index,
+            "identifikace": "K1",
+            "seriove_cislo": 1,
+            "date": datetime.datetime(2026, 4, 10, 10, 0, 0) + datetime.timedelta(minutes=15 * index),
+            "spotreba_energie": 100.0 + index * 20.0,
+            "objem": 10.0 + index,
+            "platne": True,
+            "interval_minutes": 15,
+            "reset_detected": False,
+        }
+        for index in range(1, 5)
+    ]
+
+    monkeypatch.setattr(
+        kalorimetry_db_vse,
+        "get_last_measurements",
+        lambda session, affected_idents, *, only_valid=False: {"K1": last_valid},
+    )
+    monkeypatch.setattr(
+        kalorimetry_db_vse,
+        "get_recent_delta_stats",
+        lambda session, affected_idents, *, reference_time=None: {
+            "K1": {
+                "sample_size": 200,
+                "median": 0.2,
+                "p90": 0.5,
+                "p99": 1.0,
+                "std": 0.3,
+            }
+        },
+    )
+
+    rows, reviews = kalorimetry_db_vse.prepare_rows(
+        session=None,
+        new_rows=gap_rows,
+        source_name="AREAL",
+        include_outlier_reviews=True,
+        review_overrides={
+            ("K1", row["date"], "AREAL"): "CONFIRMED_CONSUMPTION"
+            for row in gap_rows
+        },
+    )
+
+    actual_rows = [row for row in rows if not row["synthetic"]]
+    assert [row["platne"] for row in actual_rows] == [True, True, True, True]
+    assert [row["delta"] for row in actual_rows] == pytest.approx([20.0, 20.0, 20.0, 20.0])
+    assert reviews == []
+
+
+def test_kalorimetry_gap_review_rebuild_starts_at_baseline_date():
+    baseline_date = datetime.datetime(2026, 4, 10, 10, 0, 0)
+    review_date = datetime.datetime(2026, 4, 10, 11, 0, 0)
+
+    start_date = kalorimetry_review_apply._resolve_rebuild_start_date(
+        SimpleNamespace(
+            detection_kind="GAP_MEAN",
+            baseline_date=baseline_date,
+            date=review_date,
+        )
+    )
+
+    assert start_date == baseline_date
 
 
 class _FakeScalarResult:

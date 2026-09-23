@@ -63,12 +63,13 @@ def apply_outlier_review_update(
             review_row.reviewed_at = utc_now_naive()
 
         if previous_status != resolved_status:
+            rebuild_start_date = _resolve_rebuild_start_date(review_row)
             rebuild_summary = _rebuild_measurements_for_review(session, review_row)
             rebuild_summary["active_scores_rebuilt"] = (
                 _rebuild_active_scores_if_enabled(
                     session,
                     identifikace=str(review_row.identifikace),
-                    start_date=review_row.date,
+                    start_date=rebuild_start_date,
                 )
             )
             logger.info(
@@ -128,10 +129,22 @@ def _load_actual_measurements(
     ).scalars().all()
 
 
+def _resolve_rebuild_start_date(review_row: KalorimetryOutlierReview):
+    review_date = review_row.date
+    baseline_date = review_row.baseline_date
+    if (
+        str(review_row.detection_kind) == "GAP_MEAN"
+        and baseline_date is not None
+        and baseline_date < review_date
+    ):
+        return baseline_date
+    return review_date
+
+
 def _rebuild_measurements_for_review(session: Session, review_row: KalorimetryOutlierReview) -> dict[str, object]:
     identifikace = str(review_row.identifikace)
     zdroj = str(review_row.zdroj)
-    start_date = review_row.date
+    start_date = _resolve_rebuild_start_date(review_row)
 
     actual_rows = _load_actual_measurements(
         session,
@@ -242,6 +255,7 @@ def _rebuild_measurements_for_review(session: Session, review_row: KalorimetryOu
         "inserted_actual_rows": inserted_actual_rows,
         "inserted_synthetic_rows": inserted_synthetic_rows,
         "recreated_reviews": recreated_reviews,
+        "rebuild_start_date": start_date,
     }
 
 

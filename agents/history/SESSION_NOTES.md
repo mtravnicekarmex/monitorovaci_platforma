@@ -22,6 +22,20 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-09-29 - Live API inventory documented
+
+- Added `agents/API.MD` as the maintained inventory of live FastAPI endpoints
+  for dashboard and future frontend integrations. The inventory was generated
+  from `services/api/main.py`, `services/api/routes/*.py`, and
+  `tests/test_api_authorization_regression.py`, then reviewed by route group.
+- Recorded DEC-174: every new, removed, renamed, or behavior-changing API
+  endpoint must update `agents/API.MD` and keep the authorization regression
+  inventory synchronized in the same reviewed change.
+- Updated `AGENTS.md` and `agents/README.md` so future sessions know where the
+  API inventory lives and when it must be changed.
+- No runtime code, route behavior, permissions, Caddy rules, scheduler logic,
+  database schema, or frontend behavior changed in this documentation step.
+
 ### 2026-09-21 - Follow-up dashboard outlier-review DDL lock fix
 
 - After the restart, `API_dashboard_caddy` was running with

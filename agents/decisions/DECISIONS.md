@@ -5417,3 +5417,30 @@ Consequences:
   live polling of the supervision station, remote `.env` reads, production
   delivery, provider execution, remediation, process control, alert
   suppression, or legacy-alert replacement.
+
+## DEC-174: Live API documentation is maintained with endpoint changes
+
+Date: 2026-09-29
+
+Status: Accepted
+
+Decision:
+
+- `agents/API.MD` is the maintained inventory of live FastAPI endpoints for
+  dashboard and future frontend integrations.
+- Every new, removed, renamed, or behavior-changing API endpoint must update
+  `agents/API.MD` in the same reviewed change.
+- The endpoint documentation must stay synchronized with
+  `tests/test_api_authorization_regression.py`, including public, admin,
+  section/page, device-scope, monitoring-agent, and cookie-auth expectations.
+- Public `/docs`, `/redoc`, and `/openapi.json` remain blocked at the Caddy
+  layer; the Markdown inventory is the reviewed operator/frontend reference.
+
+Consequences:
+
+- Frontend work can start from a current route inventory without depending on
+  the disabled public OpenAPI surface.
+- API changes now have an explicit documentation step, so undocumented route
+  growth is treated as incomplete work.
+- The documentation remains safe: it must not include secrets, bearer tokens,
+  cookies, raw SQL, raw operational payloads, or private filesystem paths.

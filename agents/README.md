@@ -14,6 +14,8 @@ future monitoring agents.
 - `decisions/`: durable architectural, product, and workflow decisions.
 - `history/`: short current handoff, templates, and immutable monthly session
   archives.
+- `API.MD`: maintained inventory of live FastAPI endpoints for dashboard and
+  future frontend integrations.
 
 Plans keep stable paths throughout their lifecycle. Their current state belongs
 in the files under `work/`; completed plans are not moved merely to express a

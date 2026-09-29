@@ -46,6 +46,10 @@ These files are part of the daily workflow:
   archive index. Detailed immutable session history lives under
   `agents/history/archive/`.
 - `agents/work/`: concise active, backlog, blocked, and completed work indexes.
+- `agents/API.MD`: maintained inventory of live FastAPI endpoints for dashboard
+  and future frontend integrations. Every new, removed, or behavior-changing
+  API endpoint must update this file and
+  `tests/test_api_authorization_regression.py` in the same reviewed change.
 
 At the end of every substantive session:
 

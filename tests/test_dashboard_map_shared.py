@@ -606,8 +606,9 @@ def test_leaflet_map_html_syncs_pronajem_room_layer_filters_by_layer_id_prefix()
                 "filter_fields": [
                     {"key": "budova", "source_column": "budova", "property_key": "budova", "label": "Budova"},
                     {"key": "patro", "source_column": "patro", "property_key": "patro", "label": "Patro"},
+                    {"key": "najemce", "source_column": "najemce", "property_key": "najemce", "label": "Najemce"},
                 ],
-                "filter_options": {"budova": ["A"], "patro": ["1.NP"]},
+                "filter_options": {"budova": ["A"], "patro": ["1.NP"], "najemce": ["ACME"]},
                 "feature_collection": {"type": "FeatureCollection", "features": []},
             },
             {
@@ -617,8 +618,9 @@ def test_leaflet_map_html_syncs_pronajem_room_layer_filters_by_layer_id_prefix()
                 "filter_fields": [
                     {"key": "budova", "source_column": "budova", "property_key": "budova", "label": "Budova"},
                     {"key": "patro", "source_column": "patro", "property_key": "patro", "label": "Patro"},
+                    {"key": "najemce", "source_column": "najemce", "property_key": "najemce", "label": "Najemce"},
                 ],
-                "filter_options": {"budova": ["A"], "patro": ["1.NP"]},
+                "filter_options": {"budova": ["A"], "patro": ["1.NP"], "najemce": ["ACME"]},
                 "feature_collection": {"type": "FeatureCollection", "features": []},
             },
         ],
@@ -631,6 +633,9 @@ def test_leaflet_map_html_syncs_pronajem_room_layer_filters_by_layer_id_prefix()
     assert "function mistnostiLinkedFilterTargets" in html
     assert '.filter((item) => item.id !== String(sourceLayerId))' in html
     assert ".filter((item) => isMistnostiLinkedFilterLayer(item))" in html
+    assert 'najemce: ["najemce", "nájemce"]' in html
+    assert 'nájemce: ["nájemce", "najemce"]' in html
+    assert "fieldMap[String(filterKey)] || []" in html
 
 
 def test_leaflet_map_html_preserves_filter_layer_expansion_after_panel_rerender():

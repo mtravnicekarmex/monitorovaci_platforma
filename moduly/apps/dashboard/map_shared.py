@@ -1575,9 +1575,11 @@ def build_leaflet_map_html(
         patro: ["patro"],
         mistnost_id: ["mistnost_id"],
         mistnost: ["mistnost", "místnost", "evidence_mistnost"],
-        místnost: ["místnost", "mistnost", "evidence_mistnost"]
+        místnost: ["místnost", "mistnost", "evidence_mistnost"],
+        najemce: ["najemce", "nájemce"],
+        nájemce: ["nájemce", "najemce"]
       }};
-      const targetFilterKeys = fieldMap[String(filterKey)];
+      const targetFilterKeys = fieldMap[String(filterKey)] || [];
       if (!targetFilterKeys.length) {{
         return [];
       }}

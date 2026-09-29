@@ -320,11 +320,15 @@ class VodomeryBranchHourlyRow(BaseModel):
     spotreba: float
     ocekavana_spotreba: float | None = None
     fakturacni_spotreba: float
+    srovnavaci_vodomer: str | None = None
+    srovnavaci_spotreba: float | None = None
     kumulovana_spotreba: float
     fakturacni_kumulovana_spotreba: float
+    srovnavaci_kumulovana_spotreba: float | None = None
     ocekavana_kumulovana_spotreba: float | None = None
     kumulovana_spotreba_graf: float | None = None
     fakturacni_kumulovana_spotreba_graf: float | None = None
+    srovnavaci_kumulovana_spotreba_graf: float | None = None
     navazna_predikce: float | None = None
     denni_limit: float | None = None
 
@@ -422,6 +426,8 @@ class VodomeryBranchOverviewRow(BaseModel):
     billing_start_value: float | None = None
     billing_end_value: float | None = None
     last_actual_timestamp: datetime | None = None
+    last_billing_timestamp: datetime | None = None
+    last_comparison_timestamp: datetime | None = None
     actual_total: float
     device_consumption_rows: list[VodomeryBranchDeviceConsumptionRow]
     device_hourly_rows: list[VodomeryBranchDeviceHourlyRow]

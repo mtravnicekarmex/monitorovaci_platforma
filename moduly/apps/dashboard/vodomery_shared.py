@@ -619,6 +619,12 @@ def load_branch_day_overview(
                 "last_actual_timestamp": pd.to_datetime(row["last_actual_timestamp"]).to_pydatetime()
                 if row.get("last_actual_timestamp")
                 else None,
+                "last_billing_timestamp": pd.to_datetime(row["last_billing_timestamp"]).to_pydatetime()
+                if row.get("last_billing_timestamp")
+                else None,
+                "last_comparison_timestamp": pd.to_datetime(row["last_comparison_timestamp"]).to_pydatetime()
+                if row.get("last_comparison_timestamp")
+                else None,
                 "actual_total": row.get("actual_total"),
                 "device_consumption_df": device_consumption_df,
                 "device_hourly_df": device_hourly_df,

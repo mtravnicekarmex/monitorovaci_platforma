@@ -466,6 +466,79 @@ def test_load_branch_day_overview_marks_missing_prediction_snapshot_unavailable(
     ]
 
 
+def test_load_branch_day_overview_adds_comparison_meter_without_changing_branch_total(monkeypatch):
+    target_date = datetime.date(2026, 9, 29)
+    branch_config = BranchDashboardConfig(
+        key="SCVK_HE",
+        title="HECHT",
+        billing_ident="SCVK_HE",
+        daily_limit=10.0,
+        intervals=(
+            (
+                datetime.datetime(2026, 9, 29, 0, 0, 0),
+                datetime.datetime(2026, 9, 29, 23, 59, 59),
+                ["A_V1"],
+            ),
+        ),
+        membership_resolver=lambda _moment: ["A_V1"],
+        comparison_meter_ident="L_V1",
+    )
+    connection = _FakeBranchOverviewConnection(
+        measurement_rows=[
+            (datetime.datetime(2026, 9, 29, 0, 15), "A_V1", 101.0, 1.0, True, False, 15),
+            (datetime.datetime(2026, 9, 29, 1, 15), "A_V1", 103.0, 2.0, True, False, 15),
+            (datetime.datetime(2026, 9, 29, 0, 20), "SCVK_HE", 510.0, 10.0, True, False, 20),
+            (datetime.datetime(2026, 9, 29, 1, 0), "SCVK_HE", 517.0, 7.0, True, False, 20),
+            (datetime.datetime(2026, 9, 29, 1, 20), "SCVK_HE", 522.0, 12.0, True, False, 20),
+            (datetime.datetime(2026, 9, 29, 0, 15), "L_V1", 205.0, 5.0, True, False, 15),
+            (datetime.datetime(2026, 9, 29, 1, 15), "L_V1", 211.0, 6.0, True, False, 15),
+        ],
+        prediction_rows=[],
+        decision_rows=[],
+    )
+    monkeypatch.setattr(vodomery_service, "BRANCH_DASHBOARD_CONFIGS", (branch_config,))
+    monkeypatch.setattr(vodomery_service, "ENGINE_PG", _FakeEngine(connection))
+
+    payloads = vodomery_service.load_branch_day_overview(
+        vodomery_service.DashboardUserContext(
+            username="admin",
+            email=None,
+            is_admin=True,
+            is_active=True,
+            allowed_sections=(),
+            allowed_pages=(),
+            allowed_devices=(),
+            last_login_at=None,
+            token_version=0,
+        ),
+        target_date=target_date,
+    )
+
+    assert len(payloads) == 1
+    branch = payloads[0]
+    assert branch["actual_total"] == 3.0
+    assert branch["last_actual_timestamp"] == datetime.datetime(2026, 9, 29, 1, 15)
+    assert branch["last_billing_timestamp"] == datetime.datetime(2026, 9, 29, 1, 20)
+    assert branch["last_comparison_timestamp"] == datetime.datetime(2026, 9, 29, 1, 15)
+    assert branch["device_consumption_rows"][0]["identifikace"] == "A_V1"
+    assert branch["device_consumption_rows"][0]["spotreba"] == 3.0
+    assert {row["identifikace"] for row in branch["device_consumption_rows"]} == {"A_V1"}
+    assert set(connection.calls[0][1]["identifiers"]) == {"A_V1", "SCVK_HE", "L_V1"}
+
+    first_hour, second_hour = branch["hourly_rows"][:2]
+    assert first_hour["spotreba"] == 1.0
+    assert first_hour["fakturacni_spotreba"] == 17.0
+    assert first_hour["fakturacni_kumulovana_spotreba_graf"] == 17.0
+    assert first_hour["srovnavaci_vodomer"] == "L_V1"
+    assert first_hour["srovnavaci_spotreba"] == 5.0
+    assert first_hour["srovnavaci_kumulovana_spotreba"] == 5.0
+    assert second_hour["spotreba"] == 2.0
+    assert second_hour["fakturacni_spotreba"] == 12.0
+    assert pd.isna(second_hour["fakturacni_kumulovana_spotreba_graf"])
+    assert second_hour["srovnavaci_spotreba"] == 6.0
+    assert second_hour["srovnavaci_kumulovana_spotreba"] == 11.0
+
+
 def test_build_branch_limit_projection_alerts_returns_only_exceeded_limits():
     alerts = vodomery_service.build_branch_limit_projection_alerts(
         [

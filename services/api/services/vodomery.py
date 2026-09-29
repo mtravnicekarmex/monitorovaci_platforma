@@ -51,6 +51,7 @@ class BranchDashboardConfig:
     daily_limit: float | None
     intervals: tuple[tuple[datetime, datetime, list[str]], ...]
     membership_resolver: Callable[[datetime], list[str]]
+    comparison_meter_ident: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ BRANCH_DASHBOARD_CONFIGS: tuple[BranchDashboardConfig, ...] = (
         daily_limit=float(SCVK_PATHS["SCVK_HE"]["denni limit"]),
         intervals=tuple(INTERVALY_vetev_L),
         membership_resolver=ziskej_vetev_L,
+        comparison_meter_ident="L_V1",
     ),
     BranchDashboardConfig(
         key="SCVK_DV",
@@ -264,6 +266,20 @@ def _aggregate_hourly_branch_values(df: pd.DataFrame, *, value_column: str) -> p
     )
     hourly_df[value_column] = pd.to_numeric(hourly_df[value_column], errors="coerce").fillna(0.0).round(3)
     return hourly_df
+
+
+def _assign_hour_bucket_for_interval_end(dates: pd.Series) -> pd.Series:
+    parsed_dates = pd.to_datetime(dates, errors="coerce")
+    exact_hour_mask = (
+        parsed_dates.dt.minute.eq(0)
+        & parsed_dates.dt.second.eq(0)
+        & parsed_dates.dt.microsecond.eq(0)
+    )
+    bucket_source = parsed_dates.where(
+        ~exact_hour_mask,
+        parsed_dates - pd.Timedelta(microseconds=1),
+    )
+    return bucket_source.dt.floor("h")
 
 
 def _serialize_dataframe_rows(df: pd.DataFrame) -> list[dict[str, object]]:
@@ -1347,7 +1363,14 @@ def load_branch_day_overview(
 
     measurement_statement = text(
         """
-        SELECT time_utc AT TIME ZONE 'Europe/Prague' AS date, identifikace, objem, delta, platne, reset_detected
+        SELECT
+            time_utc AT TIME ZONE 'Europe/Prague' AS date,
+            identifikace,
+            objem,
+            delta,
+            platne,
+            reset_detected,
+            interval_minutes
         FROM monitoring."Mereni_vodomery_vse"
         WHERE identifikace IN :identifiers
           AND time_utc >= :day_start_utc
@@ -1374,11 +1397,15 @@ def load_branch_day_overview(
                 )
             )
 
-            required_devices = set(active_devices) | {config_item.billing_ident}
+            comparison_meter_ident = config_item.comparison_meter_ident
+            comparison_meter_idents = (comparison_meter_ident,) if comparison_meter_ident else ()
+            required_devices = set(active_devices) | {config_item.billing_ident} | set(comparison_meter_idents)
             if not user_context.is_admin and not required_devices.issubset(allowed_set):
                 continue
 
-            measurement_identifiers = tuple(dict.fromkeys((*active_devices, config_item.billing_ident)))
+            measurement_identifiers = tuple(
+                dict.fromkeys((*active_devices, config_item.billing_ident, *comparison_meter_idents))
+            )
             measurement_rows = (
                 conn.execute(
                     measurement_statement,
@@ -1395,10 +1422,23 @@ def load_branch_day_overview(
             measurements_df = _prepare_branch_measurements(
                 pd.DataFrame(
                     measurement_rows,
-                    columns=["date", "identifikace", "objem", "delta", "platne", "reset_detected"],
+                    columns=[
+                        "date",
+                        "identifikace",
+                        "objem",
+                        "delta",
+                        "platne",
+                        "reset_detected",
+                        "interval_minutes",
+                    ],
                 )
             )
-            last_actual_timestamp = None if measurements_df.empty else pd.to_datetime(measurements_df["date"]).max()
+            active_measurements_df = (
+                measurements_df.loc[measurements_df["identifikace"].isin(active_devices)].copy()
+                if not measurements_df.empty
+                else pd.DataFrame()
+            )
+            last_actual_timestamp = None if active_measurements_df.empty else pd.to_datetime(active_measurements_df["date"]).max()
             billing_measurements_df = (
                 measurements_df.loc[measurements_df["identifikace"] == config_item.billing_ident].copy()
                 if not measurements_df.empty
@@ -1406,6 +1446,14 @@ def load_branch_day_overview(
             )
             last_billing_timestamp = (
                 None if billing_measurements_df.empty else pd.to_datetime(billing_measurements_df["date"]).max()
+            )
+            comparison_measurements_df = (
+                measurements_df.loc[measurements_df["identifikace"] == comparison_meter_ident].copy()
+                if comparison_meter_ident is not None and not measurements_df.empty
+                else pd.DataFrame()
+            )
+            last_comparison_timestamp = (
+                None if comparison_measurements_df.empty else pd.to_datetime(comparison_measurements_df["date"]).max()
             )
 
             device_state_lookup: dict[str, tuple[float | None, float | None]] = {}
@@ -1450,6 +1498,7 @@ def load_branch_day_overview(
                                 device_state_lookup[identifier_key] = (start_value, end_value)
 
             hourly_actual_lookup: dict[tuple[str, pd.Timestamp], float] = {}
+            hourly_billing_lookup: dict[pd.Timestamp, float] = {}
             if not measurements_df.empty:
                 measurements_df["hour_bucket"] = measurements_df["date"].dt.floor("h")
                 actual_hourly = _aggregate_hourly_branch_values(
@@ -1460,6 +1509,20 @@ def load_branch_day_overview(
                     (str(row.identifikace), pd.Timestamp(row.hour_bucket)): round(float(row.spotreba), 3)
                     for row in actual_hourly.itertuples(index=False)
                 }
+                if not billing_measurements_df.empty:
+                    billing_hourly_df = billing_measurements_df.copy()
+                    billing_hourly_df["hour_bucket"] = _assign_hour_bucket_for_interval_end(
+                        billing_hourly_df["date"]
+                    )
+                    billing_hourly = _aggregate_hourly_branch_values(
+                        billing_hourly_df,
+                        value_column="spotreba",
+                    )
+                    hourly_billing_lookup = {
+                        pd.Timestamp(row.hour_bucket): round(float(row.spotreba), 3)
+                        for row in billing_hourly.itertuples(index=False)
+                        if pd.Timestamp(day_start) <= pd.Timestamp(row.hour_bucket) < pd.Timestamp(day_end)
+                    }
 
             prediction_rows = _load_branch_archived_prediction_rows(
                 conn,
@@ -1599,11 +1662,19 @@ def load_branch_day_overview(
 
             hourly_df = pd.DataFrame(hourly_rows)
             hourly_df["fakturacni_spotreba"] = [
-                round(hourly_actual_lookup.get((config_item.billing_ident, pd.Timestamp(row_date)), 0.0), 3)
+                round(hourly_billing_lookup.get(pd.Timestamp(row_date), 0.0), 3)
+                for row_date in hourly_df["date"]
+            ]
+            hourly_df["srovnavaci_vodomer"] = comparison_meter_ident
+            hourly_df["srovnavaci_spotreba"] = [
+                round(hourly_actual_lookup.get((comparison_meter_ident, pd.Timestamp(row_date)), 0.0), 3)
+                if comparison_meter_ident is not None
+                else 0.0
                 for row_date in hourly_df["date"]
             ]
             hourly_df["kumulovana_spotreba"] = hourly_df["spotreba"].cumsum().round(3)
             hourly_df["fakturacni_kumulovana_spotreba"] = hourly_df["fakturacni_spotreba"].cumsum().round(3)
+            hourly_df["srovnavaci_kumulovana_spotreba"] = hourly_df["srovnavaci_spotreba"].cumsum().round(3)
             hourly_df["ocekavana_kumulovana_spotreba"] = (
                 pd.to_numeric(
                     hourly_df["ocekavana_spotreba"],
@@ -1614,6 +1685,7 @@ def load_branch_day_overview(
             )
             hourly_df["kumulovana_spotreba_graf"] = hourly_df["kumulovana_spotreba"]
             hourly_df["fakturacni_kumulovana_spotreba_graf"] = hourly_df["fakturacni_kumulovana_spotreba"]
+            hourly_df["srovnavaci_kumulovana_spotreba_graf"] = hourly_df["srovnavaci_kumulovana_spotreba"]
             hourly_df["navazna_predikce"] = pd.NA
             hourly_df["denni_limit"] = config_item.daily_limit
             if last_actual_timestamp is not None:
@@ -1638,11 +1710,19 @@ def load_branch_day_overview(
             if last_billing_timestamp is not None:
                 last_billing_hour = pd.Timestamp(last_billing_timestamp).floor("h")
                 hourly_df.loc[
-                    hourly_df["date"] > last_billing_hour.to_pydatetime(),
+                    hourly_df["date"] >= last_billing_hour.to_pydatetime(),
                     "fakturacni_kumulovana_spotreba_graf",
                 ] = pd.NA
             else:
                 hourly_df["fakturacni_kumulovana_spotreba_graf"] = pd.NA
+            if last_comparison_timestamp is not None:
+                last_comparison_hour = pd.Timestamp(last_comparison_timestamp).floor("h")
+                hourly_df.loc[
+                    hourly_df["date"] > last_comparison_hour.to_pydatetime(),
+                    "srovnavaci_kumulovana_spotreba_graf",
+                ] = pd.NA
+            else:
+                hourly_df["srovnavaci_kumulovana_spotreba_graf"] = pd.NA
 
             actual_total = round(float(hourly_df["spotreba"].sum()), 3) if not hourly_df.empty else 0.0
             expected_total = (
@@ -1718,6 +1798,8 @@ def load_branch_day_overview(
                     "billing_start_value": billing_start_value,
                     "billing_end_value": billing_end_value,
                     "last_actual_timestamp": last_actual_timestamp.to_pydatetime() if last_actual_timestamp is not None else None,
+                    "last_billing_timestamp": last_billing_timestamp.to_pydatetime() if last_billing_timestamp is not None else None,
+                    "last_comparison_timestamp": last_comparison_timestamp.to_pydatetime() if last_comparison_timestamp is not None else None,
                     "actual_total": actual_total,
                     "device_consumption_rows": _serialize_dataframe_rows(device_consumption_df),
                     "device_hourly_rows": _serialize_dataframe_rows(device_hourly_df),

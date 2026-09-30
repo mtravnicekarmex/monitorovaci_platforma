@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -22,10 +23,39 @@ engine = ENGINE_PG
 engine_ms = ENGINE_MS
 
 CHUNK_SIZE = 5000
+MSSQL_PARAMETER_CHUNK_SIZE = 1000
 SOFTLINK_INTERVAL_MINUTES = 1440
 DEFAULT_DELTA_INTERVAL_MINUTES = 15
 MAX_GAP_MULTIPLIER = 2
 MIN_NIGHT_DELTA = 0.01
+SOFTLINK_TARIFF_BACKFILL_UPDATE = text(
+    """
+    UPDATE monitoring."Mereni_elektromery_vse"
+    SET vt = :vt,
+        nt = :nt,
+        total = :total,
+        delta_vt = :delta_vt,
+        delta_nt = :delta_nt,
+        delta_total = :delta_total
+    WHERE zdroj = 'SOFTLINK'
+      AND source_recid = :source_recid
+    """
+)
+SOFTLINK_TARIFF_BACKFILL_SELECT = text(
+    """
+    SELECT source_recid,
+           identifikace,
+           date,
+           delta,
+           platne,
+           gap_detected,
+           reset_detected
+    FROM monitoring."Mereni_elektromery_vse"
+    WHERE zdroj = 'SOFTLINK'
+      AND source_recid IS NOT NULL
+    ORDER BY identifikace, date, source_recid
+    """
+)
 
 
 def chunked(items, size: int = CHUNK_SIZE):
@@ -95,7 +125,13 @@ def ensure_destination_table() -> None:
                     ADD COLUMN IF NOT EXISTS source_timezone VARCHAR(64),
                     ADD COLUMN IF NOT EXISTS source_utc_offset_minutes INTEGER,
                     ADD COLUMN IF NOT EXISTS time_fold INTEGER,
-                    ADD COLUMN IF NOT EXISTS timestamp_position VARCHAR(20)
+                    ADD COLUMN IF NOT EXISTS timestamp_position VARCHAR(20),
+                    ADD COLUMN IF NOT EXISTS vt DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS nt DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS total DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS delta_vt DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS delta_nt DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS delta_total DOUBLE PRECISION
                 """
             )
         )
@@ -137,6 +173,8 @@ def fetch_from_ms_softlink() -> list[dict[str, object]]:
                 Elektromer_areal_Mereni.identifikace,
                 Elektromer_areal_Mereni.seriove_cislo,
                 Elektromer_areal_Mereni.date,
+                Elektromer_areal_Mereni.vt,
+                Elektromer_areal_Mereni.nt,
                 Elektromer_areal_Mereni.total,
             )
             .where(
@@ -157,6 +195,9 @@ def fetch_from_ms_softlink() -> list[dict[str, object]]:
             "identifikace": row.identifikace,
             "seriove_cislo": row.seriove_cislo,
             "date": row.date,
+            "vt": row.vt,
+            "nt": row.nt,
+            "total": row.total,
             "objem": row.total,
             "interval_minutes": SOFTLINK_INTERVAL_MINUTES,
             "platne": True,
@@ -191,6 +232,21 @@ def _to_float(value: object) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _non_negative_float_or_none(value: object) -> float | None:
+    resolved = _to_float(value)
+    if resolved is None or resolved < 0:
+        return None
+    return resolved
+
+
+def _safe_nonnegative_delta(current: object, previous: object) -> float | None:
+    current_value = _to_float(current)
+    previous_value = _to_float(previous)
+    if current_value is None or previous_value is None or current_value < previous_value:
+        return None
+    return round(current_value - previous_value, 6)
 
 
 def _to_int_or_none(value: object) -> int | None:
@@ -296,6 +352,11 @@ def filter_valid_rows(session: Session, rows: list[dict[str, object]], source_na
                 dropped_negative += 1
                 continue
             prepared["objem"] = objem
+            prepared["total"] = _non_negative_float_or_none(row.get("total"))
+            if prepared["total"] is None:
+                prepared["total"] = objem
+            prepared["vt"] = _non_negative_float_or_none(row.get("vt"))
+            prepared["nt"] = _non_negative_float_or_none(row.get("nt"))
 
         sanitized.append(prepared)
 
@@ -320,6 +381,9 @@ def filter_valid_rows(session: Session, rows: list[dict[str, object]], source_na
         previous_by_ident = {
             ident: {
                 "objem": last.objem,
+                "vt": getattr(last, "vt", None),
+                "nt": getattr(last, "nt", None),
+                "total": getattr(last, "total", None),
                 "date": last.date,
                 "seriove_cislo": last.seriove_cislo,
             }
@@ -336,6 +400,9 @@ def filter_valid_rows(session: Session, rows: list[dict[str, object]], source_na
             if row["platne"]:
                 previous_by_ident[ident] = {
                     "objem": row["objem"],
+                    "vt": row.get("vt"),
+                    "nt": row.get("nt"),
+                    "total": row.get("total"),
                     "date": row["date"],
                     "seriove_cislo": row.get("seriove_cislo"),
                 }
@@ -358,22 +425,30 @@ def resolve_gap(
     current_objem: float,
     interval: int,
     source_name: str,
-) -> tuple[list[dict[str, object]], float | None]:
+    *,
+    current_vt: float | None = None,
+    current_nt: float | None = None,
+) -> tuple[list[dict[str, object]], dict[str, float | None]]:
     previous_dt = previous["date"]
     previous_objem = previous["objem"]
     total_minutes = int((current_dt - previous_dt).total_seconds() // 60)
     slot_count = total_minutes // interval
     if slot_count <= 1:
-        return [], None
+        return [], {"total": None, "vt": None, "nt": None}
 
     total_delta = current_objem - previous_objem
     if total_delta <= 0:
-        return [], None
+        return [], {"total": None, "vt": None, "nt": None}
 
     mean_delta = round(total_delta / slot_count, 6)
+    mean_vt_delta = _gap_mean_delta(current_vt, previous.get("vt"), slot_count)
+    mean_nt_delta = _gap_mean_delta(current_nt, previous.get("nt"), slot_count)
     rows: list[dict[str, object]] = []
     for index in range(1, slot_count):
         slot_time = previous_dt + timedelta(minutes=index * interval)
+        synthetic_vt = _interpolated_state(previous.get("vt"), mean_vt_delta, index)
+        synthetic_nt = _interpolated_state(previous.get("nt"), mean_nt_delta, index)
+        synthetic_total = round(previous_objem + mean_delta * index, 6)
         rows.append(
             {
                 "source_recid": None,
@@ -381,8 +456,14 @@ def resolve_gap(
                 "seriove_cislo": previous.get("seriove_cislo"),
                 "date": slot_time,
                 **build_time_columns(slot_time, source_name),
-                "objem": round(previous_objem + mean_delta * index, 6),
+                "vt": synthetic_vt,
+                "nt": synthetic_nt,
+                "total": synthetic_total,
+                "objem": synthetic_total,
                 "delta": mean_delta,
+                "delta_vt": mean_vt_delta,
+                "delta_nt": mean_nt_delta,
+                "delta_total": mean_delta,
                 "interval_minutes": interval,
                 "day_of_week": compute_day_of_week(slot_time),
                 "slot": compute_slot(slot_time, interval),
@@ -394,7 +475,184 @@ def resolve_gap(
                 "reset_detected": False,
             }
         )
-    return rows, mean_delta
+    return rows, {"total": mean_delta, "vt": mean_vt_delta, "nt": mean_nt_delta}
+
+
+def _gap_mean_delta(current: object, previous: object, slot_count: int) -> float | None:
+    delta = _safe_nonnegative_delta(current, previous)
+    if delta is None or slot_count <= 0:
+        return None
+    return round(delta / slot_count, 6)
+
+
+def _row_value(row: object, key: str) -> Any:
+    if isinstance(row, dict):
+        return row.get(key)
+    return getattr(row, key, None)
+
+
+def fetch_ms_softlink_tariffs(recids: list[int]) -> dict[int, dict[str, float | None]]:
+    if not recids:
+        return {}
+
+    tariffs: dict[int, dict[str, float | None]] = {}
+    with Session(engine_ms) as ms_session:
+        for recid_chunk in chunked(recids, MSSQL_PARAMETER_CHUNK_SIZE):
+            query = select(
+                Elektromer_areal_Mereni.recid,
+                Elektromer_areal_Mereni.vt,
+                Elektromer_areal_Mereni.nt,
+                Elektromer_areal_Mereni.total,
+            ).where(Elektromer_areal_Mereni.recid.in_(recid_chunk))
+            for row in ms_session.execute(query).all():
+                tariffs[int(row.recid)] = {
+                    "vt": _non_negative_float_or_none(row.vt),
+                    "nt": _non_negative_float_or_none(row.nt),
+                    "total": _non_negative_float_or_none(row.total),
+                }
+    return tariffs
+
+
+def fetch_softlink_tariff_backfill_rows(session: Session) -> list[dict[str, object]]:
+    return [dict(row) for row in session.execute(SOFTLINK_TARIFF_BACKFILL_SELECT).mappings().all()]
+
+
+def build_softlink_tariff_backfill_updates(
+    pg_rows: list[object],
+    ms_tariffs_by_recid: dict[int, dict[str, float | None]],
+) -> tuple[list[dict[str, object]], dict[str, int]]:
+    updates: list[dict[str, object]] = []
+    summary = {
+        "scanned_pg_rows": len(pg_rows),
+        "missing_mssql_rows": 0,
+        "missing_mssql_total": 0,
+        "rows_with_nt": 0,
+        "rows_with_delta_vt": 0,
+        "rows_with_delta_nt": 0,
+        "gap_or_reset_delta_skipped": 0,
+    }
+    previous_by_ident: dict[str, dict[str, float | None]] = {}
+
+    sorted_rows = sorted(
+        pg_rows,
+        key=lambda row: (
+            str(_row_value(row, "identifikace") or ""),
+            _row_value(row, "date") or datetime.min,
+            _row_value(row, "source_recid") or 0,
+        ),
+    )
+    for row in sorted_rows:
+        source_recid = _to_int_or_none(_row_value(row, "source_recid"))
+        ident = str(_row_value(row, "identifikace") or "").strip()
+        if source_recid is None or not ident:
+            continue
+
+        source = ms_tariffs_by_recid.get(source_recid)
+        if source is None:
+            summary["missing_mssql_rows"] += 1
+            continue
+
+        total = source.get("total")
+        if total is None:
+            summary["missing_mssql_total"] += 1
+            continue
+
+        vt = source.get("vt")
+        nt = source.get("nt")
+        if nt is not None:
+            summary["rows_with_nt"] += 1
+
+        previous = previous_by_ident.get(ident)
+        is_valid = bool(_row_value(row, "platne"))
+        gap_detected = bool(_row_value(row, "gap_detected"))
+        reset_detected = bool(_row_value(row, "reset_detected"))
+        delta_total = _to_float(_row_value(row, "delta"))
+        if delta_total is not None:
+            delta_total = round(delta_total, 6)
+
+        delta_vt = None
+        delta_nt = None
+        if is_valid and not gap_detected and not reset_detected and previous is not None:
+            delta_vt = _safe_nonnegative_delta(vt, previous.get("vt"))
+            delta_nt = _safe_nonnegative_delta(nt, previous.get("nt"))
+            if delta_total is None:
+                delta_total = _safe_nonnegative_delta(total, previous.get("total"))
+        elif gap_detected or reset_detected:
+            summary["gap_or_reset_delta_skipped"] += 1
+
+        if delta_vt is not None:
+            summary["rows_with_delta_vt"] += 1
+        if delta_nt is not None:
+            summary["rows_with_delta_nt"] += 1
+
+        updates.append(
+            {
+                "source_recid": source_recid,
+                "vt": vt,
+                "nt": nt,
+                "total": total,
+                "delta_vt": delta_vt,
+                "delta_nt": delta_nt,
+                "delta_total": delta_total,
+            }
+        )
+
+        if is_valid:
+            previous_by_ident[ident] = {
+                "vt": vt,
+                "nt": nt,
+                "total": total,
+            }
+
+    summary["matched_mssql_rows"] = len(updates)
+    return updates, summary
+
+
+def backfill_softlink_tariff_columns(*, apply: bool = False, batch_size: int = CHUNK_SIZE) -> dict[str, object]:
+    if apply:
+        ensure_destination_table()
+
+    with Session(engine) as session:
+        pg_rows = fetch_softlink_tariff_backfill_rows(session)
+
+    source_recids = [
+        recid
+        for recid in (_to_int_or_none(_row_value(row, "source_recid")) for row in pg_rows)
+        if recid is not None
+    ]
+    ms_tariffs_by_recid = fetch_ms_softlink_tariffs(source_recids)
+    updates, summary = build_softlink_tariff_backfill_updates(pg_rows, ms_tariffs_by_recid)
+
+    result: dict[str, object] = {
+        "apply": apply,
+        "scanned_pg_rows": summary["scanned_pg_rows"],
+        "matched_mssql_rows": summary["matched_mssql_rows"],
+        "missing_mssql_rows": summary["missing_mssql_rows"],
+        "missing_mssql_total": summary["missing_mssql_total"],
+        "rows_with_nt": summary["rows_with_nt"],
+        "rows_with_delta_vt": summary["rows_with_delta_vt"],
+        "rows_with_delta_nt": summary["rows_with_delta_nt"],
+        "gap_or_reset_delta_skipped": summary["gap_or_reset_delta_skipped"],
+        "updated_rows": 0,
+    }
+    if not apply or not updates:
+        return result
+
+    updated_rows = 0
+    with Session(engine) as session:
+        with session.begin():
+            for batch in chunked(updates, batch_size):
+                session.execute(SOFTLINK_TARIFF_BACKFILL_UPDATE, batch)
+                updated_rows += len(batch)
+    result["updated_rows"] = updated_rows
+    return result
+
+
+def _interpolated_state(previous: object, mean_delta: float | None, index: int) -> float | None:
+    previous_value = _to_float(previous)
+    if previous_value is None or mean_delta is None:
+        return None
+    return round(previous_value + mean_delta * index, 6)
 
 
 def prepare_state_rows(session: Session, new_rows: list[dict[str, object]], source_name: str) -> list[dict[str, object]]:
@@ -416,6 +674,9 @@ def prepare_state_rows(session: Session, new_rows: list[dict[str, object]], sour
         if last is not None:
             previous_map[ident] = {
                 "objem": last.objem,
+                "vt": getattr(last, "vt", None),
+                "nt": getattr(last, "nt", None),
+                "total": getattr(last, "total", None),
                 "date": last.date,
                 "seriove_cislo": last.seriove_cislo,
             }
@@ -426,27 +687,51 @@ def prepare_state_rows(session: Session, new_rows: list[dict[str, object]], sour
         dt = row["date"]
         interval = int(row["interval_minutes"])
         objem = float(row["objem"])
+        vt = row.get("vt")
+        nt = row.get("nt")
+        total = row.get("total")
+        if total is None:
+            total = objem
         previous = previous_map.get(ident)
         is_valid_row = bool(row.get("platne", True))
         reset_detected = bool(row.get("reset_detected", False))
-        delta = None
+        delta_total = None
+        delta_vt = None
+        delta_nt = None
         gap_detected = False
 
         if is_valid_row and not reset_detected and previous and previous.get("date") is not None:
             expected_interval = timedelta(minutes=interval)
             actual_diff = dt - previous["date"]
             if actual_diff > expected_interval * MAX_GAP_MULTIPLIER and objem >= previous["objem"]:
-                synthetic_rows, gap_delta = resolve_gap(ident, previous, dt, objem, interval, source_name)
+                synthetic_rows, gap_deltas = resolve_gap(
+                    ident,
+                    previous,
+                    dt,
+                    objem,
+                    interval,
+                    source_name,
+                    current_vt=vt,
+                    current_nt=nt,
+                )
                 if synthetic_rows:
                     rows_to_insert.extend(synthetic_rows)
                     gap_detected = True
-                    delta = gap_delta
+                    delta_total = gap_deltas["total"]
+                    delta_vt = gap_deltas["vt"]
+                    delta_nt = gap_deltas["nt"]
 
-            if delta is None and objem >= previous["objem"]:
-                delta = round(objem - previous["objem"], 6)
+            if delta_total is None and objem >= previous["objem"]:
+                delta_total = round(objem - previous["objem"], 6)
+            if delta_vt is None:
+                delta_vt = _safe_nonnegative_delta(vt, previous.get("vt"))
+            if delta_nt is None:
+                delta_nt = _safe_nonnegative_delta(nt, previous.get("nt"))
 
         if reset_detected:
-            delta = None
+            delta_total = None
+            delta_vt = None
+            delta_nt = None
 
         rows_to_insert.append(
             {
@@ -455,16 +740,22 @@ def prepare_state_rows(session: Session, new_rows: list[dict[str, object]], sour
                 "seriove_cislo": row.get("seriove_cislo"),
                 "date": dt,
                 **build_time_columns(dt, source_name, row),
+                "vt": vt,
+                "nt": nt,
+                "total": total,
                 "objem": objem,
-                "delta": delta,
+                "delta": delta_total,
+                "delta_vt": delta_vt,
+                "delta_nt": delta_nt,
+                "delta_total": delta_total,
                 "interval_minutes": interval,
                 "day_of_week": compute_day_of_week(dt),
                 "slot": compute_slot(dt, interval),
                 "nocni_odber": (
                     is_valid_row
                     and not reset_detected
-                    and delta is not None
-                    and delta > MIN_NIGHT_DELTA
+                    and delta_total is not None
+                    and delta_total > MIN_NIGHT_DELTA
                     and is_night_time(dt)
                 ),
                 "platne": is_valid_row,
@@ -478,6 +769,9 @@ def prepare_state_rows(session: Session, new_rows: list[dict[str, object]], sour
         if is_valid_row:
             previous_map[ident] = {
                 "objem": objem,
+                "vt": vt,
+                "nt": nt,
+                "total": total,
                 "date": dt,
                 "seriove_cislo": row.get("seriove_cislo"),
             }
@@ -522,6 +816,12 @@ def prepare_delta_rows(session: Session, new_rows: list[dict[str, object]], sour
                 **build_time_columns(dt, source_name, row),
                 "objem": None,
                 "delta": delta,
+                "vt": None,
+                "nt": None,
+                "total": None,
+                "delta_vt": None,
+                "delta_nt": None,
+                "delta_total": delta,
                 "interval_minutes": interval,
                 "day_of_week": compute_day_of_week(dt),
                 "slot": compute_slot(dt, interval),

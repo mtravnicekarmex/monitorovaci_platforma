@@ -1715,6 +1715,23 @@ def test_softlink_import_immediately_updates_postgres_after_mssql(monkeypatch):
     }
 
 
+def test_manual_specs_include_safe_elektromery_vt_nt_backfill_dry_run(monkeypatch):
+    monkeypatch.setattr(
+        scheduler,
+        "backfill_softlink_tariff_columns",
+        lambda *, apply: {"apply": apply, "updated_rows": 0},
+    )
+
+    specs = scheduler._get_manual_run_specs()
+    spec = specs["elektromery_softlink_vt_nt_backfill_dry_run"]
+    result = spec.run_fn()
+
+    assert spec.lock_names == ("daily_job",)
+    assert spec.is_scheduled is False
+    assert spec.kind == "internal_step"
+    assert result == {"apply": False, "updated_rows": 0}
+
+
 def test_weekly_job_rebuilds_profiles_and_sends_report(monkeypatch):
     calls = []
     rebuild_result = {

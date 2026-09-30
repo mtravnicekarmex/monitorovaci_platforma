@@ -42,7 +42,10 @@ from core.scheduler.database_availability_state import (
 from core.scheduler.metrics import SCHEDULER_HEARTBEAT_TTL_SECONDS, get_metrics_store
 from decouple import config
 from moduly.mereni.vodomery.database.vodomery_db_vse import vodomery_db_import
-from moduly.mereni.elektromery.database.elektromery_db_vse import elektromery_db_import
+from moduly.mereni.elektromery.database.elektromery_db_vse import (
+    backfill_softlink_tariff_columns,
+    elektromery_db_import,
+)
 from moduly.mereni.manometry.database.manometry_db_vse import manometry_db_import
 from moduly.mereni.kalorimetry.database.kalorimetry_db_vse import kalorimetry_db_import
 from moduly.mereni.kalorimetry.current_snapshot_activation import (
@@ -1871,6 +1874,10 @@ def _run_plynomery_model_rebuild_report_step() -> None:
     send_plynomery_model_rebuild_report(rebuild_result)
 
 
+def _run_elektromery_softlink_vt_nt_backfill_dry_run() -> dict[str, object]:
+    return backfill_softlink_tariff_columns(apply=False)
+
+
 def _get_job_functions():
     return {
         "quarter_hour_job": quarter_hour_job,
@@ -2067,8 +2074,17 @@ def _get_manual_run_specs() -> dict[str, ManualRunnableSpec]:
         ManualRunnableSpec(
             id="SOFTLINK_save_to_database_all",
             label="Import SOFTLINK elektromeru",
-            description="Denni import SOFTLINK elektromernych mereni do databaze.",
+            description="Denni import SOFTLINK elektromernych mereni vcetne VT/NT/TOTAL do databaze.",
             run_fn=SOFTLINK_save_to_database_all,
+            lock_names=("daily_job",),
+            is_scheduled=False,
+            kind="internal_step",
+        ),
+        ManualRunnableSpec(
+            id="elektromery_softlink_vt_nt_backfill_dry_run",
+            label="Kontrola VT/NT backfillu elektromeru",
+            description="Bezpecny dry-run doplneni historickych SOFTLINK VT/NT/TOTAL sloupcu bez zapisu.",
+            run_fn=_run_elektromery_softlink_vt_nt_backfill_dry_run,
             lock_names=("daily_job",),
             is_scheduled=False,
             kind="internal_step",

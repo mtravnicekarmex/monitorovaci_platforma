@@ -97,8 +97,14 @@ def load_measurement_series(
                 Mereni_elektromery.date,
                 Mereni_elektromery.identifikace,
                 Mereni_elektromery.seriove_cislo,
+                Mereni_elektromery.vt,
+                Mereni_elektromery.nt,
+                Mereni_elektromery.total,
                 Mereni_elektromery.objem,
                 Mereni_elektromery.delta,
+                Mereni_elektromery.delta_vt,
+                Mereni_elektromery.delta_nt,
+                Mereni_elektromery.delta_total,
                 Mereni_elektromery.zdroj,
                 Mereni_elektromery.platne,
                 Mereni_elektromery.synthetic,
@@ -127,10 +133,13 @@ def load_measurement_series(
                     "date": row.date,
                     "identifikace": row.identifikace,
                     "seriove_cislo": row.seriove_cislo,
-                    "vt": None,
-                    "nt": None,
-                    "total": row.objem,
-                    "delta": row.delta,
+                    "vt": row.vt,
+                    "nt": row.nt,
+                    "total": row.total if row.total is not None else row.objem,
+                    "delta": row.delta_total if row.delta_total is not None else row.delta,
+                    "delta_vt": row.delta_vt,
+                    "delta_nt": row.delta_nt,
+                    "delta_total": row.delta_total,
                     "zdroj": row.zdroj,
                     "platne": row.platne,
                     "synthetic": row.synthetic,
@@ -262,6 +271,9 @@ def prepare_measurements(df: pd.DataFrame) -> pd.DataFrame:
         "nt",
         "total",
         "delta",
+        "delta_vt",
+        "delta_nt",
+        "delta_total",
         "zdroj",
         "platne",
         "synthetic",
@@ -275,7 +287,7 @@ def prepare_measurements(df: pd.DataFrame) -> pd.DataFrame:
     prepared["date"] = pd.to_datetime(prepared["date"], errors="coerce")
     prepared["source_date"] = pd.to_datetime(prepared["source_date"], errors="coerce")
     prepared = add_chart_time(prepared)
-    for column in ("vt", "nt", "total", "delta"):
+    for column in ("vt", "nt", "total", "delta", "delta_vt", "delta_nt", "delta_total"):
         prepared[column] = pd.to_numeric(prepared[column], errors="coerce")
     prepared["seriove_cislo"] = prepared["seriove_cislo"].astype("string")
     prepared = prepared.dropna(subset=["chart_time"]).sort_values("chart_time").reset_index(drop=True)
@@ -305,8 +317,13 @@ def prepare_measurements(df: pd.DataFrame) -> pd.DataFrame:
     prepared.loc[source_delta_available, "spotreba"] = prepared.loc[source_delta_available, "delta"]
     prepared.loc[prepared["spotreba"] < 0, "spotreba"] = 0.0
 
-    for state_column, consumption_column in (("vt", "spotreba_vt"), ("nt", "spotreba_nt")):
+    for state_column, delta_column, consumption_column in (
+        ("vt", "delta_vt", "spotreba_vt"),
+        ("nt", "delta_nt", "spotreba_nt"),
+    ):
         prepared[consumption_column] = prepared[state_column].diff().fillna(0.0)
+        tariff_delta_available = prepared[delta_column].notna()
+        prepared.loc[tariff_delta_available, consumption_column] = prepared.loc[tariff_delta_available, delta_column]
         prepared.loc[prepared[consumption_column] < 0, consumption_column] = 0.0
         prepared.loc[prepared[state_column].isna(), consumption_column] = 0.0
 

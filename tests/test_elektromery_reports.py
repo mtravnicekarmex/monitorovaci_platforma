@@ -11,6 +11,16 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from moduly.apps.dashboard import elektromery_reports
 
 
+def test_report_page_sql_prefers_delta_total_with_delta_fallback():
+    source = (Path(__file__).resolve().parents[1] / "moduly/apps/dashboard/pages/24_elektromery_reporty.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "COALESCE(delta_total, delta) AS spotreba_kwh" in source
+    assert "AND COALESCE(delta_total, delta) IS NOT NULL" in source
+    assert "delta AS spotreba_kwh" not in source
+
+
 def test_choose_report_measurement_source_prefers_binary_over_softlink():
     assert elektromery_reports.choose_report_measurement_source(3, 10) == elektromery_reports.REPORT_SOURCE_BINARY
 

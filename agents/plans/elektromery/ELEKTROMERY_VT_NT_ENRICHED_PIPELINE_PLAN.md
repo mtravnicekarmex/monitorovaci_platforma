@@ -2,8 +2,10 @@
 
 Date: 2026-09-30
 
-Status: Approved for step-by-step implementation. No implementation has been
-started in this plan document.
+Status: Core enriched SOFTLINK pipeline implemented and backfilled on
+2026-09-30. Dashboard detail and report total fallback were added in the
+follow-up step. TS report migration, explicit VT/NT report sections, and VT/NT
+prediction remain intentional follow-up decisions.
 
 ## Goal
 
@@ -52,6 +54,30 @@ data.
 
 Binary `.ts` imports are different: they are delta-only sources and do not
 provide a VT/NT split.
+
+## Implementation Status as of 2026-09-30
+
+Completed:
+
+- Read-only production inventory.
+- Nullable PostgreSQL enriched columns and SQLAlchemy model fields.
+- SOFTLINK import from MSSQL with `vt`, `nt`, `total`, `delta_vt`,
+  `delta_nt`, and `delta_total`.
+- Reset and gap handling that keeps unsafe tariff deltas `NULL`.
+- Binary import compatibility with delta-only rows.
+- Controlled historical SOFTLINK backfill by `source_recid`; 32,479 rows were
+  updated, with no missing MSSQL source rows and no missing MSSQL totals.
+- Scheduler/manual-run support for full SOFTLINK import, PostgreSQL-only
+  SOFTLINK import, and dry-run VT/NT backfill inspection.
+- Dashboard detail reads enriched PostgreSQL tariff columns.
+- Electromery report SQL prefers `delta_total` and falls back to `delta`.
+
+Intentionally unchanged for this phase:
+
+- TS1/TS2/TS3 branch reports still read MSSQL.
+- OTE/PDF reports still summarize total consumption and do not add dedicated
+  VT/NT sections.
+- Prediction continues to consume total consumption only.
 
 ## Implementation Steps
 

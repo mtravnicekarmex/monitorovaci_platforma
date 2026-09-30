@@ -196,7 +196,7 @@ def load_report_data_bounds() -> dict[str, object]:
                 WHERE
                     time_utc IS NOT NULL
                     AND identifikace IS NOT NULL
-                    AND delta IS NOT NULL
+                    AND COALESCE(delta_total, delta) IS NOT NULL
                     AND platne IS TRUE
                     AND {_report_allowed_sources_condition()}
                 """
@@ -224,7 +224,7 @@ def load_report_identifikace_options() -> tuple[str, ...]:
                 FROM monitoring."Mereni_elektromery_vse"
                 WHERE
                     identifikace IS NOT NULL
-                    AND delta IS NOT NULL
+                    AND COALESCE(delta_total, delta) IS NOT NULL
                     AND platne IS TRUE
                     AND {_report_allowed_sources_condition()}
                 ORDER BY identifikace ASC
@@ -275,7 +275,7 @@ def resolve_report_measurement_source(
             FROM monitoring."Mereni_elektromery_vse"
             WHERE
                 identifikace IS NOT NULL
-                AND delta IS NOT NULL
+                AND COALESCE(delta_total, delta) IS NOT NULL
                 AND platne IS TRUE
                 AND identifikace IN :selected_identifications
                 AND (zdroj LIKE :binary_source_pattern OR zdroj = :fallback_source)
@@ -323,13 +323,13 @@ def load_report_measurements(
                 time_utc AT TIME ZONE 'Europe/Prague' AS date,
                 identifikace,
                 seriove_cislo,
-                delta AS spotreba_kwh,
+                COALESCE(delta_total, delta) AS spotreba_kwh,
                 interval_minutes,
                 zdroj AS source_file
             FROM monitoring."Mereni_elektromery_vse"
             WHERE
                 identifikace IS NOT NULL
-                AND delta IS NOT NULL
+                AND COALESCE(delta_total, delta) IS NOT NULL
                 AND platne IS TRUE
                 AND {source_condition}
         """

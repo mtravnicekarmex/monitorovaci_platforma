@@ -6,6 +6,105 @@ Purpose: future plan for replacing the hand-maintained water branch membership
 history in `moduly/mereni/vodomery/SCVK/historie_vetve.py` with an auditable
 PostgreSQL source of truth in schema `monitoring`.
 
+## Implementation state on 2026-09-30
+
+The first database foundation now exists, but production consumers still read
+`historie_vetve.py`.
+
+Current operating mode:
+
+- `historie_vetve.py` remains the manually maintained source of truth for now.
+- After each reviewed change in `historie_vetve.py`, refresh
+  `monitoring.historie_vetvi_scvk` from that file with
+  `scripts/backfill_historie_vetvi_scvk.py`.
+- Do not activate trigger-based writes from `evidence.vodovodni_uzly` until
+  the open mapping/data-readiness items below are resolved and reviewed.
+- In this interim mode, the database table is an auditable projection of the
+  Python history, not yet the primary authoring surface.
+
+Created PostgreSQL table:
+
+- `monitoring.historie_vetvi_scvk`
+
+Created repeatable repository scripts:
+
+- `scripts/postgres_historie_vetvi_scvk.sql`
+- `scripts/backfill_historie_vetvi_scvk.py`
+
+The table was backfilled from the current local `historie_vetve.py`, including
+the 2026-09-30 HECHT and DOKTOR pozarni voda changes that split the latest
+open intervals at `2026-09-30 07:40:00`.
+
+Backfill result:
+
+- total rows: `462`
+- branch counts:
+  - `SCVK_HE`: `159`
+  - `SCVK_DV`: `13`
+  - `SCVK_DP`: `253`
+  - `SCVK_GR`: `37`
+- open/current rows represented by `valid_to_exclusive IS NULL`: `39`
+- earliest `valid_from`: `2025-04-01 00:00:00`
+- original Python sentinel retained in `source_valid_to_inclusive`:
+  `2099-12-31 23:59:59`
+
+Validation on 2026-09-30:
+
+- DB lookup was compared with the existing `ziskej_vetev_*` resolvers at
+  interval starts, inclusive ends, exclusive successor seconds, and midpoints.
+- Historical parity through the Python sentinel boundary checked `99` probe
+  times with `0` mismatches.
+- The only intentional semantic difference is after
+  `2099-12-31 23:59:59`: the database treats current rows as open
+  (`valid_to_exclusive IS NULL`) so future trigger-maintained records can keep
+  the same representation.
+
+Current `evidence.vodovodni_uzly` inspection on 2026-09-30:
+
+- table rows: `306`
+- type counts:
+  - `soupe`: `147`
+  - `spoj`: `87`
+  - `vodomer`: `64`
+  - `zdroj`: `6`
+  - `redukcni ventil`: `2`
+- `typ='vodomer'` branch counts:
+  - `SCVK_B1`: `1`
+  - `SCVK_DP`: `3`
+  - `SCVK_DV`: `5`
+  - `SCVK_GR`: `2`
+  - `SCVK_HE`: `5`
+  - `NULL`: `48`
+
+Important current limitation:
+
+- `evidence.vodovodni_uzly` does not expose an explicit `identifikace` column.
+  The stable row keys are `fid` and `node_id`; the meter identifier currently
+  appears only as text in `popis` for many rows. Do not implement the trigger
+  until the mapping from a `vodovodni_uzly` row to measurement
+  `identifikace` is made deterministic, preferably by adding or otherwise
+  guaranteeing an explicit meter identifier field.
+- Most `typ='vodomer'` rows still have `vÄ›tev IS NULL`, so trigger activation
+  also depends on a reviewed data-cleanup or operator workflow that fills
+  branch values intentionally.
+
+Future trigger note:
+
+- The future trigger must maintain `monitoring.historie_vetvi_scvk` from
+  `evidence.vodovodni_uzly.vÄ›tev` changes.
+- The same trigger workflow must also synchronize the immediate current branch
+  value into the MSSQL-backed `dbo.Zarizeni_vodomery.vetev` column so the
+  operational device list has current branch data as well as historical
+  PostgreSQL evidence.
+- PostgreSQL cannot write through the application's SQLAlchemy/pyodbc session
+  from a plain database trigger. Before implementing this part, confirm the
+  actual database-side mechanism, such as a reviewed PostgreSQL foreign table
+  over ODBC/FDW that maps to MSSQL `dbo.Zarizeni_vodomery`, or move the MSSQL
+  synchronization into an application/operator workflow that uses the existing
+  ODBC connection explicitly.
+- The MSSQL synchronization is current-state only. Historical intervals remain
+  authoritative in `monitoring.historie_vetvi_scvk`.
+
 ## Current state
 
 - Water branch membership is currently stored in Python lists and interval
@@ -32,35 +131,49 @@ PostgreSQL source of truth in schema `monitoring`.
 
 ### Phase 1 - Create the monitoring table
 
-Create a new PostgreSQL table in schema `monitoring`, for example
-`monitoring.vodomery_branch_membership_history`.
+Create a new PostgreSQL table in schema `monitoring`.
+
+Implemented table name:
+
+- `monitoring.historie_vetvi_scvk`
 
 Candidate columns:
 
 - `id` primary key
-- `branch_key` or `billing_ident`, such as `SCVK_HE`, `SCVK_DV`, `SCVK_DP`,
-  `SCVK_GR`
+- `branch_key`, such as `SCVK_HE`, `SCVK_DV`, `SCVK_DP`, `SCVK_GR`
+- `branch_title`, stable display title for the branch
 - `identifikace`, the water meter identifier
 - `valid_from`, timestamp without time zone in Europe/Prague operational time
-- `valid_to`, nullable timestamp without time zone; null means currently open
+- `valid_to_exclusive`, nullable timestamp without time zone; null means
+  currently open
+- `source_valid_to_inclusive`, the original inclusive Python end timestamp
+  retained for migration audit
+- `position`, preserving the order from the Python membership list
 - `source`, for example `historie_vetve_migration`, `vodovodni_uzly_trigger`,
   `operator_correction`
 - `source_table`
-- `source_row_id` or another stable identifier from `vodovodni_uzly`, if
-  available
+- `source_row_id` or `source_node_id`, stable identifiers from
+  `vodovodni_uzly`, if available
+- `source_interval_index`
+- `source_fingerprint`, deterministic idempotency key
 - `created_at`
 - `created_by`
 - optional `note`
 
 Important constraints and indexes:
 
-- Prevent overlapping intervals for the same `(branch_key, identifikace)`.
+- Before trigger activation, decide whether to add a stronger database-level
+  exclusion constraint to prevent overlapping intervals for the same
+  `(branch_key, identifikace)`. The current created table has deterministic
+  source fingerprints, validity checks, and lookup indexes, but no GiST
+  exclusion constraint yet.
 - Make current lookups fast by indexing `branch_key`, `identifikace`,
-  `valid_from`, and `valid_to`.
+  `valid_from`, and `valid_to_exclusive`.
 - Consider whether one vodomer may belong to multiple branch groups at the same
   timestamp. If not, enforce no overlapping intervals by `identifikace` across
   all branches. If yes, enforce overlap only inside the same branch.
-- Add a check that `valid_to IS NULL OR valid_to > valid_from`.
+- Add a check that
+  `valid_to_exclusive IS NULL OR valid_to_exclusive > valid_from`.
 
 Deliverables:
 
@@ -191,4 +304,3 @@ Compatibility strategy:
   so audit and rollback paths must be designed before activation.
 - Existing reports may rely on Python resolver behavior in subtle ways. Parity
   tests should be built before consumer cutover.
-

@@ -4,9 +4,12 @@ from types import SimpleNamespace
 from moduly.mereni.kalorimetry.events import (
     EVENT_SPIKE,
     EVENT_SUSTAINED_HIGH_USAGE,
+    KalorimetryEventTransition,
     build_alert_transition_plan,
     evaluate_event_transitions,
+    _persist_event_transitions,
 )
+from moduly.mereni.kalorimetry.database.models import KalorimetryAnomalyEvent
 
 
 def _score(row_id: int, timestamp: datetime, z_score: float):
@@ -16,6 +19,34 @@ def _score(row_id: int, timestamp: datetime, z_score: float):
         date=timestamp,
         z_score=z_score,
     )
+
+
+class _FakeScalarResult:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def all(self):
+        return list(self._rows)
+
+
+class _FakeExecuteResult:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def scalars(self):
+        return _FakeScalarResult(self._rows)
+
+
+class _FakeSession:
+    def __init__(self, active_events=()):
+        self._active_events = list(active_events)
+        self.added = []
+
+    def execute(self, _statement):
+        return _FakeExecuteResult(self._active_events)
+
+    def add(self, row):
+        self.added.append(row)
 
 
 def test_spike_creates_and_resolves_deterministically():
@@ -98,3 +129,91 @@ def test_alert_plan_is_delivery_disabled():
 
     assert plan
     assert all(item.delivery_enabled is False for item in plan)
+
+
+def test_persist_created_transition_updates_existing_active_event():
+    start = datetime(2026, 9, 28, 9, 45)
+    active = KalorimetryAnomalyEvent(
+        identifikace="Gmt7",
+        event_type=EVENT_SPIKE,
+        model_version=1,
+        start_time=start,
+        end_time=None,
+        duration_minutes=0,
+        max_z_score=5.5,
+        severity="HIGH",
+        is_active=True,
+        resolved=False,
+        resolved_at=None,
+        last_score_time=start,
+    )
+    transition_time = datetime(2026, 9, 28, 10, 15)
+    session = _FakeSession(active_events=[active])
+
+    _persist_event_transitions(
+        session,
+        transitions=(
+            KalorimetryEventTransition(
+                identifier="Gmt7",
+                event_type=EVENT_SPIKE,
+                transition="CREATED",
+                transition_time=transition_time,
+                severity="HIGH",
+                max_z_score=6.0,
+                duration_minutes=0,
+            ),
+        ),
+        model_version=1,
+    )
+
+    assert session.added == []
+    assert active.is_active is True
+    assert active.max_z_score == 6.0
+    assert active.duration_minutes == 30
+    assert active.last_score_time == transition_time
+
+
+def test_persist_transitions_resolves_unflushed_created_event():
+    start = datetime(2026, 9, 28, 9, 45)
+    session = _FakeSession()
+
+    _persist_event_transitions(
+        session,
+        transitions=(
+            KalorimetryEventTransition(
+                identifier="Gmt7",
+                event_type=EVENT_SPIKE,
+                transition="CREATED",
+                transition_time=start,
+                severity="HIGH",
+                max_z_score=6.0,
+                duration_minutes=0,
+            ),
+            KalorimetryEventTransition(
+                identifier="Gmt7",
+                event_type=EVENT_SPIKE,
+                transition="RESOLVED",
+                transition_time=start + timedelta(minutes=15),
+                severity="HIGH",
+                max_z_score=6.0,
+                duration_minutes=15,
+            ),
+            KalorimetryEventTransition(
+                identifier="Gmt7",
+                event_type=EVENT_SPIKE,
+                transition="CREATED",
+                transition_time=start + timedelta(minutes=30),
+                severity="HIGH",
+                max_z_score=5.8,
+                duration_minutes=0,
+            ),
+        ),
+        model_version=1,
+    )
+
+    assert len(session.added) == 2
+    assert session.added[0].is_active is False
+    assert session.added[0].resolved is True
+    assert session.added[0].end_time == start + timedelta(minutes=15)
+    assert session.added[1].is_active is True
+    assert session.added[1].resolved is False

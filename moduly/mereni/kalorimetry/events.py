@@ -295,10 +295,36 @@ def _persist_event_transitions(
     transitions: tuple[KalorimetryEventTransition, ...],
     model_version: int,
 ) -> None:
+    if not transitions:
+        return
+
+    identifiers = sorted({transition.identifier for transition in transitions})
+    event_types = sorted({transition.event_type for transition in transitions})
+    active_events = (
+        session.execute(
+            select(KalorimetryAnomalyEvent)
+            .where(
+                KalorimetryAnomalyEvent.identifikace.in_(identifiers),
+                KalorimetryAnomalyEvent.event_type.in_(event_types),
+                KalorimetryAnomalyEvent.model_version == model_version,
+                KalorimetryAnomalyEvent.is_active.is_(True),
+            )
+            .with_for_update()
+        )
+        .scalars()
+        .all()
+    )
+    active_by_key = {
+        (event.identifikace, event.event_type): event
+        for event in active_events
+    }
+
     for transition in transitions:
+        key = (transition.identifier, transition.event_type)
         if transition.transition == "CREATED":
-            session.add(
-                KalorimetryAnomalyEvent(
+            active = active_by_key.get(key)
+            if active is None:
+                active = KalorimetryAnomalyEvent(
                     identifikace=transition.identifier,
                     event_type=transition.event_type,
                     model_version=model_version,
@@ -315,19 +341,35 @@ def _persist_event_transitions(
                     resolved_at=None,
                     last_score_time=transition.transition_time,
                 )
-            )
+                session.add(active)
+                active_by_key[key] = active
+            else:
+                transition_start_time = _transition_start_time(transition)
+                if transition_start_time < active.start_time:
+                    active.start_time = transition_start_time
+                duration = _transition_duration_minutes(
+                    active.start_time,
+                    transition.transition_time,
+                )
+                active.duration_minutes = max(
+                    int(active.duration_minutes or 0),
+                    duration,
+                )
+                active.max_z_score = max(
+                    float(active.max_z_score or 0.0),
+                    transition.max_z_score,
+                )
+                active.severity = _severity(
+                    active.max_z_score,
+                    active.duration_minutes,
+                )
+                active.resolved = False
+                active.resolved_at = None
+                active.end_time = None
+                active.last_score_time = transition.transition_time
             continue
-        active = session.execute(
-            select(KalorimetryAnomalyEvent)
-            .where(
-                KalorimetryAnomalyEvent.identifikace
-                == transition.identifier,
-                KalorimetryAnomalyEvent.event_type == transition.event_type,
-                KalorimetryAnomalyEvent.model_version == model_version,
-                KalorimetryAnomalyEvent.is_active.is_(True),
-            )
-            .with_for_update()
-        ).scalar_one_or_none()
+
+        active = active_by_key.get(key)
         if active is not None:
             active.end_time = transition.transition_time
             active.duration_minutes = transition.duration_minutes
@@ -337,6 +379,7 @@ def _persist_event_transitions(
             active.resolved = True
             active.resolved_at = transition.transition_time
             active.last_score_time = transition.transition_time
+            active_by_key.pop(key, None)
 
 
 def _event_result(
@@ -380,6 +423,18 @@ def _transition(
         severity=_severity(state.max_z_score, duration_minutes),
         max_z_score=state.max_z_score,
         duration_minutes=duration_minutes,
+    )
+
+
+def _transition_duration_minutes(start_time: datetime, end_time: datetime) -> int:
+    return max(0, int((end_time - start_time).total_seconds() / 60))
+
+
+def _transition_start_time(
+    transition: KalorimetryEventTransition,
+) -> datetime:
+    return transition.transition_time - timedelta(
+        minutes=transition.duration_minutes
     )
 
 

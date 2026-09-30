@@ -17,6 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 
 DEFAULT_TIMEOUT_SECONDS = 15
+OUTLIER_REVIEW_UPDATE_TIMEOUT_SECONDS = 120
 DEFAULT_API_START_COMMAND = "powershell -ExecutionPolicy Bypass -File scripts\\start_api.ps1"
 
 
@@ -75,6 +76,7 @@ def _request(
     query_params: dict[str, object] | None = None,
     params: dict[str, object] | None = None,
     extra_headers: dict[str, str] | None = None,
+    timeout_seconds: int | float | None = None,
 ) -> requests.Response:
     resolved_query_params: dict[str, object] | None
     if query_params is None:
@@ -96,7 +98,7 @@ def _request(
             json=json_payload,
             data=raw_payload,
             params=resolved_query_params,
-            timeout=DEFAULT_TIMEOUT_SECONDS,
+            timeout=timeout_seconds or DEFAULT_TIMEOUT_SECONDS,
         )
     except requests.RequestException as exc:
         raise DashboardApiError(_api_unavailable_message(str(exc))) from exc
@@ -984,6 +986,7 @@ def update_vodomery_outlier_review(
         f"/api/v1/vodomery/outlier-reviews/{review_id}",
         access_token=access_token,
         json_payload=payload,
+        timeout_seconds=OUTLIER_REVIEW_UPDATE_TIMEOUT_SECONDS,
     )
     return dict(response.json())
 
@@ -1198,6 +1201,7 @@ def update_plynomery_outlier_review(
         f"/api/v1/plynomery/outlier-reviews/{review_id}",
         access_token=access_token,
         json_payload=payload,
+        timeout_seconds=OUTLIER_REVIEW_UPDATE_TIMEOUT_SECONDS,
     )
     return dict(response.json())
 
@@ -1250,6 +1254,7 @@ def update_kalorimetry_outlier_review(
         f"/api/v1/kalorimetry/outlier-reviews/{review_id}",
         access_token=access_token,
         json_payload=payload,
+        timeout_seconds=OUTLIER_REVIEW_UPDATE_TIMEOUT_SECONDS,
     )
     return dict(response.json())
 

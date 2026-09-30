@@ -2081,6 +2081,18 @@ def _get_manual_run_specs() -> dict[str, ManualRunnableSpec]:
             kind="internal_step",
         ),
         ManualRunnableSpec(
+            id="elektromery_softlink_monitoring_import",
+            label="Import SOFTLINK elektromeru do PostgreSQL",
+            description=(
+                "Kontrolovany import novych SOFTLINK elektromernych mereni z MSSQL "
+                "do monitoring.Mereni_elektromery_vse vcetne VT/NT/TOTAL bez volani SOFTLINK API."
+            ),
+            run_fn=elektromery_softlink_monitoring_import,
+            lock_names=("daily_job",),
+            is_scheduled=False,
+            kind="internal_step",
+        ),
+        ManualRunnableSpec(
             id="elektromery_softlink_vt_nt_backfill_dry_run",
             label="Kontrola VT/NT backfillu elektromeru",
             description="Bezpecny dry-run doplneni historickych SOFTLINK VT/NT/TOTAL sloupcu bez zapisu.",

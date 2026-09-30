@@ -1862,7 +1862,9 @@ def test_manual_specs_include_restored_softlink_measurement_import():
     assert "sync_charge_sessions_to_db" not in manual_specs
     assert "SOFTLINK_save_to_database_all" in manual_specs
     assert manual_specs["SOFTLINK_save_to_database_all"].lock_names == ("daily_job",)
-    assert "elektromery_softlink_monitoring_import" not in manual_specs
+    assert "elektromery_softlink_monitoring_import" in manual_specs
+    assert manual_specs["elektromery_softlink_monitoring_import"].lock_names == ("daily_job",)
+    assert manual_specs["elektromery_softlink_monitoring_import"].is_scheduled is False
 
 
 def test_smartfuelpass_report_manual_labels_distinguish_job_and_email_step():

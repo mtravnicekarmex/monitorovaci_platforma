@@ -541,6 +541,73 @@ def test_load_branch_day_overview_keeps_hourly_prediction_available_in_15_minute
     assert branch["device_consumption_rows"][0]["ocekavana_spotreba"] == 0.0
 
 
+def test_branch_limit_alert_uses_full_day_prediction_from_15_minute_view(monkeypatch):
+    target_date = datetime.date(2026, 1, 6)
+    branch_config = BranchDashboardConfig(
+        key="TEST_BRANCH",
+        title="Test branch",
+        billing_ident="SCVK_TEST",
+        daily_limit=20.0,
+        intervals=(),
+        membership_resolver=lambda _moment: [],
+    )
+    connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "TEST_BRANCH",
+                "A_V1",
+                datetime.datetime(2026, 1, 6, 0, 0),
+                datetime.datetime(2026, 1, 7, 0, 0),
+                1,
+            ),
+        ],
+        prediction_rows=[
+            ("A_V1", 60, target_date.weekday(), slot, 1.0, 1)
+            for slot in range(24)
+        ],
+        decision_rows=[],
+    )
+    monkeypatch.setattr(vodomery_service, "BRANCH_DASHBOARD_CONFIGS", (branch_config,))
+    monkeypatch.setattr(vodomery_service, "ENGINE_PG", _FakeEngine(connection))
+
+    payloads = vodomery_service.load_branch_day_overview(
+        vodomery_service.DashboardUserContext(
+            username="admin",
+            email=None,
+            is_admin=True,
+            is_active=True,
+            allowed_sections=(),
+            allowed_pages=(),
+            allowed_devices=(),
+            last_login_at=None,
+            token_version=0,
+        ),
+        target_date=target_date,
+    )
+    branch = payloads[0]
+    alerts = vodomery_service.build_branch_limit_projection_alerts(
+        payloads,
+        target_date=target_date,
+    )
+
+    assert len(branch["hourly_rows"]) == 96
+    assert branch["expected_end_of_day"] == 24.0
+    assert branch["expected_vs_limit"] == 4.0
+    assert alerts == [
+        vodomery_service.BranchLimitProjectionAlert(
+            key="TEST_BRANCH",
+            title="Test branch",
+            billing_ident="SCVK_TEST",
+            target_date=target_date,
+            daily_limit=20.0,
+            expected_end_of_day=24.0,
+            expected_vs_limit=4.0,
+            actual_total=0.0,
+            last_actual_timestamp=None,
+        )
+    ]
+
+
 def test_load_branch_day_overview_adds_comparison_meter_without_changing_branch_total(monkeypatch):
     target_date = datetime.date(2026, 9, 29)
     monkeypatch.setattr(

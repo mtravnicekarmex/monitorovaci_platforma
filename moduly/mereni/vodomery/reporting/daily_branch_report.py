@@ -1264,9 +1264,95 @@ def build_daily_branch_report_html(report: DailyBranchReport) -> str:
 </html>"""
 
 
+def _build_pdf_header_template(report: DailyBranchReport) -> str:
+    armex_logo_data_uri = _load_image_data_uri(_armex_logo_path())
+    return f"""
+    <style>
+      .pdf-header {{
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0 8mm 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #16202a;
+      }}
+      .pdf-header-table {{
+        width: 100%;
+        border-collapse: collapse;
+      }}
+      .pdf-header-table td {{
+        vertical-align: middle;
+      }}
+      .pdf-header-left {{
+        width: 38%;
+      }}
+      .pdf-header-center {{
+        width: 28%;
+        text-align: center;
+      }}
+      .pdf-header-right {{
+        width: 34%;
+        text-align: right;
+      }}
+      .pdf-header-eyebrow {{
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #64748b;
+        font-size: 8px;
+        margin-bottom: 2px;
+      }}
+      .pdf-header-title {{
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.0;
+        color: #0f4c81;
+        font-weight: 700;
+      }}
+      .pdf-header-logo {{
+        display: block;
+        margin: 0 auto;
+        max-width: 140px;
+        max-height: 30px;
+        width: auto;
+        height: auto;
+      }}
+      .pdf-header-meta {{
+        color: #52606d;
+        font-size: 9px;
+        white-space: nowrap;
+      }}
+      .pdf-header-rule {{
+        margin-top: 1.5mm;
+        border-bottom: 1.5px solid #0f4c81;
+      }}
+    </style>
+    <div class="pdf-header">
+      <table class="pdf-header-table" role="presentation">
+        <tr>
+          <td class="pdf-header-left">
+            <div>
+          <div class="pdf-header-eyebrow">Monitoring platforma</div>
+          <div class="pdf-header-title">Denní report<br>fakturačních vodoměrů</div>
+            </div>
+          </td>
+          <td class="pdf-header-center">
+            <img class="pdf-header-logo" src="{armex_logo_data_uri}" alt="ARMEX">
+          </td>
+          <td class="pdf-header-right">
+            <div class="pdf-header-meta">
+              <strong>Období reportu:</strong> {escape(report.target_date.strftime("%d.%m.%Y"))}
+            </div>
+          </td>
+        </tr>
+      </table>
+      <div class="pdf-header-rule"></div>
+    </div>
+    """
+
+
 def render_daily_branch_report_pdf(report: DailyBranchReport) -> bytes:
     sync_playwright = _load_playwright_api()
     html = build_daily_branch_report_html(report)
+    header_template = _build_pdf_header_template(report)
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
@@ -1277,7 +1363,10 @@ def render_daily_branch_report_pdf(report: DailyBranchReport) -> bytes:
             return page.pdf(
                 format="A4",
                 print_background=True,
-                margin={"top": "10mm", "right": "8mm", "bottom": "10mm", "left": "8mm"},
+                display_header_footer=True,
+                header_template=header_template,
+                footer_template="<div></div>",
+                margin={"top": "38mm", "right": "8mm", "bottom": "10mm", "left": "8mm"},
             )
         finally:
             browser.close()

@@ -1,6 +1,7 @@
 import datetime
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 
@@ -306,6 +307,84 @@ def test_build_daily_branch_report_email_body_contains_total_row():
     assert "20.500 m³" in body
     assert "18.250 m³" in body
     assert "+2.250 m³" in body
+
+
+def test_build_daily_branch_report_pdf_header_template(monkeypatch):
+    report = report_module.DailyBranchReport(
+        generated_at=datetime.datetime(2026, 4, 16, 6, 0, 0),
+        target_date=datetime.date(2026, 4, 15),
+        branches=(),
+    )
+    monkeypatch.setattr(report_module, "_load_image_data_uri", lambda path: "data:image/png;base64,TEST")
+
+    header_template = report_module._build_pdf_header_template(report)
+
+    assert "data:image/png;base64,TEST" in header_template
+    assert "Denní report" in header_template
+    assert "fakturačních vodoměrů" in header_template
+    assert "15.04.2026" in header_template
+    assert "pdf-header-table" in header_template
+    assert "pdf-header-rule" in header_template
+
+
+def test_render_daily_branch_report_pdf_uses_repeating_header(monkeypatch):
+    report = report_module.DailyBranchReport(
+        generated_at=datetime.datetime(2026, 4, 16, 6, 0, 0),
+        target_date=datetime.date(2026, 4, 15),
+        branches=(),
+    )
+    pdf_call = {}
+
+    class FakePage:
+        def set_content(self, html, wait_until=None):
+            pdf_call["html"] = html
+            pdf_call["wait_until"] = wait_until
+
+        def emulate_media(self, media=None):
+            pdf_call["media"] = media
+
+        def pdf(self, **kwargs):
+            pdf_call["kwargs"] = kwargs
+            return b"%PDF-1.4"
+
+    class FakeBrowser:
+        def __init__(self):
+            self.page = FakePage()
+
+        def new_page(self):
+            return self.page
+
+        def close(self):
+            pdf_call["closed"] = True
+
+    class FakePlaywrightContext:
+        def __enter__(self):
+            return SimpleNamespace(
+                chromium=SimpleNamespace(
+                    launch=lambda headless=True: FakeBrowser()
+                )
+            )
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    monkeypatch.setattr(report_module, "_load_playwright_api", lambda: (lambda: FakePlaywrightContext()))
+    monkeypatch.setattr(report_module, "_load_image_data_uri", lambda path: "data:image/png;base64,TEST")
+
+    pdf_bytes = report_module.render_daily_branch_report_pdf(report)
+
+    assert pdf_bytes == b"%PDF-1.4"
+    assert pdf_call["wait_until"] == "load"
+    assert pdf_call["media"] == "screen"
+    assert pdf_call["kwargs"] == {
+        "format": "A4",
+        "print_background": True,
+        "display_header_footer": True,
+        "header_template": report_module._build_pdf_header_template(report),
+        "footer_template": "<div></div>",
+        "margin": {"top": "38mm", "right": "8mm", "bottom": "10mm", "left": "8mm"},
+    }
+    assert pdf_call["closed"] is True
 
 
 def test_send_daily_vodomery_branch_report_sends_pdf_attachment(monkeypatch):

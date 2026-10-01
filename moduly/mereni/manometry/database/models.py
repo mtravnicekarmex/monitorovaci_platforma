@@ -18,7 +18,7 @@ class Manometr_areal_Zarizeni(Base):
     __tablename__ = 'Zarizeni_manometry'
     __table_args__ = {'schema': 'dbo'}
 
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, nullable=False)
+    fid: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, nullable=False)
     seriove_cislo: Mapped[str] = mapped_column(nullable=False)
     identifikace: Mapped[str] = mapped_column(String(250), nullable=True, unique=True)
     objekt: Mapped[str] = mapped_column(String(10), nullable=True)

@@ -150,7 +150,7 @@ DEVICE_LIST_CONFIGS: dict[str, DeviceListConfig] = {
         source_table="dbo.Zarizeni_manometry",
         model=Manometr_areal_Zarizeni,
         columns=(
-            DeviceListColumn("id", "ID"),
+            DeviceListColumn("fid", "FID"),
             DeviceListColumn("identifikace", "Identifikace"),
             DeviceListColumn("seriove_cislo", "Sériové číslo"),
             DeviceListColumn("objekt", "Objekt"),
@@ -183,7 +183,7 @@ def _format_display_value(value: object) -> object:
 
 def _is_auto_primary_key(model: type[Any], attr: str) -> bool:
     column = model.__table__.columns[attr]
-    return bool(column.primary_key and attr == "id")
+    return bool(column.primary_key and attr in {"id", "fid"})
 
 
 def _primary_key_attr(model: type[Any]) -> str:

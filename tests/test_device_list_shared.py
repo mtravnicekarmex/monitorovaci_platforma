@@ -20,7 +20,7 @@ def test_build_create_fields_skips_auto_primary_key():
     fields = device_list_shared.build_create_fields(device_list_shared.DEVICE_LIST_CONFIGS["manometry"])
     field_attrs = [field.attr for field in fields]
 
-    assert "id" not in field_attrs
+    assert "fid" not in field_attrs
     assert "vetev" not in field_attrs
     assert "seriove_cislo" in field_attrs
     assert next(field for field in fields if field.attr == "seriove_cislo").required is True
@@ -31,7 +31,7 @@ def test_build_edit_fields_skips_primary_key():
     manometry_fields = device_list_shared.build_edit_fields(device_list_shared.DEVICE_LIST_CONFIGS["manometry"])
 
     assert "identifikace" not in [field.attr for field in vodomery_fields]
-    assert "id" not in [field.attr for field in manometry_fields]
+    assert "fid" not in [field.attr for field in manometry_fields]
     assert "vetev" not in [field.attr for field in manometry_fields]
     assert "seriove_cislo" in [field.attr for field in manometry_fields]
 
@@ -55,7 +55,7 @@ def test_meter_device_list_forms_include_node_id():
 
 def test_primary_key_attr_requires_single_primary_key():
     assert device_list_shared._primary_key_attr(Elektromer_areal_Zarizeni) == "identifikace"
-    assert device_list_shared._primary_key_attr(Manometr_areal_Zarizeni) == "id"
+    assert device_list_shared._primary_key_attr(Manometr_areal_Zarizeni) == "fid"
 
 
 def test_coerce_form_value_parses_bigint_and_datetime():

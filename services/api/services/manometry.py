@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from typing import Any
 
 from core.db.connect import get_session_ms, get_session_pg
 from moduly.apps.dashboard.time_semantics import local_date_range_to_utc, to_prague_naive
@@ -33,7 +34,7 @@ def _normalize_identifikace(value: object) -> str | None:
 def _serialize_device_detail(
     *,
     identifikace: str,
-    device: Manometr_areal_Zarizeni | None,
+    device: Any | None,
     measurement_count: int,
     valid_measurement_count: int,
     first_measurement_at: datetime | None,
@@ -66,6 +67,25 @@ def _serialize_device_detail(
             else None
         ),
     }
+
+
+def _load_device_metadata(session_ms: Any, identifikace: str) -> Any | None:
+    return (
+        session_ms.query(
+            Manometr_areal_Zarizeni.seriove_cislo,
+            Manometr_areal_Zarizeni.objekt,
+            Manometr_areal_Zarizeni.mistnost,
+            Manometr_areal_Zarizeni.patro,
+            Manometr_areal_Zarizeni.vetev,
+            Manometr_areal_Zarizeni.foto,
+        )
+        .filter(Manometr_areal_Zarizeni.identifikace == identifikace)
+        .order_by(
+            Manometr_areal_Zarizeni.identifikace.asc(),
+            Manometr_areal_Zarizeni.seriove_cislo.asc(),
+        )
+        .first()
+    )
 
 
 def list_accessible_devices(
@@ -185,11 +205,7 @@ def load_device_detail(
     session_ms = get_session_ms()
     session_pg = get_session_pg()
     try:
-        device = (
-            session_ms.query(Manometr_areal_Zarizeni)
-            .filter(Manometr_areal_Zarizeni.identifikace == identifikace)
-            .one_or_none()
-        )
+        device = _load_device_metadata(session_ms, identifikace)
 
         base_query = session_pg.query(Mereni_manometry_vse).filter(Mereni_manometry_vse.identifikace == identifikace)
         stats_base_query = base_query.filter(

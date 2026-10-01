@@ -25,6 +25,14 @@ VODOMERY_OVERVIEW_PAGE = (
     / "pages"
     / "2_vodomery.py"
 )
+VODOMERY_BRANCH_OVERVIEW_PAGE = (
+    Path(__file__).resolve().parents[1]
+    / "moduly"
+    / "apps"
+    / "dashboard"
+    / "pages"
+    / "8_prehled_vetve.py"
+)
 
 
 def test_align_latest_hour_timestamp_moves_only_current_hour_rows():
@@ -384,6 +392,15 @@ def test_overview_uses_complete_period_prediction_as_separate_series():
     assert "prediction_df = build_period_prediction(" in source
     assert "measurements_df = apply_prediction_layer(" not in source
     assert "render_graph_legend(not prediction_df.empty)" in source
+
+
+def test_branch_overview_shows_l_v1_legend_only_for_scvk_he_branch():
+    source = VODOMERY_BRANCH_OVERVIEW_PAGE.read_text(encoding="utf-8")
+
+    assert "def render_branch_legend(*, show_comparison_meter: bool = False)" in source
+    assert 'legend_items.insert(3, ("#16a34a", "L_V1 za SČVK_HE", ""))' in source
+    assert 'render_branch_legend(show_comparison_meter=branch_data.get("key") == "SCVK_HE")' in source
+    assert 'if branch_data.get("key") == "SCVK_HE":' in source
 
 
 def test_overview_detail_table_matches_plynomery_user_columns():

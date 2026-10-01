@@ -404,36 +404,28 @@ def render_branch_donut_labels(chart_data: pd.DataFrame) -> None:
     )
 
 
-def render_branch_legend() -> None:
-    st.markdown(
+def render_branch_legend(*, show_comparison_meter: bool = False) -> None:
+    legend_items = [
+        ("#dc2626", "Denní limit", ""),
+        ("#1f77b4", "Skutečná spotřeba", ""),
+        ("#f97316", "SČVK fakturační vodoměr", ""),
+        ("#8ecae6", "Očekávaná spotřeba", ""),
+        ("#dedcd9", "Celodenní predikce", "border:1px solid #cfcac4;"),
+    ]
+    if show_comparison_meter:
+        legend_items.insert(3, ("#16a34a", "L_V1 za SČVK_HE", ""))
+
+    legend_markup = "".join(
         (
-            '<div style="margin-top:0.75rem;font-size:0.92rem;">'
             '<span style="display:inline-flex;align-items:center;gap:0.4rem;margin-right:1rem;">'
-            '<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:#dc2626;"></span>'
-            "Denní limit"
+            f'<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:{color};{extra_style}"></span>'
+            f"{label}"
             "</span>"
-            '<span style="display:inline-flex;align-items:center;gap:0.4rem;margin-right:1rem;">'
-            '<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:#1f77b4;"></span>'
-            "Skutečná spotřeba"
-            "</span>"
-            '<span style="display:inline-flex;align-items:center;gap:0.4rem;margin-right:1rem;">'
-            '<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:#f97316;"></span>'
-            "SČVK fakturační vodoměr"
-            "</span>"
-            '<span style="display:inline-flex;align-items:center;gap:0.4rem;margin-right:1rem;">'
-            '<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:#16a34a;"></span>'
-            "L_V1 za SČVK_HE"
-            "</span>"
-            '<span style="display:inline-flex;align-items:center;gap:0.4rem;margin-right:1rem;">'
-            '<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:#8ecae6;"></span>'
-            "Očekávaná spotřeba"
-            "</span>"
-            '<span style="display:inline-flex;align-items:center;gap:0.4rem;">'
-            '<span style="display:inline-block;width:0.85rem;height:0.85rem;border-radius:999px;background:#dedcd9;border:1px solid #cfcac4;"></span>'
-            "Celodenní predikce"
-            "</span>"
-            "</div>"
-        ),
+        )
+        for color, label, extra_style in legend_items
+    )
+    st.markdown(
+        f'<div style="margin-top:0.75rem;font-size:0.92rem;">{legend_markup}</div>',
         unsafe_allow_html=True,
     )
 
@@ -499,7 +491,7 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
                     ),
                     width="stretch",
                 )
-                render_branch_legend()
+                render_branch_legend(show_comparison_meter=branch_data.get("key") == "SCVK_HE")
             area_chart = build_branch_stacked_area_chart(
                 device_display_interval_df,
                 display_interval_df,
@@ -509,10 +501,13 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
                 branch_data.get("last_comparison_timestamp"),
             )
             with st.container(border=True):
-                st.caption(
-                    "15min spotřeba podle odběrných míst, SČVK vodoměr, "
-                    "L_V1 jako 60min klouzavý průměr a 15min predikce pro celý den"
-                )
+                area_caption = "15min spotřeba podle odběrných míst, SČVK vodoměr a 15min predikce pro celý den"
+                if branch_data.get("key") == "SCVK_HE":
+                    area_caption = (
+                        "15min spotřeba podle odběrných míst, SČVK vodoměr, "
+                        "L_V1 jako 60min klouzavý průměr a 15min predikce pro celý den"
+                    )
+                st.caption(area_caption)
                 if area_chart is None:
                     st.info("Pro vybraný den zatím není k dispozici 15min spotřeba odběrných míst.")
                 else:
@@ -546,7 +541,7 @@ def render_dashboard() -> None:
 
     st.caption(
         "Modrá linka zobrazuje kumulovanou skutečnou spotřebu odběrných míst na větvi, "
-        "oranžová fakturační SČVK vodoměr, zelená L_V1 za SČVK_HE, šedá celodenní predikci "
+        "oranžová fakturační SČVK vodoměr, zelená L_V1 jen u větve HECHT - SCVK_HE, šedá celodenní predikci "
         "a světle modrá očekávaný vývoj od aktuální spotřeby."
     )
 

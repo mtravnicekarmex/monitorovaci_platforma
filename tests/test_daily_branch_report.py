@@ -158,8 +158,10 @@ def test_build_daily_branch_report_computes_branch_metrics(monkeypatch):
 
     html = report_module.build_daily_branch_report_html(report)
     assert "Denní report fakturačních vodoměrů" in html
-    assert "margin: 38mm 8mm 10mm;" in html
+    assert "margin: 10mm 8mm 10mm;" in html
     assert ".page-header {\n      display: none;" in html
+    assert "padding-top: 11mm;" in html
+    assert "margin-top: 7mm;" in html
     assert '<main class="report-content">' in html
     assert "Celková bilance větví" in html
     assert "Součet spotřeby SČVK vodoměrů" in html

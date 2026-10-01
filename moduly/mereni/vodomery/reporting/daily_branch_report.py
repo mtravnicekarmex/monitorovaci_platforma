@@ -938,7 +938,7 @@ def build_daily_branch_report_html(report: DailyBranchReport) -> str:
   <style>
     @page {{
       size: A4;
-      margin: 38mm 8mm 10mm;
+      margin: 10mm 8mm 10mm;
     }}
     body {{
       margin: 0;
@@ -1022,10 +1022,11 @@ def build_daily_branch_report_html(report: DailyBranchReport) -> str:
       break-before: page;
       break-inside: avoid-page;
       page-break-inside: avoid;
-      padding-top: 2px;
+      padding-top: 11mm;
     }}
     .branch-section-first {{
       break-before: auto;
+      padding-top: 11mm;
     }}
     .branch-header {{
       display: grid;
@@ -1036,6 +1037,10 @@ def build_daily_branch_report_html(report: DailyBranchReport) -> str:
     }}
     .branch-title-block {{
       padding: 4px 0;
+    }}
+    .branch-summary-card {{
+      align-self: end;
+      margin-top: 7mm;
     }}
     .branch-eyebrow {{
       text-transform: uppercase;

@@ -5444,3 +5444,33 @@ Consequences:
   growth is treated as incomplete work.
 - The documentation remains safe: it must not include secrets, bearer tokens,
   cookies, raw SQL, raw operational payloads, or private filesystem paths.
+
+## DEC-175: Vodomery branch dashboard and PDF reports use different chart grain
+
+Date: 2026-10-01
+
+Status: Accepted
+
+Decision:
+
+- The Streamlit `Prehled vetve` page keeps the operational view at 15-minute
+  display intervals.
+- The branch overview API may continue to compute interval allocation through
+  internal 5-minute segments plus exact branch-history boundaries before
+  returning 15-minute display rows.
+- Vodomery branch PDF reports use hourly chart inputs for smoother graph
+  rendering. Daily report SVG chart series aggregate the 15-minute branch
+  overview rows into hourly buckets before plotting actual, prediction, and
+  billing lines.
+- Weekly and monthly branch PDFs remain daily-period summary charts built from
+  daily totals, not 15-minute operational chart rows.
+
+Consequences:
+
+- Operators keep the detail needed on the live branch page without forcing the
+  PDF charts to show short interval noise.
+- Report totals, billing totals, night consumption, and per-device tables still
+  use the source report rows and preserve the same sums.
+- Future changes should not make the branch page hourly-only unless explicitly
+  requested, and should not use 15-minute PDF chart curves where an hourly
+  report curve is expected for readability.

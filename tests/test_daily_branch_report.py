@@ -2,9 +2,67 @@ import datetime
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.vodomery.reporting import daily_branch_report as report_module
+
+
+def test_daily_branch_report_hourly_chart_inputs_sum_15_minute_rows():
+    frame = pd.DataFrame(
+        [
+            {
+                "date": datetime.datetime(2026, 10, 1, 0, 0),
+                "identifikace": "A_V1",
+                "spotreba": 0.25,
+            },
+            {
+                "date": datetime.datetime(2026, 10, 1, 0, 15),
+                "identifikace": "A_V1",
+                "spotreba": 0.5,
+            },
+            {
+                "date": datetime.datetime(2026, 10, 1, 0, 30),
+                "identifikace": "B_V1",
+                "spotreba": 0.75,
+            },
+            {
+                "date": datetime.datetime(2026, 10, 1, 0, 45),
+                "identifikace": "B_V1",
+                "spotreba": 1.0,
+            },
+            {
+                "date": datetime.datetime(2026, 10, 1, 1, 0),
+                "identifikace": "A_V1",
+                "spotreba": 2.0,
+            },
+        ]
+    )
+
+    hourly = report_module._aggregate_branch_report_rows_to_hours(
+        frame,
+        value_columns=("spotreba",),
+        group_columns=("identifikace",),
+    )
+
+    assert hourly.to_dict(orient="records") == [
+        {
+            "identifikace": "A_V1",
+            "date": pd.Timestamp("2026-10-01 00:00:00"),
+            "spotreba": 0.75,
+        },
+        {
+            "identifikace": "A_V1",
+            "date": pd.Timestamp("2026-10-01 01:00:00"),
+            "spotreba": 2.0,
+        },
+        {
+            "identifikace": "B_V1",
+            "date": pd.Timestamp("2026-10-01 00:00:00"),
+            "spotreba": 1.75,
+        },
+    ]
 
 
 def test_build_daily_branch_report_computes_branch_metrics(monkeypatch):

@@ -22,6 +22,21 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-10-01 - Vodomery branch chart grain settled
+
+- `Prehled vetve` remains a 15-minute operational dashboard view; backend
+  allocation still uses internal 5-minute segments plus branch-history
+  boundaries before returning 15-minute display rows.
+- Daily vodomery branch PDF charts now aggregate the 15-minute report rows to
+  hourly chart buckets before rendering SVG curves for smoother report graphs.
+- Weekly and monthly branch PDF charts continue to render daily-period summary
+  points from daily totals. DEC-175 records the dashboard/report grain
+  contract.
+- Verification: compileall passed for the daily branch report and branch
+  report tests; `tests/test_daily_branch_report.py`,
+  `tests/test_weekly_branch_report.py`, and
+  `tests/test_monthly_branch_report.py` returned `13 passed`.
+
 ### 2026-09-29 - Live API inventory documented
 
 - Added `agents/API.MD` as the maintained inventory of live FastAPI endpoints

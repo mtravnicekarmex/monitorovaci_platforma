@@ -356,6 +356,41 @@ def _sum_night_consumption(hourly_df: pd.DataFrame, *, value_column: str) -> flo
     return round(float(working_df[value_column].sum()), 3)
 
 
+def _aggregate_branch_report_rows_to_hours(
+    df: pd.DataFrame,
+    *,
+    value_columns: tuple[str, ...],
+    group_columns: tuple[str, ...] = (),
+) -> pd.DataFrame:
+    if df.empty or "date" not in df.columns:
+        return df.copy()
+
+    existing_value_columns = tuple(column for column in value_columns if column in df.columns)
+    if not existing_value_columns:
+        return df.copy()
+
+    working_df = df.copy()
+    working_df["date"] = pd.to_datetime(working_df["date"], errors="coerce")
+    working_df = working_df.dropna(subset=["date"])
+    if working_df.empty:
+        return working_df
+
+    for column in existing_value_columns:
+        working_df[column] = pd.to_numeric(working_df[column], errors="coerce")
+
+    working_df["date"] = working_df["date"].dt.floor("h")
+    effective_group_columns = tuple(column for column in group_columns if column in working_df.columns)
+    grouped = (
+        working_df.groupby([*effective_group_columns, "date"], as_index=False)
+        .agg(**{column: (column, lambda values: values.sum(min_count=1)) for column in existing_value_columns})
+        .sort_values([*effective_group_columns, "date"])
+        .reset_index(drop=True)
+    )
+    for column in existing_value_columns:
+        grouped[column] = pd.to_numeric(grouped[column], errors="coerce").round(3)
+    return grouped
+
+
 def _build_billing_meter_row(
     billing_ident: str,
     billing_total: float | None,
@@ -495,7 +530,11 @@ def _build_branch_chart_svg(
     if not chart_idents:
         return "<div class='chart-empty'>Ve zvolené větvi nejsou pro denní graf žádná skutečná data.</div>"
 
-    area_df = device_hourly_df.copy()
+    area_df = _aggregate_branch_report_rows_to_hours(
+        device_hourly_df,
+        value_columns=("spotreba",),
+        group_columns=("identifikace",),
+    )
     area_df["date"] = pd.to_datetime(area_df["date"], errors="coerce")
     area_df["spotreba"] = pd.to_numeric(area_df["spotreba"], errors="coerce").fillna(0.0)
     area_df = area_df.loc[area_df["identifikace"].isin(chart_idents)].copy()
@@ -507,7 +546,10 @@ def _build_branch_chart_svg(
     if area_df.empty:
         return "<div class='chart-empty'>Ve zvolené větvi nejsou pro denní graf žádná skutečná data.</div>"
 
-    hourly_copy = hourly_df.copy()
+    hourly_copy = _aggregate_branch_report_rows_to_hours(
+        hourly_df,
+        value_columns=("ocekavana_spotreba", "fakturacni_spotreba"),
+    )
     hourly_copy["date"] = pd.to_datetime(hourly_copy["date"], errors="coerce")
     hourly_copy["ocekavana_spotreba"] = pd.to_numeric(hourly_copy["ocekavana_spotreba"], errors="coerce")
     if "fakturacni_spotreba" in hourly_copy.columns:

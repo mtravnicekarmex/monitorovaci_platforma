@@ -1574,13 +1574,15 @@ def _run_database_preflight_or_skip(job_id: str) -> SkippedJobResult | None:
 #
 # Přesné časy běhu jsou definované v `core.scheduler.job_schedule`.
 
-# Import vodomeru, plynomeru, kalorimetru a manometru, scoring, eventy a alerting.
+# Import SCVK vodomeru, konsolidace vodomeru, plynomeru, kalorimetru a manometru,
+# scoring, eventy a alerting.
 @locked_job
 def quarter_hour_job():
     preflight_result = _run_database_preflight_or_skip("quarter_hour_job")
     if preflight_result is not None:
         return preflight_result
 
+    safe_call(SCVK_save_to_database_all)
     safe_call(vodomery_db_import)
     active_model_version = safe_call(get_runtime_model_version)
     active_event_result = {
@@ -1657,17 +1659,6 @@ def quarter_hour_job():
         step_id="detect_kalorimetry_events_from_scores",
     )
     safe_call(manometry_db_import)
-
-
-# Hodinový import SCVK vodoměrů.
-@locked_job
-def hourly_job():
-    preflight_result = _run_database_preflight_or_skip("hourly_job")
-    if preflight_result is not None:
-        return preflight_result
-
-    safe_call(SCVK_save_to_database_all)
-
 
 # Denní web monitoring.
 @locked_job
@@ -1881,7 +1872,6 @@ def _run_elektromery_softlink_vt_nt_backfill_dry_run() -> dict[str, object]:
 def _get_job_functions():
     return {
         "quarter_hour_job": quarter_hour_job,
-        "hourly_job": hourly_job,
         "daily_seven_and_two_job": daily_seven_and_two_job,
         "daily_job": daily_job,
         "daily_vodomery_branch_report_job": daily_vodomery_branch_report_job,
@@ -2047,9 +2037,9 @@ def _get_manual_run_specs() -> dict[str, ManualRunnableSpec]:
         ManualRunnableSpec(
             id="SCVK_save_to_database_all",
             label="Import SCVK vodomeru",
-            description="Hodinovy import SCVK vodomernych dat do databaze.",
+            description="Ctvrt hodinovy import SCVK vodomernych dat do databaze pred konsolidaci vodomeru.",
             run_fn=SCVK_save_to_database_all,
-            lock_names=("hourly_job",),
+            lock_names=("quarter_hour_job",),
             is_scheduled=False,
             kind="internal_step",
         ),

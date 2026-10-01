@@ -1300,6 +1300,9 @@ def test_quarter_hour_job_scores_all_candidate_models_and_alerts_active_only(mon
     def fake_import():
         return None
 
+    def fake_scvk_import():
+        return None
+
     def fake_get_runtime_model_version():
         return 2
 
@@ -1386,6 +1389,7 @@ def test_quarter_hour_job_scores_all_candidate_models_and_alerts_active_only(mon
         "_record_and_deliver_database_availability_transitions",
         lambda failures, *, job_id: None,
     )
+    monkeypatch.setattr(scheduler, "SCVK_save_to_database_all", fake_scvk_import)
     monkeypatch.setattr(scheduler, "vodomery_db_import", fake_import)
     monkeypatch.setattr(scheduler, "get_runtime_model_version", fake_get_runtime_model_version)
     monkeypatch.setattr(scheduler, "get_candidate_model_versions", lambda: (1, 2))
@@ -1420,6 +1424,7 @@ def test_quarter_hour_job_scores_all_candidate_models_and_alerts_active_only(mon
 
     assert [name for name, _, _, _ in calls] == [
         "fake_check_database_availability",
+        "fake_scvk_import",
         "fake_import",
         "fake_get_runtime_model_version",
         "fake_score_new_measurements",
@@ -1911,10 +1916,14 @@ def test_manual_run_worker_enables_scheduler_file_logging(monkeypatch):
     assert calls[2] == ("release", acquired_locks)
 
 
-def test_quarter_hour_schedule_and_manual_specs_include_kalorimetry_and_manometry_imports():
+def test_quarter_hour_schedule_and_manual_specs_include_scvk_kalorimetry_and_manometry_imports():
     quarter_hour_spec = next(job_spec for job_spec in get_scheduler_job_specs() if job_spec.id == "quarter_hour_job")
     manual_specs = scheduler.get_manual_run_specs()
 
+    assert "SCVK vodomeru" in quarter_hour_spec.description
+    assert not any(job_spec.id == "hourly_job" for job_spec in get_scheduler_job_specs())
+    assert manual_specs["SCVK_save_to_database_all"].run_fn is scheduler.SCVK_save_to_database_all
+    assert manual_specs["SCVK_save_to_database_all"].lock_names == ("quarter_hour_job",)
     assert "kalorimetru" in quarter_hour_spec.description
     assert manual_specs["kalorimetry_db_import"].run_fn is scheduler.kalorimetry_db_import
     assert manual_specs["kalorimetry_db_import"].lock_names == ("quarter_hour_job",)

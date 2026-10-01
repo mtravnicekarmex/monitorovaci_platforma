@@ -36,15 +36,11 @@ SCHEDULER_JOB_SPECS: tuple[SchedulerJobSpec, ...] = (
     SchedulerJobSpec(
         id="quarter_hour_job",
         label="Quarter hour",
-        description="Import vodomeru, plynomeru, kalorimetru a manometru, scoring, eventy a alerting.",
+        description=(
+            "Import SCVK vodomeru, konsolidace vodomeru, plynomeru, "
+            "kalorimetru a manometru, scoring, eventy a alerting."
+        ),
         trigger_kwargs={"minute": "5,16,35,47", "second": 5},
-    ),
-    SchedulerJobSpec(
-        id="hourly_job",
-        label="Hourly",
-        description="Import SCVK vodomeru.",
-        trigger_kwargs={"minute": 2, "second": 5},
-        scheduler_kwargs={"max_instances": 1},
     ),
     SchedulerJobSpec(
         id="daily_seven_and_two_job",

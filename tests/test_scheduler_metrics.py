@@ -49,9 +49,10 @@ def test_build_schedule_runs_returns_expected_next_24h_runs():
         hours=24,
     )
 
-    assert len(runs) == 124
-    assert runs[0].job_id == "hourly_job"
-    assert runs[0].scheduled_at == datetime(2026, 4, 10, 10, 2, 5, tzinfo=ZoneInfo("Europe/Prague"))
+    assert len(runs) == 100
+    assert runs[0].job_id == "quarter_hour_job"
+    assert runs[0].scheduled_at == datetime(2026, 4, 10, 10, 5, 5, tzinfo=ZoneInfo("Europe/Prague"))
+    assert not any(run.job_id == "hourly_job" for run in runs)
     assert any(run.job_id == "daily_job" for run in runs)
     assert any(run.job_id == "daily_vodomery_branch_report_job" for run in runs)
     assert not any(run.job_id == "daily_elektromery_branch_report_job" for run in runs)
@@ -91,10 +92,10 @@ def test_scheduler_health_route_returns_degraded_status(monkeypatch):
     fake_store = FakeMetricsStore()
     fake_schedule = [
         SimpleNamespace(
-            job_id="hourly_job",
-            job_label="Hourly",
-            description="Import SCVK vodomeru.",
-            scheduled_at=datetime(2026, 4, 10, 10, 2, 5),
+            job_id="quarter_hour_job",
+            job_label="Quarter hour",
+            description="Import SCVK vodomeru a konsolidace vodomeru.",
+            scheduled_at=datetime(2026, 4, 10, 10, 5, 5),
         )
     ]
     monkeypatch.setattr(
@@ -118,7 +119,7 @@ def test_scheduler_health_route_returns_degraded_status(monkeypatch):
     assert {"daily_job", "quarter_hour_job"}.issubset(job_by_id)
     assert job_by_id["daily_job"].last_status == "error"
     assert job_by_id["quarter_hour_job"].last_status == "success"
-    assert [item.job_id for item in response.schedule] == ["hourly_job"]
+    assert [item.job_id for item in response.schedule] == ["quarter_hour_job"]
 
 
 def test_scheduler_log_route_returns_tail_lines(monkeypatch, tmp_path):

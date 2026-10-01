@@ -319,11 +319,11 @@ class VodomeryBranchHourlyRow(BaseModel):
     date: datetime
     spotreba: float
     ocekavana_spotreba: float | None = None
-    fakturacni_spotreba: float
+    fakturacni_spotreba: float | None = None
     srovnavaci_vodomer: str | None = None
     srovnavaci_spotreba: float | None = None
     kumulovana_spotreba: float
-    fakturacni_kumulovana_spotreba: float
+    fakturacni_kumulovana_spotreba: float | None = None
     srovnavaci_kumulovana_spotreba: float | None = None
     ocekavana_kumulovana_spotreba: float | None = None
     kumulovana_spotreba_graf: float | None = None

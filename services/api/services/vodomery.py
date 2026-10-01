@@ -41,6 +41,8 @@ from services.api.services.dashboard_auth import (
 
 VALID_SOURCE_FILTERS = {"VSE", "AREAL", "SCVK"}
 MIN_VISIBLE_EVENT_DURATION_MINUTES = 120
+BRANCH_OVERVIEW_COMPUTE_INTERVAL_MINUTES = 5
+BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES = 15
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,15 @@ class BranchLimitProjectionAlert:
     expected_vs_limit: float
     actual_total: float
     last_actual_timestamp: datetime | None
+
+
+@dataclass(frozen=True)
+class BranchHistoryMembershipRow:
+    branch_key: str
+    identifikace: str
+    valid_from: datetime
+    valid_to_exclusive: datetime | None
+    position: int
 
 
 BRANCH_DASHBOARD_CONFIGS: tuple[BranchDashboardConfig, ...] = (
@@ -228,6 +239,142 @@ def _resolve_branch_segments(
     return segments
 
 
+def _load_branch_history_membership_rows(
+    connection,
+    *,
+    branch_keys: Iterable[str],
+    start_dt: datetime,
+    end_dt: datetime,
+) -> tuple[BranchHistoryMembershipRow, ...]:
+    unique_branch_keys = tuple(dict.fromkeys(str(branch_key) for branch_key in branch_keys if branch_key))
+    if not unique_branch_keys:
+        return ()
+
+    statement = text(
+        """
+        SELECT
+            branch_key,
+            identifikace,
+            valid_from,
+            valid_to_exclusive,
+            position
+        FROM monitoring.historie_vetvi_scvk
+        WHERE branch_key IN :branch_keys
+          AND valid_from < :end_dt
+          AND (
+              valid_to_exclusive IS NULL
+              OR valid_to_exclusive > :start_dt
+          )
+        ORDER BY branch_key ASC, valid_from ASC, position ASC, identifikace ASC
+        """
+    ).bindparams(bindparam("branch_keys", expanding=True))
+
+    rows = connection.execute(
+        statement,
+        {
+            "branch_keys": list(unique_branch_keys),
+            "start_dt": start_dt,
+            "end_dt": end_dt,
+        },
+    ).all()
+
+    return tuple(_coerce_branch_history_membership_row(row) for row in rows)
+
+
+def _coerce_branch_history_membership_row(row: object) -> BranchHistoryMembershipRow:
+    if hasattr(row, "_mapping"):
+        mapping = row._mapping
+        return BranchHistoryMembershipRow(
+            branch_key=str(mapping["branch_key"]),
+            identifikace=str(mapping["identifikace"]),
+            valid_from=mapping["valid_from"],
+            valid_to_exclusive=mapping["valid_to_exclusive"],
+            position=int(mapping["position"]),
+        )
+
+    branch_key, identifikace, valid_from, valid_to_exclusive, position = row
+    return BranchHistoryMembershipRow(
+        branch_key=str(branch_key),
+        identifikace=str(identifikace),
+        valid_from=valid_from,
+        valid_to_exclusive=valid_to_exclusive,
+        position=int(position),
+    )
+
+
+def _resolve_branch_segments_from_history(
+    branch_key: str,
+    history_rows: Iterable[BranchHistoryMembershipRow],
+    start_dt: datetime,
+    end_dt: datetime,
+    additional_boundaries: Iterable[datetime] = (),
+    merge_adjacent: bool = True,
+) -> list[tuple[datetime, datetime, tuple[str, ...]]]:
+    relevant_rows = tuple(row for row in history_rows if row.branch_key == branch_key)
+    boundaries = {start_dt, end_dt}
+
+    for row in relevant_rows:
+        effective_start = max(start_dt, row.valid_from)
+        effective_end = min(end_dt, row.valid_to_exclusive or end_dt)
+        if effective_start >= effective_end:
+            continue
+        boundaries.add(effective_start)
+        boundaries.add(effective_end)
+
+    for boundary in additional_boundaries:
+        if start_dt < boundary < end_dt:
+            boundaries.add(boundary)
+
+    sorted_boundaries = sorted(boundaries)
+    segments: list[tuple[datetime, datetime, tuple[str, ...]]] = []
+
+    for index in range(len(sorted_boundaries) - 1):
+        segment_start = sorted_boundaries[index]
+        segment_end = sorted_boundaries[index + 1]
+        if segment_start >= segment_end:
+            continue
+
+        active_rows = sorted(
+            (
+                row
+                for row in relevant_rows
+                if row.valid_from <= segment_start
+                and (row.valid_to_exclusive is None or segment_start < row.valid_to_exclusive)
+            ),
+            key=lambda row: (row.position, row.identifikace),
+        )
+        identifiers = tuple(dict.fromkeys(row.identifikace for row in active_rows))
+        if not identifiers:
+            continue
+
+        if merge_adjacent and segments and segments[-1][2] == identifiers and segments[-1][1] == segment_start:
+            previous_start, _, previous_identifiers = segments[-1]
+            segments[-1] = (previous_start, segment_end, previous_identifiers)
+            continue
+
+        segments.append((segment_start, segment_end, identifiers))
+
+    return segments
+
+
+def _resolve_branch_membership_from_history_at(
+    branch_key: str,
+    history_rows: Iterable[BranchHistoryMembershipRow],
+    moment: datetime,
+) -> tuple[str, ...]:
+    active_rows = sorted(
+        (
+            row
+            for row in history_rows
+            if row.branch_key == branch_key
+            and row.valid_from <= moment
+            and (row.valid_to_exclusive is None or moment < row.valid_to_exclusive)
+        ),
+        key=lambda row: (row.position, row.identifikace),
+    )
+    return tuple(dict.fromkeys(row.identifikace for row in active_rows))
+
+
 def _prepare_branch_measurements(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df.copy()
@@ -266,6 +413,176 @@ def _aggregate_hourly_branch_values(df: pd.DataFrame, *, value_column: str) -> p
     )
     hourly_df[value_column] = pd.to_numeric(hourly_df[value_column], errors="coerce").fillna(0.0).round(3)
     return hourly_df
+
+
+def _build_time_boundaries(
+    start_dt: datetime,
+    end_dt: datetime,
+    *,
+    interval_minutes: int,
+    additional_boundaries: Iterable[datetime] = (),
+) -> tuple[datetime, ...]:
+    if interval_minutes <= 0:
+        raise ValueError("interval_minutes must be greater than zero")
+    if start_dt >= end_dt:
+        return (start_dt, end_dt)
+
+    boundaries = {start_dt, end_dt}
+    current = start_dt
+    interval = timedelta(minutes=interval_minutes)
+    while current < end_dt:
+        current += interval
+        if start_dt < current < end_dt:
+            boundaries.add(current)
+
+    for boundary in additional_boundaries:
+        if start_dt < boundary < end_dt:
+            boundaries.add(boundary)
+
+    return tuple(sorted(boundaries))
+
+
+def _build_atomic_time_segments(
+    start_dt: datetime,
+    end_dt: datetime,
+    *,
+    additional_boundaries: Iterable[datetime] = (),
+) -> list[tuple[datetime, datetime]]:
+    boundaries = _build_time_boundaries(
+        start_dt,
+        end_dt,
+        interval_minutes=BRANCH_OVERVIEW_COMPUTE_INTERVAL_MINUTES,
+        additional_boundaries=additional_boundaries,
+    )
+    return [
+        (segment_start, segment_end)
+        for segment_start, segment_end in zip(boundaries, boundaries[1:])
+        if segment_start < segment_end
+    ]
+
+
+def _floor_to_interval(moment: datetime | pd.Timestamp, *, interval_minutes: int) -> pd.Timestamp:
+    timestamp = pd.Timestamp(moment)
+    day_start = timestamp.normalize()
+    minutes_from_midnight = timestamp.hour * 60 + timestamp.minute
+    bucket_minute = minutes_from_midnight // interval_minutes * interval_minutes
+    return day_start + pd.Timedelta(minutes=bucket_minute)
+
+
+def _allocate_interval_values_to_segments(
+    df: pd.DataFrame,
+    *,
+    segments: Iterable[tuple[datetime, datetime]],
+    value_column: str,
+) -> pd.DataFrame:
+    output_columns = ["identifikace", "segment_start", "segment_end", "display_bucket", value_column]
+    if df.empty:
+        return pd.DataFrame(columns=output_columns)
+
+    prepared = df.copy()
+    prepared["date"] = pd.to_datetime(prepared["date"], errors="coerce")
+    prepared["interval_minutes"] = pd.to_numeric(prepared["interval_minutes"], errors="coerce")
+    prepared[value_column] = pd.to_numeric(prepared[value_column], errors="coerce")
+    prepared = prepared.dropna(subset=["date", "identifikace", "interval_minutes", value_column])
+    if prepared.empty:
+        return pd.DataFrame(columns=output_columns)
+
+    rows: list[dict[str, object]] = []
+    segment_list = tuple(segments)
+    for source_row in prepared.itertuples(index=False):
+        interval_minutes = float(getattr(source_row, "interval_minutes"))
+        if interval_minutes <= 0:
+            continue
+        interval_end = pd.Timestamp(getattr(source_row, "date")).to_pydatetime()
+        interval_start = interval_end - timedelta(minutes=interval_minutes)
+        interval_seconds = (interval_end - interval_start).total_seconds()
+        if interval_seconds <= 0:
+            continue
+
+        value = float(getattr(source_row, value_column))
+        for segment_start, segment_end in segment_list:
+            overlap_start = max(interval_start, segment_start)
+            overlap_end = min(interval_end, segment_end)
+            overlap_seconds = (overlap_end - overlap_start).total_seconds()
+            if overlap_seconds <= 0:
+                continue
+            rows.append(
+                {
+                    "identifikace": str(getattr(source_row, "identifikace")),
+                    "segment_start": segment_start,
+                    "segment_end": segment_end,
+                    "display_bucket": _floor_to_interval(
+                        segment_start,
+                        interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+                    ),
+                    value_column: value * overlap_seconds / interval_seconds,
+                }
+            )
+
+    if not rows:
+        return pd.DataFrame(columns=output_columns)
+
+    allocated = pd.DataFrame(rows, columns=output_columns)
+    allocated[value_column] = pd.to_numeric(allocated[value_column], errors="coerce").fillna(0.0)
+    return allocated
+
+
+def _sum_allocated_by_bucket(
+    allocated_df: pd.DataFrame,
+    *,
+    value_column: str,
+) -> dict[pd.Timestamp, float]:
+    if allocated_df.empty:
+        return {}
+    bucket_values = (
+        allocated_df.groupby("display_bucket", as_index=False)
+        .agg(**{value_column: (value_column, "sum")})
+    )
+    return {
+        pd.Timestamp(row.display_bucket): round(float(getattr(row, value_column)), 3)
+        for row in bucket_values.itertuples(index=False)
+    }
+
+
+def _allocated_bucket_keys(allocated_df: pd.DataFrame) -> set[pd.Timestamp]:
+    if allocated_df.empty or "display_bucket" not in allocated_df.columns:
+        return set()
+    return {
+        pd.Timestamp(bucket)
+        for bucket in pd.to_datetime(
+            allocated_df["display_bucket"],
+            errors="coerce",
+        ).dropna()
+    }
+
+
+def _sum_allocated_by_identifier_bucket(
+    allocated_df: pd.DataFrame,
+    *,
+    value_column: str,
+) -> dict[tuple[str, pd.Timestamp], float]:
+    if allocated_df.empty:
+        return {}
+    bucket_values = (
+        allocated_df.groupby(["identifikace", "display_bucket"], as_index=False)
+        .agg(**{value_column: (value_column, "sum")})
+    )
+    return {
+        (str(row.identifikace), pd.Timestamp(row.display_bucket)): round(float(getattr(row, value_column)), 3)
+        for row in bucket_values.itertuples(index=False)
+    }
+
+
+def _allocated_identifier_bucket_keys(allocated_df: pd.DataFrame) -> set[tuple[str, pd.Timestamp]]:
+    if allocated_df.empty or not {"identifikace", "display_bucket"}.issubset(allocated_df.columns):
+        return set()
+    prepared = allocated_df.loc[:, ["identifikace", "display_bucket"]].copy()
+    prepared["display_bucket"] = pd.to_datetime(prepared["display_bucket"], errors="coerce")
+    prepared = prepared.dropna(subset=["identifikace", "display_bucket"])
+    return {
+        (str(row.identifikace), pd.Timestamp(row.display_bucket))
+        for row in prepared.itertuples(index=False)
+    }
 
 
 def _assign_hour_bucket_for_interval_end(dates: pd.Series) -> pd.Series:
@@ -1358,7 +1675,6 @@ def load_branch_day_overview(
     day_start = datetime.combine(target_date, time.min)
     day_end = day_start + timedelta(days=1)
     day_start_utc, day_end_utc = local_datetime_range_to_utc(day_start, day_end)
-    hour_boundaries = [day_start + timedelta(hours=hour) for hour in range(25)]
     allowed_set = set(user_context.allowed_devices)
 
     measurement_statement = text(
@@ -1380,15 +1696,41 @@ def load_branch_day_overview(
     ).bindparams(bindparam("identifiers", expanding=True))
     with ENGINE_PG.connect() as conn:
         branch_payloads: list[dict[str, object]] = []
+        branch_history_rows = _load_branch_history_membership_rows(
+            conn,
+            branch_keys=(config_item.key for config_item in BRANCH_DASHBOARD_CONFIGS),
+            start_dt=day_start,
+            end_dt=day_end,
+        )
 
         for config_item in BRANCH_DASHBOARD_CONFIGS:
-            effective_segments = _resolve_branch_segments(
-                config_item,
+            branch_history_boundaries = tuple(
+                boundary
+                for row in branch_history_rows
+                for boundary in (row.valid_from, row.valid_to_exclusive)
+                if row.branch_key == config_item.key and boundary is not None and day_start < boundary < day_end
+            )
+            atomic_segments = _build_atomic_time_segments(
                 day_start,
                 day_end,
-                additional_boundaries=hour_boundaries,
+                additional_boundaries=branch_history_boundaries,
+            )
+            effective_segments = _resolve_branch_segments_from_history(
+                config_item.key,
+                branch_history_rows,
+                day_start,
+                day_end,
+                additional_boundaries=(
+                    boundary
+                    for segment in atomic_segments
+                    for boundary in segment
+                ),
                 merge_adjacent=False,
             )
+            segment_membership = {
+                (segment_start, segment_end): tuple(segment_identifiers)
+                for segment_start, segment_end, segment_identifiers in effective_segments
+            }
             active_devices = tuple(
                 dict.fromkeys(
                     identifier
@@ -1497,32 +1839,45 @@ def load_branch_day_overview(
                             else:
                                 device_state_lookup[identifier_key] = (start_value, end_value)
 
-            hourly_actual_lookup: dict[tuple[str, pd.Timestamp], float] = {}
-            hourly_billing_lookup: dict[pd.Timestamp, float] = {}
-            if not measurements_df.empty:
-                measurements_df["hour_bucket"] = measurements_df["date"].dt.floor("h")
-                actual_hourly = _aggregate_hourly_branch_values(
-                    measurements_df,
-                    value_column="spotreba",
-                )
-                hourly_actual_lookup = {
-                    (str(row.identifikace), pd.Timestamp(row.hour_bucket)): round(float(row.spotreba), 3)
-                    for row in actual_hourly.itertuples(index=False)
-                }
-                if not billing_measurements_df.empty:
-                    billing_hourly_df = billing_measurements_df.copy()
-                    billing_hourly_df["hour_bucket"] = _assign_hour_bucket_for_interval_end(
-                        billing_hourly_df["date"]
+            allocated_actual_df = _allocate_interval_values_to_segments(
+                active_measurements_df,
+                segments=atomic_segments,
+                value_column="spotreba",
+            )
+            if not allocated_actual_df.empty:
+                allocated_actual_df = allocated_actual_df.loc[
+                    allocated_actual_df.apply(
+                        lambda row: row["identifikace"]
+                        in segment_membership.get((row["segment_start"], row["segment_end"]), ()),
+                        axis=1,
                     )
-                    billing_hourly = _aggregate_hourly_branch_values(
-                        billing_hourly_df,
-                        value_column="spotreba",
-                    )
-                    hourly_billing_lookup = {
-                        pd.Timestamp(row.hour_bucket): round(float(row.spotreba), 3)
-                        for row in billing_hourly.itertuples(index=False)
-                        if pd.Timestamp(day_start) <= pd.Timestamp(row.hour_bucket) < pd.Timestamp(day_end)
-                    }
+                ].copy()
+            actual_bucket_lookup = _sum_allocated_by_identifier_bucket(
+                allocated_actual_df,
+                value_column="spotreba",
+            )
+
+            allocated_billing_df = _allocate_interval_values_to_segments(
+                billing_measurements_df,
+                segments=atomic_segments,
+                value_column="spotreba",
+            )
+            billing_bucket_lookup = _sum_allocated_by_bucket(
+                allocated_billing_df,
+                value_column="spotreba",
+            )
+            billing_bucket_keys = _allocated_bucket_keys(allocated_billing_df)
+
+            allocated_comparison_df = _allocate_interval_values_to_segments(
+                comparison_measurements_df,
+                segments=atomic_segments,
+                value_column="spotreba",
+            )
+            comparison_bucket_lookup = _sum_allocated_by_bucket(
+                allocated_comparison_df,
+                value_column="spotreba",
+            )
+            comparison_bucket_keys = _allocated_bucket_keys(allocated_comparison_df)
 
             prediction_rows = _load_branch_archived_prediction_rows(
                 conn,
@@ -1550,7 +1905,9 @@ def load_branch_day_overview(
                     "model_version",
                 ],
             )
-            hourly_prediction_lookup: dict[tuple[str, pd.Timestamp], float] = {}
+            prediction_bucket_lookup: dict[tuple[str, pd.Timestamp], float] = {}
+            prediction_bucket_keys: set[tuple[str, pd.Timestamp]] = set()
+            prediction_segment_keys: set[tuple[str, datetime, datetime]] = set()
             if not prediction_df.empty:
                 prediction_df = prediction_df.loc[prediction_df["day_of_week"] == target_date.weekday()].copy()
                 if not prediction_df.empty:
@@ -1560,29 +1917,63 @@ def load_branch_day_overview(
                     prediction_df = prediction_df.dropna(subset=["interval_minutes", "slot", "expected_mean"])
                     if not prediction_df.empty:
                         prediction_df["date"] = pd.Timestamp(day_start) + pd.to_timedelta(
-                            prediction_df["slot"] * prediction_df["interval_minutes"],
+                            (prediction_df["slot"] + 1) * prediction_df["interval_minutes"],
                             unit="m",
                         )
-                        prediction_df["hour_bucket"] = prediction_df["date"].dt.floor("h")
-                        prediction_hourly = _aggregate_hourly_branch_values(
+                        allocated_prediction_df = _allocate_interval_values_to_segments(
                             prediction_df,
+                            segments=atomic_segments,
                             value_column="expected_mean",
                         )
-                        hourly_prediction_lookup = {
-                            (str(row.identifikace), pd.Timestamp(row.hour_bucket)): round(float(row.expected_mean), 3)
-                            for row in prediction_hourly.itertuples(index=False)
-                        }
+                        if not allocated_prediction_df.empty:
+                            allocated_prediction_df = allocated_prediction_df.loc[
+                                allocated_prediction_df.apply(
+                                    lambda row: row["identifikace"]
+                                    in segment_membership.get(
+                                        (row["segment_start"], row["segment_end"]),
+                                        (),
+                                    ),
+                                    axis=1,
+                                )
+                            ].copy()
+                            prediction_segment_keys = {
+                                (
+                                    str(row.identifikace),
+                                    row.segment_start,
+                                    row.segment_end,
+                                )
+                                for row in allocated_prediction_df.itertuples(index=False)
+                            }
+                        prediction_bucket_lookup = _sum_allocated_by_identifier_bucket(
+                            allocated_prediction_df,
+                            value_column="expected_mean",
+                        )
+                        prediction_bucket_keys = _allocated_identifier_bucket_keys(
+                            allocated_prediction_df
+                        )
 
-            hourly_slots: list[tuple[pd.Timestamp, tuple[str, ...]]] = []
-            for hour_start in pd.date_range(start=day_start, periods=24, freq="h"):
-                midpoint = hour_start.to_pydatetime() + timedelta(minutes=30)
-                active_hour_devices = tuple(dict.fromkeys(config_item.membership_resolver(midpoint)))
-                hourly_slots.append((hour_start, active_hour_devices))
-                for identifier in active_hour_devices:
-                    if (
-                        identifier not in unavailable_prediction_identifiers
-                        and (identifier, hour_start) not in hourly_prediction_lookup
-                    ):
+            display_slots: list[tuple[pd.Timestamp, tuple[str, ...]]] = []
+            for slot_start in pd.date_range(
+                start=day_start,
+                periods=24 * 60 // BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+                freq=f"{BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES}min",
+            ):
+                active_slot_devices = tuple(
+                    dict.fromkeys(
+                        identifier
+                        for segment_start, segment_end in atomic_segments
+                        if slot_start.to_pydatetime() <= segment_start < slot_start.to_pydatetime()
+                        + timedelta(minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES)
+                        for identifier in segment_membership.get((segment_start, segment_end), ())
+                    )
+                )
+                display_slots.append((slot_start, active_slot_devices))
+
+            for segment_start, segment_end in atomic_segments:
+                for identifier in segment_membership.get((segment_start, segment_end), ()):
+                    if identifier in unavailable_prediction_identifiers:
+                        continue
+                    if (identifier, segment_start, segment_end) not in prediction_segment_keys:
                         unavailable_prediction_identifiers.add(identifier)
 
             hourly_rows: list[dict[str, object]] = []
@@ -1596,24 +1987,35 @@ def load_branch_day_overview(
                 for identifier in active_devices
             }
             device_hourly_rows: list[dict[str, object]] = []
-            last_actual_hour = pd.Timestamp(last_actual_timestamp).floor("h") if last_actual_timestamp is not None else None
-            for hour_start, active_hour_devices in hourly_slots:
+            last_actual_bucket = (
+                _floor_to_interval(
+                    pd.Timestamp(last_actual_timestamp),
+                    interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+                )
+                if last_actual_timestamp is not None
+                else None
+            )
+            for hour_start, active_hour_devices in display_slots:
                 actual_values_by_device = {
-                    identifier: round(float(hourly_actual_lookup.get((identifier, hour_start), 0.0)), 3)
+                    identifier: round(float(actual_bucket_lookup.get((identifier, hour_start), 0.0)), 3)
                     for identifier in active_hour_devices
                 }
                 predicted_values_by_device = {
                     identifier: (
                         None
                         if identifier in unavailable_prediction_identifiers
-                        else round(
-                            float(
-                                hourly_prediction_lookup.get(
-                                    (identifier, hour_start),
-                                    0.0,
-                                )
-                            ),
-                            3,
+                        else (
+                            0.0
+                            if (identifier, hour_start) not in prediction_bucket_keys
+                            else round(
+                                float(
+                                    prediction_bucket_lookup.get(
+                                        (identifier, hour_start),
+                                        0.0,
+                                    )
+                                ),
+                                3,
+                            )
                         )
                     )
                     for identifier in active_hour_devices
@@ -1635,7 +2037,7 @@ def load_branch_day_overview(
                 )
                 for identifier, actual_value in actual_values_by_device.items():
                     device_actual_totals[identifier] = round(device_actual_totals.get(identifier, 0.0) + actual_value, 3)
-                if last_actual_hour is not None and hour_start <= last_actual_hour:
+                if last_actual_bucket is not None and hour_start <= last_actual_bucket:
                     for identifier, expected_value in predicted_values_by_device.items():
                         if expected_value is None:
                             continue
@@ -1662,19 +2064,34 @@ def load_branch_day_overview(
 
             hourly_df = pd.DataFrame(hourly_rows)
             hourly_df["fakturacni_spotreba"] = [
-                round(hourly_billing_lookup.get(pd.Timestamp(row_date), 0.0), 3)
+                (
+                    round(billing_bucket_lookup.get(pd.Timestamp(row_date), 0.0), 3)
+                    if pd.Timestamp(row_date) in billing_bucket_keys
+                    else pd.NA
+                )
                 for row_date in hourly_df["date"]
             ]
             hourly_df["srovnavaci_vodomer"] = comparison_meter_ident
             hourly_df["srovnavaci_spotreba"] = [
-                round(hourly_actual_lookup.get((comparison_meter_ident, pd.Timestamp(row_date)), 0.0), 3)
-                if comparison_meter_ident is not None
-                else 0.0
+                (
+                    round(comparison_bucket_lookup.get(pd.Timestamp(row_date), 0.0), 3)
+                    if comparison_meter_ident is not None
+                    and pd.Timestamp(row_date) in comparison_bucket_keys
+                    else pd.NA
+                )
                 for row_date in hourly_df["date"]
             ]
             hourly_df["kumulovana_spotreba"] = hourly_df["spotreba"].cumsum().round(3)
-            hourly_df["fakturacni_kumulovana_spotreba"] = hourly_df["fakturacni_spotreba"].cumsum().round(3)
-            hourly_df["srovnavaci_kumulovana_spotreba"] = hourly_df["srovnavaci_spotreba"].cumsum().round(3)
+            hourly_df["fakturacni_kumulovana_spotreba"] = (
+                pd.to_numeric(hourly_df["fakturacni_spotreba"], errors="coerce")
+                .cumsum()
+                .round(3)
+            )
+            hourly_df["srovnavaci_kumulovana_spotreba"] = (
+                pd.to_numeric(hourly_df["srovnavaci_spotreba"], errors="coerce")
+                .cumsum()
+                .round(3)
+            )
             hourly_df["ocekavana_kumulovana_spotreba"] = (
                 pd.to_numeric(
                     hourly_df["ocekavana_spotreba"],
@@ -1689,9 +2106,12 @@ def load_branch_day_overview(
             hourly_df["navazna_predikce"] = pd.NA
             hourly_df["denni_limit"] = config_item.daily_limit
             if last_actual_timestamp is not None:
-                last_actual_hour = pd.Timestamp(last_actual_timestamp).floor("h")
-                hourly_df.loc[hourly_df["date"] > last_actual_hour.to_pydatetime(), "kumulovana_spotreba_graf"] = pd.NA
-                actual_mask = hourly_df["date"] <= last_actual_hour.to_pydatetime()
+                last_actual_bucket = _floor_to_interval(
+                    pd.Timestamp(last_actual_timestamp),
+                    interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+                )
+                hourly_df.loc[hourly_df["date"] > last_actual_bucket.to_pydatetime(), "kumulovana_spotreba_graf"] = pd.NA
+                actual_mask = hourly_df["date"] <= last_actual_bucket.to_pydatetime()
                 if actual_mask.any() and not unavailable_prediction_identifiers:
                     last_actual_cumulative = float(hourly_df.loc[actual_mask, "kumulovana_spotreba"].iloc[-1])
                     future_prediction = (
@@ -1702,21 +2122,27 @@ def load_branch_day_overview(
                         .round(3)
                     )
                     hourly_df.loc[actual_mask, "navazna_predikce"] = pd.NA
-                    hourly_df.loc[hourly_df["date"] == last_actual_hour.to_pydatetime(), "navazna_predikce"] = last_actual_cumulative
+                    hourly_df.loc[hourly_df["date"] == last_actual_bucket.to_pydatetime(), "navazna_predikce"] = last_actual_cumulative
                     hourly_df.loc[~actual_mask, "navazna_predikce"] = future_prediction.values
             else:
                 hourly_df["kumulovana_spotreba_graf"] = pd.NA
                 hourly_df["navazna_predikce"] = pd.NA
-            if last_billing_timestamp is not None:
-                last_billing_hour = pd.Timestamp(last_billing_timestamp).floor("h")
+            if last_billing_timestamp is None:
+                hourly_df["fakturacni_kumulovana_spotreba_graf"] = pd.NA
+            elif target_date >= prague_now_naive().date():
+                last_billing_hour = _floor_to_interval(
+                    pd.Timestamp(last_billing_timestamp),
+                    interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+                )
                 hourly_df.loc[
                     hourly_df["date"] >= last_billing_hour.to_pydatetime(),
                     "fakturacni_kumulovana_spotreba_graf",
                 ] = pd.NA
-            else:
-                hourly_df["fakturacni_kumulovana_spotreba_graf"] = pd.NA
             if last_comparison_timestamp is not None:
-                last_comparison_hour = pd.Timestamp(last_comparison_timestamp).floor("h")
+                last_comparison_hour = _floor_to_interval(
+                    pd.Timestamp(last_comparison_timestamp),
+                    interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+                )
                 hourly_df.loc[
                     hourly_df["date"] > last_comparison_hour.to_pydatetime(),
                     "srovnavaci_kumulovana_spotreba_graf",

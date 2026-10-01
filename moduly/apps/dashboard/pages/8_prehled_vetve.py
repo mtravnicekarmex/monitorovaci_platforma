@@ -20,7 +20,7 @@ from moduly.apps.dashboard.auto_refresh import QUARTER_HOUR_PAGE_REFRESH_MINUTES
 from moduly.apps.dashboard.api_client import DashboardApiError
 from moduly.apps.dashboard.auth import require_page_access
 from moduly.apps.dashboard.vodomery_shared import (
-    align_latest_hour_timestamp,
+    align_latest_interval_timestamp,
     format_consumption_with_unit,
     get_vodomery_access_context,
     load_branch_day_overview,
@@ -30,6 +30,7 @@ from moduly.apps.dashboard.vodomery_shared import (
 
 DATE_KEY = "vodomery_branch_overview_date"
 DONUT_LABELS_MAX_HEIGHT_PX = 360
+BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES = 15
 
 
 st.set_page_config(
@@ -42,16 +43,30 @@ st.set_page_config(
 require_page_access("vodomery_branch_overview")
 
 
-def align_billing_hour_to_interval_end(df: pd.DataFrame) -> pd.DataFrame:
-    aligned = df.copy()
-    if aligned.empty or "date" not in aligned.columns:
-        return aligned
-    aligned["date"] = pd.to_datetime(aligned["date"], errors="coerce") + pd.Timedelta(hours=1)
-    return aligned
-
-
 def init_page_state() -> None:
     st.session_state.setdefault(DATE_KEY, prague_today())
+
+
+def build_full_day_x_encoding(reference_df: pd.DataFrame) -> alt.X:
+    if reference_df.empty or "date" not in reference_df.columns:
+        return alt.X("date:T", title=None)
+
+    parsed_dates = pd.to_datetime(reference_df["date"], errors="coerce").dropna()
+    if parsed_dates.empty:
+        return alt.X("date:T", title=None)
+
+    day_start = parsed_dates.min().normalize()
+    day_end = day_start + pd.Timedelta(days=1)
+    return alt.X(
+        "date:T",
+        title=None,
+        scale=alt.Scale(
+            domain=[
+                day_start.to_pydatetime(),
+                day_end.to_pydatetime(),
+            ]
+        ),
+    )
 
 
 def render_branch_layout_styles() -> None:
@@ -95,46 +110,50 @@ def build_branch_chart(
     last_billing_timestamp: datetime.datetime | None = None,
     last_comparison_timestamp: datetime.datetime | None = None,
 ):
-    actual_df = align_latest_hour_timestamp(
+    x_encoding = build_full_day_x_encoding(hourly_df)
+    actual_df = align_latest_interval_timestamp(
         hourly_df.dropna(subset=["kumulovana_spotreba_graf"]),
         last_actual_timestamp,
+        interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
     )
     comparison_df = (
-        align_latest_hour_timestamp(
+        align_latest_interval_timestamp(
             hourly_df.dropna(subset=["srovnavaci_kumulovana_spotreba_graf"]),
             last_comparison_timestamp,
+            interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
         )
         if "srovnavaci_kumulovana_spotreba_graf" in hourly_df.columns
         else pd.DataFrame()
     )
-    connected_prediction_df = align_latest_hour_timestamp(
+    connected_prediction_df = align_latest_interval_timestamp(
         hourly_df.dropna(subset=["navazna_predikce"]),
         last_actual_timestamp,
+        interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
     )
     limit_chart = alt.Chart(hourly_df.dropna(subset=["denni_limit"])).mark_line(color="#dc2626").encode(
-        x=alt.X("date:T", title=None),
+        x=x_encoding,
         y=alt.Y("denni_limit:Q", title="Spotřeba [m³]"),
     )
     expected_chart = alt.Chart(hourly_df).mark_line(color="#dedcd9").encode(
-        x=alt.X("date:T", title=None),
+        x=x_encoding,
         y=alt.Y("ocekavana_kumulovana_spotreba:Q", title="Spotřeba [m³]"),
     )
     actual_chart = alt.Chart(actual_df).mark_line(color="#1f77b4").encode(
-        x=alt.X("date:T", title=None),
+        x=x_encoding,
         y=alt.Y("kumulovana_spotreba_graf:Q", title="Spotřeba [m³]"),
     )
     billing_chart = alt.Chart(
-        align_billing_hour_to_interval_end(hourly_df.dropna(subset=["fakturacni_kumulovana_spotreba_graf"]))
+        hourly_df.dropna(subset=["fakturacni_kumulovana_spotreba_graf"])
     ).mark_line(color="#f97316").encode(
-        x=alt.X("date:T", title=None),
+        x=x_encoding,
         y=alt.Y("fakturacni_kumulovana_spotreba_graf:Q", title="Spotřeba [m³]"),
     )
     comparison_chart = alt.Chart(comparison_df).mark_line(color="#16a34a").encode(
-        x=alt.X("date:T", title=None),
+        x=x_encoding,
         y=alt.Y("srovnavaci_kumulovana_spotreba_graf:Q", title="Spotřeba [m³]"),
     )
     connected_prediction_chart = alt.Chart(connected_prediction_df).mark_line(color="#8ecae6").encode(
-        x=alt.X("date:T", title=None),
+        x=x_encoding,
         y=alt.Y("navazna_predikce:Q", title="Spotřeba [m³]"),
     )
     return (
@@ -233,6 +252,7 @@ def build_branch_stacked_area_chart(
 ):
     if device_hourly_df.empty or hourly_df.empty or chart_data.empty:
         return None
+    x_encoding = build_full_day_x_encoding(hourly_df)
 
     area_df = device_hourly_df.merge(
         chart_data[["identifikace", "color_hex", "color_order"]],
@@ -244,11 +264,25 @@ def build_branch_stacked_area_chart(
     if last_actual_timestamp is None:
         return None
 
-    last_actual_hour = pd.Timestamp(last_actual_timestamp).floor("h").to_pydatetime()
-    area_df = area_df.loc[area_df["date"] <= last_actual_hour].copy()
+    latest_timestamp = pd.Timestamp(last_actual_timestamp)
+    latest_day_start = latest_timestamp.normalize()
+    latest_minutes = latest_timestamp.hour * 60 + latest_timestamp.minute
+    last_actual_slot = (
+        latest_day_start
+        + pd.Timedelta(
+            minutes=latest_minutes
+            // BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES
+            * BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES
+        )
+    ).to_pydatetime()
+    area_df = area_df.loc[area_df["date"] <= last_actual_slot].copy()
     if area_df.empty:
         return None
-    area_df = align_latest_hour_timestamp(area_df, last_actual_timestamp)
+    area_df = align_latest_interval_timestamp(
+        area_df,
+        last_actual_timestamp,
+        interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+    )
 
     prediction_df = hourly_df.loc[:, ["date", "ocekavana_spotreba"]].copy()
     prediction_df["ocekavana_spotreba"] = pd.to_numeric(prediction_df["ocekavana_spotreba"], errors="coerce")
@@ -262,7 +296,6 @@ def build_branch_stacked_area_chart(
         ).copy()
         billing_df["spotreba"] = pd.to_numeric(billing_df["spotreba"], errors="coerce")
         billing_df = billing_df.dropna(subset=["date", "spotreba"])
-        billing_df = align_billing_hour_to_interval_end(billing_df)
     comparison_df = pd.DataFrame()
     comparison_columns = {"date", "srovnavaci_spotreba", "srovnavaci_kumulovana_spotreba_graf"}
     if comparison_columns.issubset(hourly_df.columns):
@@ -270,21 +303,25 @@ def build_branch_stacked_area_chart(
         comparison_df = hourly_df.loc[visible_comparison_mask, ["date", "srovnavaci_spotreba"]].copy()
         comparison_df["srovnavaci_spotreba"] = pd.to_numeric(comparison_df["srovnavaci_spotreba"], errors="coerce")
         comparison_df = comparison_df.dropna(subset=["date", "srovnavaci_spotreba"])
-        comparison_df = align_latest_hour_timestamp(comparison_df, last_comparison_timestamp)
+        comparison_df = align_latest_interval_timestamp(
+            comparison_df,
+            last_comparison_timestamp,
+            interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
+        )
 
     area_chart = (
         alt.Chart(area_df)
         .mark_area()
         .encode(
-            x=alt.X("date:T", title=None),
-            y=alt.Y("spotreba:Q", title="Hodinová spotřeba [m³]", stack="zero"),
+            x=x_encoding,
+            y=alt.Y("spotreba:Q", title="15min spotřeba [m³]", stack="zero"),
             color=alt.Color("color_hex:N", scale=None, legend=None),
             detail=alt.Detail("identifikace:N"),
             order=alt.Order("color_order:Q", sort="ascending"),
             tooltip=[
                 alt.Tooltip("date:T", title="Čas"),
                 alt.Tooltip("identifikace:N", title="Odběrné místo"),
-                alt.Tooltip("spotreba:Q", title="Hodinová spotřeba [m³]", format=".3f"),
+                alt.Tooltip("spotreba:Q", title="15min spotřeba [m³]", format=".3f"),
             ],
         )
         .properties(height=220)
@@ -297,11 +334,11 @@ def build_branch_stacked_area_chart(
             alt.Chart(prediction_df)
             .mark_line(color="#dedcd9", strokeWidth=2.5)
             .encode(
-                x=alt.X("date:T", title=None),
-                y=alt.Y("ocekavana_spotreba:Q", title="Hodinová spotřeba [m³]"),
+                x=x_encoding,
+                y=alt.Y("ocekavana_spotreba:Q", title="15min spotřeba [m³]"),
                 tooltip=[
                     alt.Tooltip("date:T", title="Čas"),
-                    alt.Tooltip("ocekavana_spotreba:Q", title="Hodinová predikce [m³]", format=".3f"),
+                    alt.Tooltip("ocekavana_spotreba:Q", title="15min predikce [m³]", format=".3f"),
                 ],
             )
         )
@@ -312,11 +349,11 @@ def build_branch_stacked_area_chart(
             alt.Chart(billing_df)
             .mark_line(color="#f97316", strokeWidth=2.5)
             .encode(
-                x=alt.X("date:T", title=None),
-                y=alt.Y("spotreba:Q", title="Hodinová spotřeba [m³]"),
+                x=x_encoding,
+                y=alt.Y("spotreba:Q", title="15min spotřeba [m³]"),
                 tooltip=[
                     alt.Tooltip("date:T", title="Čas"),
-                    alt.Tooltip("spotreba:Q", title="SČVK hodinově [m³]", format=".3f"),
+                    alt.Tooltip("spotreba:Q", title="SČVK 15min [m³]", format=".3f"),
                 ],
             )
         )
@@ -327,11 +364,11 @@ def build_branch_stacked_area_chart(
             alt.Chart(comparison_df)
             .mark_line(color="#16a34a", strokeWidth=2.5)
             .encode(
-                x=alt.X("date:T", title=None),
-                y=alt.Y("srovnavaci_spotreba:Q", title="Hodinová spotřeba [m³]"),
+                x=x_encoding,
+                y=alt.Y("srovnavaci_spotreba:Q", title="15min spotřeba [m³]"),
                 tooltip=[
                     alt.Tooltip("date:T", title="Čas"),
-                    alt.Tooltip("srovnavaci_spotreba:Q", title="L_V1 hodinově [m³]", format=".3f"),
+                    alt.Tooltip("srovnavaci_spotreba:Q", title="L_V1 15min [m³]", format=".3f"),
                 ],
             )
         )
@@ -473,9 +510,9 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
                 branch_data.get("last_comparison_timestamp"),
             )
             with st.container(border=True):
-                st.caption("Hodinová spotřeba podle odběrných míst, SČVK vodoměr, L_V1 a hodinová predikce pro celý den")
+                st.caption("15min spotřeba podle odběrných míst, SČVK vodoměr, L_V1 a 15min predikce pro celý den")
                 if area_chart is None:
-                    st.info("Pro vybraný den zatím není k dispozici hodinová spotřeba odběrných míst.")
+                    st.info("Pro vybraný den zatím není k dispozici 15min spotřeba odběrných míst.")
                 else:
                     st.altair_chart(area_chart, width="stretch")
 

@@ -193,23 +193,44 @@ def filter_min_duration_events(df: pd.DataFrame) -> pd.DataFrame:
     ].copy()
 
 
+def align_latest_interval_timestamp(
+    df: pd.DataFrame,
+    last_actual_timestamp: datetime.datetime | None,
+    *,
+    date_column: str = "date",
+    interval_minutes: int = 60,
+) -> pd.DataFrame:
+    aligned = df.copy()
+    if aligned.empty or last_actual_timestamp is None or date_column not in aligned.columns:
+        return aligned
+    if interval_minutes <= 0:
+        raise ValueError("interval_minutes must be greater than zero")
+
+    parsed_dates = pd.to_datetime(aligned[date_column], errors="coerce")
+    latest_timestamp = pd.Timestamp(last_actual_timestamp)
+    latest_day_start = latest_timestamp.normalize()
+    minutes_from_midnight = latest_timestamp.hour * 60 + latest_timestamp.minute
+    latest_bucket = latest_day_start + pd.Timedelta(
+        minutes=minutes_from_midnight // interval_minutes * interval_minutes
+    )
+    latest_bucket_mask = parsed_dates == latest_bucket
+    if latest_bucket_mask.any():
+        aligned.loc[latest_bucket_mask, date_column] = latest_timestamp.to_pydatetime()
+    return aligned
+
+
 def align_latest_hour_timestamp(
     df: pd.DataFrame,
     last_actual_timestamp: datetime.datetime | None,
     *,
     date_column: str = "date",
 ) -> pd.DataFrame:
-    aligned = df.copy()
-    if aligned.empty or last_actual_timestamp is None or date_column not in aligned.columns:
-        return aligned
-
-    parsed_dates = pd.to_datetime(aligned[date_column], errors="coerce")
-    latest_timestamp = pd.Timestamp(last_actual_timestamp)
-    latest_hour = latest_timestamp.floor("h")
-    latest_hour_mask = parsed_dates == latest_hour
-    if latest_hour_mask.any():
-        aligned.loc[latest_hour_mask, date_column] = latest_timestamp.to_pydatetime()
-    return aligned
+    return align_latest_interval_timestamp(
+        df,
+        last_actual_timestamp,
+        date_column=date_column,
+        interval_minutes=60,
+    )
 
 
 @st.cache_data(ttl=60)

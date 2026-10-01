@@ -10,13 +10,19 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from services.api.services.vodomery import (
     BranchDashboardConfig,
+    BranchHistoryMembershipRow,
     _aggregate_hourly_branch_values,
+    _allocate_interval_values_to_segments,
     _build_branch_billing_payload,
+    _build_atomic_time_segments,
     _load_archived_prediction_profiles,
     _load_branch_archived_prediction_rows,
+    _load_branch_history_membership_rows,
     _load_branch_unavailable_prediction_identifiers,
     _load_current_prediction_profiles,
     _prepare_branch_measurements,
+    _resolve_branch_membership_from_history_at,
+    _resolve_branch_segments_from_history,
     _serialize_dataframe_rows,
 )
 from services.api.services import vodomery as vodomery_service
@@ -66,7 +72,8 @@ class _FakeConnection:
 
 
 class _FakeBranchOverviewConnection:
-    def __init__(self, *, measurement_rows=(), prediction_rows=(), decision_rows=()):
+    def __init__(self, *, branch_history_rows=(), measurement_rows=(), prediction_rows=(), decision_rows=()):
+        self.branch_history_rows = list(branch_history_rows)
         self.measurement_rows = list(measurement_rows)
         self.prediction_rows = list(prediction_rows)
         self.decision_rows = list(decision_rows)
@@ -81,6 +88,8 @@ class _FakeBranchOverviewConnection:
     def execute(self, statement, params):
         sql = str(statement)
         self.calls.append((sql, params))
+        if "monitoring.historie_vetvi_scvk" in sql:
+            return _FakeRowResult(self.branch_history_rows)
         if 'monitoring."Mereni_vodomery_vse"' in sql:
             return _FakeRowResult(self.measurement_rows)
         if "monitoring.prediction_profile_snapshots" in sql:
@@ -418,12 +427,21 @@ def test_load_branch_day_overview_marks_missing_prediction_snapshot_unavailable(
             (
                 datetime.datetime(2026, 1, 6, 0, 0, 0),
                 datetime.datetime(2026, 1, 6, 23, 59, 59),
-                ["A_V1"],
+                ["LEGACY_ONLY"],
             ),
         ),
-        membership_resolver=lambda _moment: ["A_V1"],
+        membership_resolver=lambda _moment: ["LEGACY_ONLY"],
     )
     connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "TEST_BRANCH",
+                "A_V1",
+                datetime.datetime(2026, 1, 6, 0, 0),
+                datetime.datetime(2026, 1, 7, 0, 0),
+                1,
+            ),
+        ],
         measurement_rows=[],
         prediction_rows=[],
         decision_rows=[],
@@ -466,8 +484,70 @@ def test_load_branch_day_overview_marks_missing_prediction_snapshot_unavailable(
     ]
 
 
+def test_load_branch_day_overview_keeps_hourly_prediction_available_in_15_minute_view(monkeypatch):
+    target_date = datetime.date(2026, 1, 6)
+    branch_config = BranchDashboardConfig(
+        key="TEST_BRANCH",
+        title="Test branch",
+        billing_ident=None,
+        daily_limit=30.0,
+        intervals=(),
+        membership_resolver=lambda _moment: [],
+    )
+    connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "TEST_BRANCH",
+                "A_V1",
+                datetime.datetime(2026, 1, 6, 0, 0),
+                datetime.datetime(2026, 1, 7, 0, 0),
+                1,
+            ),
+        ],
+        prediction_rows=[
+            ("A_V1", 60, target_date.weekday(), slot, 1.0, 1)
+            for slot in range(24)
+        ],
+        decision_rows=[],
+    )
+    monkeypatch.setattr(vodomery_service, "BRANCH_DASHBOARD_CONFIGS", (branch_config,))
+    monkeypatch.setattr(vodomery_service, "ENGINE_PG", _FakeEngine(connection))
+
+    payloads = vodomery_service.load_branch_day_overview(
+        vodomery_service.DashboardUserContext(
+            username="admin",
+            email=None,
+            is_admin=True,
+            is_active=True,
+            allowed_sections=(),
+            allowed_pages=(),
+            allowed_devices=(),
+            last_login_at=None,
+            token_version=0,
+        ),
+        target_date=target_date,
+    )
+
+    branch = payloads[0]
+    rows_by_date = {row["date"]: row for row in branch["hourly_rows"]}
+
+    assert branch["expected_total"] == 24.0
+    assert branch["expected_end_of_day"] == 24.0
+    assert branch["remaining_to_limit"] == 6.0
+    assert branch["expected_vs_limit"] == -6.0
+    assert rows_by_date[datetime.datetime(2026, 1, 6, 0, 0)]["ocekavana_spotreba"] == 0.25
+    assert rows_by_date[datetime.datetime(2026, 1, 6, 0, 45)]["ocekavana_spotreba"] == 0.25
+    assert rows_by_date[datetime.datetime(2026, 1, 6, 23, 45)]["ocekavana_spotreba"] == 0.25
+    assert branch["device_consumption_rows"][0]["ocekavana_spotreba"] == 0.0
+
+
 def test_load_branch_day_overview_adds_comparison_meter_without_changing_branch_total(monkeypatch):
     target_date = datetime.date(2026, 9, 29)
+    monkeypatch.setattr(
+        vodomery_service,
+        "prague_now_naive",
+        lambda: datetime.datetime(2026, 9, 30, 10, 0),
+    )
     branch_config = BranchDashboardConfig(
         key="SCVK_HE",
         title="HECHT",
@@ -477,13 +557,22 @@ def test_load_branch_day_overview_adds_comparison_meter_without_changing_branch_
             (
                 datetime.datetime(2026, 9, 29, 0, 0, 0),
                 datetime.datetime(2026, 9, 29, 23, 59, 59),
-                ["A_V1"],
+                ["LEGACY_ONLY"],
             ),
         ),
-        membership_resolver=lambda _moment: ["A_V1"],
+        membership_resolver=lambda _moment: ["LEGACY_ONLY"],
         comparison_meter_ident="L_V1",
     )
     connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "SCVK_HE",
+                "A_V1",
+                datetime.datetime(2026, 9, 29, 0, 0),
+                datetime.datetime(2026, 9, 30, 0, 0),
+                1,
+            ),
+        ],
         measurement_rows=[
             (datetime.datetime(2026, 9, 29, 0, 15), "A_V1", 101.0, 1.0, True, False, 15),
             (datetime.datetime(2026, 9, 29, 1, 15), "A_V1", 103.0, 2.0, True, False, 15),
@@ -523,20 +612,156 @@ def test_load_branch_day_overview_adds_comparison_meter_without_changing_branch_
     assert branch["device_consumption_rows"][0]["identifikace"] == "A_V1"
     assert branch["device_consumption_rows"][0]["spotreba"] == 3.0
     assert {row["identifikace"] for row in branch["device_consumption_rows"]} == {"A_V1"}
-    assert set(connection.calls[0][1]["identifiers"]) == {"A_V1", "SCVK_HE", "L_V1"}
+    measurement_call = next(
+        call for call in connection.calls if 'monitoring."Mereni_vodomery_vse"' in call[0]
+    )
+    assert set(measurement_call[1]["identifiers"]) == {"A_V1", "SCVK_HE", "L_V1"}
 
-    first_hour, second_hour = branch["hourly_rows"][:2]
-    assert first_hour["spotreba"] == 1.0
-    assert first_hour["fakturacni_spotreba"] == 17.0
-    assert first_hour["fakturacni_kumulovana_spotreba_graf"] == 17.0
-    assert first_hour["srovnavaci_vodomer"] == "L_V1"
-    assert first_hour["srovnavaci_spotreba"] == 5.0
-    assert first_hour["srovnavaci_kumulovana_spotreba"] == 5.0
-    assert second_hour["spotreba"] == 2.0
-    assert second_hour["fakturacni_spotreba"] == 12.0
-    assert pd.isna(second_hour["fakturacni_kumulovana_spotreba_graf"])
-    assert second_hour["srovnavaci_spotreba"] == 6.0
-    assert second_hour["srovnavaci_kumulovana_spotreba"] == 11.0
+    assert len(branch["hourly_rows"]) == 96
+    rows_by_date = {row["date"]: row for row in branch["hourly_rows"]}
+    first_slot = rows_by_date[datetime.datetime(2026, 9, 29, 0, 0)]
+    second_slot = rows_by_date[datetime.datetime(2026, 9, 29, 0, 15)]
+    latest_actual_slot = rows_by_date[datetime.datetime(2026, 9, 29, 1, 15)]
+    latest_billing_slot = rows_by_date[datetime.datetime(2026, 9, 29, 1, 15)]
+
+    assert first_slot["spotreba"] == 1.0
+    assert first_slot["fakturacni_spotreba"] == 7.5
+    assert first_slot["fakturacni_kumulovana_spotreba_graf"] == 7.5
+    assert first_slot["srovnavaci_vodomer"] == "L_V1"
+    assert first_slot["srovnavaci_spotreba"] == 5.0
+    assert first_slot["srovnavaci_kumulovana_spotreba"] == 5.0
+    assert second_slot["spotreba"] == 0.0
+    assert second_slot["fakturacni_spotreba"] == 2.5
+    assert second_slot["fakturacni_kumulovana_spotreba_graf"] == 10.0
+    assert pd.isna(second_slot["srovnavaci_spotreba"])
+    assert pd.isna(second_slot["srovnavaci_kumulovana_spotreba"])
+    assert latest_actual_slot["kumulovana_spotreba_graf"] == 3.0
+    assert latest_billing_slot["fakturacni_kumulovana_spotreba_graf"] == 29.0
+    assert rows_by_date[datetime.datetime(2026, 9, 29, 1, 0)]["srovnavaci_spotreba"] == 6.0
+    assert rows_by_date[datetime.datetime(2026, 9, 29, 1, 0)]["srovnavaci_kumulovana_spotreba"] == 11.0
+
+
+def test_load_branch_day_overview_hides_incomplete_billing_slot_only_for_today(monkeypatch):
+    target_date = datetime.date(2026, 9, 29)
+    monkeypatch.setattr(
+        vodomery_service,
+        "prague_now_naive",
+        lambda: datetime.datetime(2026, 9, 29, 10, 0),
+    )
+    branch_config = BranchDashboardConfig(
+        key="SCVK_HE",
+        title="HECHT",
+        billing_ident="SCVK_HE",
+        daily_limit=10.0,
+        intervals=(),
+        membership_resolver=lambda _moment: [],
+    )
+    connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "SCVK_HE",
+                "A_V1",
+                datetime.datetime(2026, 9, 29, 0, 0),
+                datetime.datetime(2026, 9, 30, 0, 0),
+                1,
+            ),
+        ],
+        measurement_rows=[
+            (datetime.datetime(2026, 9, 29, 0, 15), "A_V1", 101.0, 1.0, True, False, 15),
+            (datetime.datetime(2026, 9, 29, 0, 20), "SCVK_HE", 510.0, 10.0, True, False, 20),
+        ],
+        prediction_rows=[],
+        decision_rows=[],
+    )
+    monkeypatch.setattr(vodomery_service, "BRANCH_DASHBOARD_CONFIGS", (branch_config,))
+    monkeypatch.setattr(vodomery_service, "ENGINE_PG", _FakeEngine(connection))
+
+    payloads = vodomery_service.load_branch_day_overview(
+        vodomery_service.DashboardUserContext(
+            username="admin",
+            email=None,
+            is_admin=True,
+            is_active=True,
+            allowed_sections=(),
+            allowed_pages=(),
+            allowed_devices=(),
+            last_login_at=None,
+            token_version=0,
+        ),
+        target_date=target_date,
+    )
+
+    rows_by_date = {row["date"]: row for row in payloads[0]["hourly_rows"]}
+
+    assert rows_by_date[datetime.datetime(2026, 9, 29, 0, 0)]["fakturacni_kumulovana_spotreba_graf"] == 7.5
+    assert pd.isna(
+        rows_by_date[datetime.datetime(2026, 9, 29, 0, 15)]["fakturacni_kumulovana_spotreba_graf"]
+    )
+
+
+def test_load_branch_day_overview_splits_same_display_slot_by_branch_history(monkeypatch):
+    target_date = datetime.date(2026, 9, 30)
+    branch_config = BranchDashboardConfig(
+        key="SCVK_HE",
+        title="HECHT",
+        billing_ident="SCVK_HE",
+        daily_limit=None,
+        intervals=(),
+        membership_resolver=lambda _moment: [],
+    )
+    connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "SCVK_HE",
+                "OLD_V1",
+                datetime.datetime(2026, 9, 30, 0, 0),
+                datetime.datetime(2026, 9, 30, 7, 40),
+                1,
+            ),
+            (
+                "SCVK_HE",
+                "NEW_V1",
+                datetime.datetime(2026, 9, 30, 7, 40),
+                datetime.datetime(2026, 10, 1, 0, 0),
+                1,
+            ),
+        ],
+        measurement_rows=[
+            (datetime.datetime(2026, 9, 30, 7, 45), "OLD_V1", 103.0, 3.0, True, False, 15),
+            (datetime.datetime(2026, 9, 30, 7, 45), "NEW_V1", 206.0, 6.0, True, False, 15),
+        ],
+        prediction_rows=[],
+        decision_rows=[],
+    )
+    monkeypatch.setattr(vodomery_service, "BRANCH_DASHBOARD_CONFIGS", (branch_config,))
+    monkeypatch.setattr(vodomery_service, "ENGINE_PG", _FakeEngine(connection))
+
+    payloads = vodomery_service.load_branch_day_overview(
+        vodomery_service.DashboardUserContext(
+            username="admin",
+            email=None,
+            is_admin=True,
+            is_active=True,
+            allowed_sections=(),
+            allowed_pages=(),
+            allowed_devices=(),
+            last_login_at=None,
+            token_version=0,
+        ),
+        target_date=target_date,
+    )
+
+    branch = payloads[0]
+    rows_by_date = {row["date"]: row for row in branch["hourly_rows"]}
+    device_rows = {
+        row["identifikace"]: row
+        for row in branch["device_consumption_rows"]
+    }
+
+    assert rows_by_date[datetime.datetime(2026, 9, 30, 7, 30)]["spotreba"] == 4.0
+    assert branch["actual_total"] == 4.0
+    assert device_rows["OLD_V1"]["spotreba"] == 2.0
+    assert device_rows["NEW_V1"]["spotreba"] == 2.0
 
 
 def test_build_branch_limit_projection_alerts_returns_only_exceeded_limits():
@@ -654,6 +879,275 @@ def test_aggregate_hourly_branch_values_rounds_numeric_column_without_datetime_w
             "spotreba": 1.667,
         },
     ]
+
+
+def test_build_atomic_time_segments_keeps_exact_off_grid_branch_boundary():
+    segments = _build_atomic_time_segments(
+        datetime.datetime(2026, 9, 30, 9, 50),
+        datetime.datetime(2026, 9, 30, 10, 0),
+        additional_boundaries=(datetime.datetime(2026, 9, 30, 9, 52),),
+    )
+
+    assert segments == [
+        (
+            datetime.datetime(2026, 9, 30, 9, 50),
+            datetime.datetime(2026, 9, 30, 9, 52),
+        ),
+        (
+            datetime.datetime(2026, 9, 30, 9, 52),
+            datetime.datetime(2026, 9, 30, 9, 55),
+        ),
+        (
+            datetime.datetime(2026, 9, 30, 9, 55),
+            datetime.datetime(2026, 9, 30, 10, 0),
+        ),
+    ]
+
+
+def test_allocate_interval_values_to_segments_splits_15_minute_row_at_branch_boundary():
+    frame = pd.DataFrame(
+        {
+            "date": [datetime.datetime(2026, 9, 30, 7, 45)],
+            "identifikace": ["A_V1"],
+            "interval_minutes": [15],
+            "spotreba": [3.0],
+        }
+    )
+
+    allocated = _allocate_interval_values_to_segments(
+        frame,
+        segments=[
+            (
+                datetime.datetime(2026, 9, 30, 7, 30),
+                datetime.datetime(2026, 9, 30, 7, 40),
+            ),
+            (
+                datetime.datetime(2026, 9, 30, 7, 40),
+                datetime.datetime(2026, 9, 30, 7, 45),
+            ),
+        ],
+        value_column="spotreba",
+    )
+
+    assert allocated[["segment_start", "segment_end", "display_bucket", "spotreba"]].to_dict(
+        orient="records"
+    ) == [
+        {
+            "segment_start": datetime.datetime(2026, 9, 30, 7, 30),
+            "segment_end": datetime.datetime(2026, 9, 30, 7, 40),
+            "display_bucket": pd.Timestamp("2026-09-30 07:30:00"),
+            "spotreba": 2.0,
+        },
+        {
+            "segment_start": datetime.datetime(2026, 9, 30, 7, 40),
+            "segment_end": datetime.datetime(2026, 9, 30, 7, 45),
+            "display_bucket": pd.Timestamp("2026-09-30 07:30:00"),
+            "spotreba": 1.0,
+        },
+    ]
+
+
+def test_allocate_interval_values_to_segments_splits_20_minute_row_to_15_minute_buckets():
+    frame = pd.DataFrame(
+        {
+            "date": [datetime.datetime(2026, 9, 30, 7, 40)],
+            "identifikace": ["SCVK_HE"],
+            "interval_minutes": [20],
+            "spotreba": [4.0],
+        }
+    )
+
+    allocated = _allocate_interval_values_to_segments(
+        frame,
+        segments=[
+            (
+                datetime.datetime(2026, 9, 30, 7, 20),
+                datetime.datetime(2026, 9, 30, 7, 30),
+            ),
+            (
+                datetime.datetime(2026, 9, 30, 7, 30),
+                datetime.datetime(2026, 9, 30, 7, 40),
+            ),
+        ],
+        value_column="spotreba",
+    )
+
+    by_bucket = allocated.groupby("display_bucket")["spotreba"].sum().round(3).to_dict()
+
+    assert by_bucket == {
+        pd.Timestamp("2026-09-30 07:15:00"): 2.0,
+        pd.Timestamp("2026-09-30 07:30:00"): 2.0,
+    }
+
+
+def test_load_branch_history_membership_rows_queries_overlapping_intervals():
+    rows = [
+        (
+            "SCVK_HE",
+            "A_V1",
+            datetime.datetime(2026, 9, 30, 7, 40),
+            None,
+            2,
+        ),
+        (
+            "SCVK_HE",
+            "L0_V1",
+            datetime.datetime(2026, 9, 30, 7, 40),
+            None,
+            1,
+        ),
+    ]
+    connection = _FakeConnection(rows)
+    start_dt = datetime.datetime(2026, 9, 30)
+    end_dt = datetime.datetime(2026, 10, 1)
+
+    result = _load_branch_history_membership_rows(
+        connection,
+        branch_keys=("SCVK_HE", "SCVK_HE"),
+        start_dt=start_dt,
+        end_dt=end_dt,
+    )
+
+    assert result == (
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="A_V1",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=2,
+        ),
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="L0_V1",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=1,
+        ),
+    )
+    assert connection.params == {
+        "branch_keys": ["SCVK_HE"],
+        "start_dt": start_dt,
+        "end_dt": end_dt,
+    }
+    sql = str(connection.statement)
+    assert "monitoring.historie_vetvi_scvk" in sql
+    assert "valid_from < :end_dt" in sql
+    assert "valid_to_exclusive IS NULL" in sql
+    assert "valid_to_exclusive > :start_dt" in sql
+    assert "ORDER BY branch_key ASC, valid_from ASC, position ASC, identifikace ASC" in sql
+
+
+def test_load_branch_history_membership_rows_skips_database_without_branch_keys():
+    connection = _FakeConnection([])
+
+    result = _load_branch_history_membership_rows(
+        connection,
+        branch_keys=(),
+        start_dt=datetime.datetime(2026, 9, 30),
+        end_dt=datetime.datetime(2026, 10, 1),
+    )
+
+    assert result == ()
+    assert connection.statement is None
+
+
+def test_resolve_branch_segments_from_history_splits_midday_reconnection():
+    rows = (
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="L0_V1",
+            valid_from=datetime.datetime(2026, 9, 30, 0, 0),
+            valid_to_exclusive=datetime.datetime(2026, 9, 30, 7, 40),
+            position=1,
+        ),
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="OLD_V1",
+            valid_from=datetime.datetime(2026, 9, 30, 0, 0),
+            valid_to_exclusive=datetime.datetime(2026, 9, 30, 7, 40),
+            position=2,
+        ),
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="L0_V1",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=1,
+        ),
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="NEW_V1",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=2,
+        ),
+    )
+    start_dt = datetime.datetime(2026, 9, 30, 7, 30)
+    end_dt = datetime.datetime(2026, 9, 30, 8, 0)
+
+    segments = _resolve_branch_segments_from_history(
+        "SCVK_HE",
+        rows,
+        start_dt,
+        end_dt,
+        additional_boundaries=(datetime.datetime(2026, 9, 30, 7, 45),),
+        merge_adjacent=False,
+    )
+
+    assert segments == [
+        (
+            datetime.datetime(2026, 9, 30, 7, 30),
+            datetime.datetime(2026, 9, 30, 7, 40),
+            ("L0_V1", "OLD_V1"),
+        ),
+        (
+            datetime.datetime(2026, 9, 30, 7, 40),
+            datetime.datetime(2026, 9, 30, 7, 45),
+            ("L0_V1", "NEW_V1"),
+        ),
+        (
+            datetime.datetime(2026, 9, 30, 7, 45),
+            datetime.datetime(2026, 9, 30, 8, 0),
+            ("L0_V1", "NEW_V1"),
+        ),
+    ]
+
+
+def test_resolve_branch_membership_from_history_at_uses_positions_and_open_rows():
+    rows = (
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="SECOND",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=2,
+        ),
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_HE",
+            identifikace="FIRST",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=1,
+        ),
+        BranchHistoryMembershipRow(
+            branch_key="SCVK_DP",
+            identifikace="OTHER_BRANCH",
+            valid_from=datetime.datetime(2026, 9, 30, 7, 40),
+            valid_to_exclusive=None,
+            position=1,
+        ),
+    )
+
+    assert _resolve_branch_membership_from_history_at(
+        "SCVK_HE",
+        rows,
+        datetime.datetime(2026, 9, 30, 8, 0),
+    ) == ("FIRST", "SECOND")
+    assert _resolve_branch_membership_from_history_at(
+        "SCVK_HE",
+        rows,
+        datetime.datetime(2026, 9, 30, 7, 39, 59),
+    ) == ()
 
 
 def test_build_branch_billing_payload_allocates_consumption_and_merges_assignments():

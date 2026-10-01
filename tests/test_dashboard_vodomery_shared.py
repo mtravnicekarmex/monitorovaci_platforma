@@ -7,6 +7,7 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.apps.dashboard.vodomery_shared import (
+    align_latest_interval_timestamp,
     align_latest_hour_timestamp,
     apply_prediction_profiles,
     build_period_prediction,
@@ -50,6 +51,34 @@ def test_align_latest_hour_timestamp_moves_only_current_hour_rows():
         pd.Timestamp("2026-06-09 07:00:00"),
     ]
     assert frame["date"].iloc[1] == pd.Timestamp("2026-06-09 06:00:00")
+
+
+def test_align_latest_interval_timestamp_moves_only_current_15_minute_slot():
+    frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(
+                [
+                    "2026-06-09 06:15:00",
+                    "2026-06-09 06:30:00",
+                    "2026-06-09 06:45:00",
+                ]
+            ),
+            "value": [1.0, 2.0, 3.0],
+        }
+    )
+
+    aligned = align_latest_interval_timestamp(
+        frame,
+        datetime.datetime(2026, 6, 9, 6, 43, 12),
+        interval_minutes=15,
+    )
+
+    assert aligned["date"].tolist() == [
+        pd.Timestamp("2026-06-09 06:15:00"),
+        pd.Timestamp("2026-06-09 06:43:12"),
+        pd.Timestamp("2026-06-09 06:45:00"),
+    ]
+    assert frame["date"].iloc[1] == pd.Timestamp("2026-06-09 06:30:00")
 
 
 def test_load_prediction_profiles_preserves_unavailable_metadata(monkeypatch):

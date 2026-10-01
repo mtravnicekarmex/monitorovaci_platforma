@@ -988,7 +988,7 @@ def build_daily_branch_report_html(report: DailyBranchReport) -> str:
     .balance-section {{
       break-after: page;
       page-break-after: always;
-      padding-top: 2px;
+      padding-top: 11mm;
     }}
     .balance-hero {{
       display: grid;

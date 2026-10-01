@@ -42,6 +42,7 @@ FILTER_SOURCE_KEY = "vodomery_source_filter"
 FILTER_DEVICE_KEY = "vodomery_identifikace"
 FILTER_DATE_RANGE_KEY = "vodomery_date_range"
 MIN_VISIBLE_EVENT_DURATION_MINUTES = 120
+COMPARISON_ROLLING_WINDOW_SLOTS = 4
 TIME_SEMANTICS_COLUMNS = (
     "source_date",
     "time_utc",
@@ -217,6 +218,30 @@ def align_latest_interval_timestamp(
     if latest_bucket_mask.any():
         aligned.loc[latest_bucket_mask, date_column] = latest_timestamp.to_pydatetime()
     return aligned
+
+
+def prepare_comparison_overlay_df(hourly_df: pd.DataFrame) -> pd.DataFrame:
+    comparison_columns = {"date", "srovnavaci_spotreba", "srovnavaci_kumulovana_spotreba_graf"}
+    if not comparison_columns.issubset(hourly_df.columns):
+        return pd.DataFrame()
+
+    visible_comparison_mask = hourly_df["srovnavaci_kumulovana_spotreba_graf"].notna()
+    comparison_df = hourly_df.loc[visible_comparison_mask, ["date", "srovnavaci_spotreba"]].copy()
+    comparison_df["srovnavaci_spotreba"] = pd.to_numeric(
+        comparison_df["srovnavaci_spotreba"],
+        errors="coerce",
+    )
+    comparison_df = comparison_df.dropna(subset=["date", "srovnavaci_spotreba"])
+    if comparison_df.empty:
+        return comparison_df
+
+    comparison_df["srovnavaci_spotreba_trend"] = (
+        comparison_df["srovnavaci_spotreba"]
+        .rolling(window=COMPARISON_ROLLING_WINDOW_SLOTS, min_periods=1)
+        .mean()
+        .round(3)
+    )
+    return comparison_df
 
 
 def align_latest_hour_timestamp(

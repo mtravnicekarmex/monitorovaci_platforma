@@ -11,6 +11,7 @@ from moduly.apps.dashboard.vodomery_shared import (
     align_latest_hour_timestamp,
     apply_prediction_profiles,
     build_period_prediction,
+    prepare_comparison_overlay_df,
     select_prediction_profiles_for_range,
 )
 from moduly.apps.dashboard import vodomery_shared
@@ -79,6 +80,54 @@ def test_align_latest_interval_timestamp_moves_only_current_15_minute_slot():
         pd.Timestamp("2026-06-09 06:45:00"),
     ]
     assert frame["date"].iloc[1] == pd.Timestamp("2026-06-09 06:30:00")
+
+
+def test_prepare_comparison_overlay_keeps_raw_values_and_adds_four_slot_trend():
+    frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(
+                [
+                    "2026-10-01 00:00:00",
+                    "2026-10-01 00:15:00",
+                    "2026-10-01 00:30:00",
+                    "2026-10-01 00:45:00",
+                    "2026-10-01 01:00:00",
+                ]
+            ),
+            "srovnavaci_spotreba": [0.06, 0.07, 0.06, 0.0, 0.07],
+            "srovnavaci_kumulovana_spotreba_graf": [0.06, 0.13, 0.19, 0.19, 0.26],
+        }
+    )
+
+    result = prepare_comparison_overlay_df(frame)
+
+    assert result["srovnavaci_spotreba"].tolist() == [0.06, 0.07, 0.06, 0.0, 0.07]
+    assert result["srovnavaci_spotreba_trend"].tolist() == [0.06, 0.065, 0.063, 0.048, 0.05]
+
+
+def test_prepare_comparison_overlay_uses_visible_comparison_rows_only():
+    frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(
+                [
+                    "2026-10-01 00:00:00",
+                    "2026-10-01 00:15:00",
+                    "2026-10-01 00:30:00",
+                ]
+            ),
+            "srovnavaci_spotreba": [0.06, 99.0, 0.06],
+            "srovnavaci_kumulovana_spotreba_graf": [0.06, None, 0.12],
+        }
+    )
+
+    result = prepare_comparison_overlay_df(frame)
+
+    assert result["date"].tolist() == [
+        pd.Timestamp("2026-10-01 00:00:00"),
+        pd.Timestamp("2026-10-01 00:30:00"),
+    ]
+    assert result["srovnavaci_spotreba"].tolist() == [0.06, 0.06]
+    assert result["srovnavaci_spotreba_trend"].tolist() == [0.06, 0.06]
 
 
 def test_load_prediction_profiles_preserves_unavailable_metadata(monkeypatch):

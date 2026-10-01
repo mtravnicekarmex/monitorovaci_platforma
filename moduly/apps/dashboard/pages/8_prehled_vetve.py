@@ -24,6 +24,7 @@ from moduly.apps.dashboard.vodomery_shared import (
     format_consumption_with_unit,
     get_vodomery_access_context,
     load_branch_day_overview,
+    prepare_comparison_overlay_df,
     render_vodomery_header,
 )
 
@@ -296,13 +297,8 @@ def build_branch_stacked_area_chart(
         ).copy()
         billing_df["spotreba"] = pd.to_numeric(billing_df["spotreba"], errors="coerce")
         billing_df = billing_df.dropna(subset=["date", "spotreba"])
-    comparison_df = pd.DataFrame()
-    comparison_columns = {"date", "srovnavaci_spotreba", "srovnavaci_kumulovana_spotreba_graf"}
-    if comparison_columns.issubset(hourly_df.columns):
-        visible_comparison_mask = hourly_df["srovnavaci_kumulovana_spotreba_graf"].notna()
-        comparison_df = hourly_df.loc[visible_comparison_mask, ["date", "srovnavaci_spotreba"]].copy()
-        comparison_df["srovnavaci_spotreba"] = pd.to_numeric(comparison_df["srovnavaci_spotreba"], errors="coerce")
-        comparison_df = comparison_df.dropna(subset=["date", "srovnavaci_spotreba"])
+    comparison_df = prepare_comparison_overlay_df(hourly_df)
+    if not comparison_df.empty:
         comparison_df = align_latest_interval_timestamp(
             comparison_df,
             last_comparison_timestamp,
@@ -365,10 +361,11 @@ def build_branch_stacked_area_chart(
             .mark_line(color="#16a34a", strokeWidth=2.5)
             .encode(
                 x=x_encoding,
-                y=alt.Y("srovnavaci_spotreba:Q", title="15min spotřeba [m³]"),
+                y=alt.Y("srovnavaci_spotreba_trend:Q", title="15min spotřeba [m³]"),
                 tooltip=[
                     alt.Tooltip("date:T", title="Čas"),
                     alt.Tooltip("srovnavaci_spotreba:Q", title="L_V1 15min [m³]", format=".3f"),
+                    alt.Tooltip("srovnavaci_spotreba_trend:Q", title="L_V1 60min klouzavě [m³]", format=".3f"),
                 ],
             )
         )
@@ -510,7 +507,10 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
                 branch_data.get("last_comparison_timestamp"),
             )
             with st.container(border=True):
-                st.caption("15min spotřeba podle odběrných míst, SČVK vodoměr, L_V1 a 15min predikce pro celý den")
+                st.caption(
+                    "15min spotřeba podle odběrných míst, SČVK vodoměr, "
+                    "L_V1 jako 60min klouzavý průměr a 15min predikce pro celý den"
+                )
                 if area_chart is None:
                     st.info("Pro vybraný den zatím není k dispozici 15min spotřeba odběrných míst.")
                 else:

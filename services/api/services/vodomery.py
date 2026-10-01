@@ -1976,7 +1976,7 @@ def load_branch_day_overview(
                     if (identifier, segment_start, segment_end) not in prediction_segment_keys:
                         unavailable_prediction_identifiers.add(identifier)
 
-            hourly_rows: list[dict[str, object]] = []
+            display_interval_rows: list[dict[str, object]] = []
             device_actual_totals = {identifier: 0.0 for identifier in active_devices}
             device_expected_totals: dict[str, float | None] = {
                 identifier: (
@@ -1986,7 +1986,7 @@ def load_branch_day_overview(
                 )
                 for identifier in active_devices
             }
-            device_hourly_rows: list[dict[str, object]] = []
+            device_display_interval_rows: list[dict[str, object]] = []
             last_actual_bucket = (
                 _floor_to_interval(
                     pd.Timestamp(last_actual_timestamp),
@@ -1995,10 +1995,10 @@ def load_branch_day_overview(
                 if last_actual_timestamp is not None
                 else None
             )
-            for hour_start, active_hour_devices in display_slots:
+            for display_slot_start, active_display_slot_devices in display_slots:
                 actual_values_by_device = {
-                    identifier: round(float(actual_bucket_lookup.get((identifier, hour_start), 0.0)), 3)
-                    for identifier in active_hour_devices
+                    identifier: round(float(actual_bucket_lookup.get((identifier, display_slot_start), 0.0)), 3)
+                    for identifier in active_display_slot_devices
                 }
                 predicted_values_by_device = {
                     identifier: (
@@ -2006,11 +2006,11 @@ def load_branch_day_overview(
                         if identifier in unavailable_prediction_identifiers
                         else (
                             0.0
-                            if (identifier, hour_start) not in prediction_bucket_keys
+                            if (identifier, display_slot_start) not in prediction_bucket_keys
                             else round(
                                 float(
                                     prediction_bucket_lookup.get(
-                                        (identifier, hour_start),
+                                        (identifier, display_slot_start),
                                         0.0,
                                     )
                                 ),
@@ -2018,7 +2018,7 @@ def load_branch_day_overview(
                             )
                         )
                     )
-                    for identifier in active_hour_devices
+                    for identifier in active_display_slot_devices
                 }
                 actual_sum = round(sum(actual_values_by_device.values()), 3)
                 predicted_sum = (
@@ -2037,7 +2037,7 @@ def load_branch_day_overview(
                 )
                 for identifier, actual_value in actual_values_by_device.items():
                     device_actual_totals[identifier] = round(device_actual_totals.get(identifier, 0.0) + actual_value, 3)
-                if last_actual_bucket is not None and hour_start <= last_actual_bucket:
+                if last_actual_bucket is not None and display_slot_start <= last_actual_bucket:
                     for identifier, expected_value in predicted_values_by_device.items():
                         if expected_value is None:
                             continue
@@ -2047,126 +2047,146 @@ def load_branch_day_overview(
                             3,
                         )
                 for identifier in active_devices:
-                    device_hourly_rows.append(
+                    device_display_interval_rows.append(
                         {
-                            "date": hour_start.to_pydatetime(),
+                            "date": display_slot_start.to_pydatetime(),
                             "identifikace": identifier,
                             "spotreba": actual_values_by_device.get(identifier, 0.0),
                         }
                     )
-                hourly_rows.append(
+                display_interval_rows.append(
                     {
-                        "date": hour_start.to_pydatetime(),
+                        "date": display_slot_start.to_pydatetime(),
                         "spotreba": actual_sum,
                         "ocekavana_spotreba": predicted_sum,
                     }
                 )
 
-            hourly_df = pd.DataFrame(hourly_rows)
-            hourly_df["fakturacni_spotreba"] = [
+            display_interval_df = pd.DataFrame(display_interval_rows)
+            display_interval_df["fakturacni_spotreba"] = [
                 (
                     round(billing_bucket_lookup.get(pd.Timestamp(row_date), 0.0), 3)
                     if pd.Timestamp(row_date) in billing_bucket_keys
                     else pd.NA
                 )
-                for row_date in hourly_df["date"]
+                for row_date in display_interval_df["date"]
             ]
-            hourly_df["srovnavaci_vodomer"] = comparison_meter_ident
-            hourly_df["srovnavaci_spotreba"] = [
+            display_interval_df["srovnavaci_vodomer"] = comparison_meter_ident
+            display_interval_df["srovnavaci_spotreba"] = [
                 (
                     round(comparison_bucket_lookup.get(pd.Timestamp(row_date), 0.0), 3)
                     if comparison_meter_ident is not None
                     and pd.Timestamp(row_date) in comparison_bucket_keys
                     else pd.NA
                 )
-                for row_date in hourly_df["date"]
+                for row_date in display_interval_df["date"]
             ]
-            hourly_df["kumulovana_spotreba"] = hourly_df["spotreba"].cumsum().round(3)
-            hourly_df["fakturacni_kumulovana_spotreba"] = (
-                pd.to_numeric(hourly_df["fakturacni_spotreba"], errors="coerce")
+            display_interval_df["kumulovana_spotreba"] = display_interval_df["spotreba"].cumsum().round(3)
+            display_interval_df["fakturacni_kumulovana_spotreba"] = (
+                pd.to_numeric(display_interval_df["fakturacni_spotreba"], errors="coerce")
                 .cumsum()
                 .round(3)
             )
-            hourly_df["srovnavaci_kumulovana_spotreba"] = (
-                pd.to_numeric(hourly_df["srovnavaci_spotreba"], errors="coerce")
+            display_interval_df["srovnavaci_kumulovana_spotreba"] = (
+                pd.to_numeric(display_interval_df["srovnavaci_spotreba"], errors="coerce")
                 .cumsum()
                 .round(3)
             )
-            hourly_df["ocekavana_kumulovana_spotreba"] = (
+            display_interval_df["ocekavana_kumulovana_spotreba"] = (
                 pd.to_numeric(
-                    hourly_df["ocekavana_spotreba"],
+                    display_interval_df["ocekavana_spotreba"],
                     errors="coerce",
                 )
                 .cumsum()
                 .round(3)
             )
-            hourly_df["kumulovana_spotreba_graf"] = hourly_df["kumulovana_spotreba"]
-            hourly_df["fakturacni_kumulovana_spotreba_graf"] = hourly_df["fakturacni_kumulovana_spotreba"]
-            hourly_df["srovnavaci_kumulovana_spotreba_graf"] = hourly_df["srovnavaci_kumulovana_spotreba"]
-            hourly_df["navazna_predikce"] = pd.NA
-            hourly_df["denni_limit"] = config_item.daily_limit
+            display_interval_df["kumulovana_spotreba_graf"] = display_interval_df["kumulovana_spotreba"]
+            display_interval_df["fakturacni_kumulovana_spotreba_graf"] = display_interval_df[
+                "fakturacni_kumulovana_spotreba"
+            ]
+            display_interval_df["srovnavaci_kumulovana_spotreba_graf"] = display_interval_df[
+                "srovnavaci_kumulovana_spotreba"
+            ]
+            display_interval_df["navazna_predikce"] = pd.NA
+            display_interval_df["denni_limit"] = config_item.daily_limit
             if last_actual_timestamp is not None:
                 last_actual_bucket = _floor_to_interval(
                     pd.Timestamp(last_actual_timestamp),
                     interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
                 )
-                hourly_df.loc[hourly_df["date"] > last_actual_bucket.to_pydatetime(), "kumulovana_spotreba_graf"] = pd.NA
-                actual_mask = hourly_df["date"] <= last_actual_bucket.to_pydatetime()
+                display_interval_df.loc[
+                    display_interval_df["date"] > last_actual_bucket.to_pydatetime(),
+                    "kumulovana_spotreba_graf",
+                ] = pd.NA
+                actual_mask = display_interval_df["date"] <= last_actual_bucket.to_pydatetime()
                 if actual_mask.any() and not unavailable_prediction_identifiers:
-                    last_actual_cumulative = float(hourly_df.loc[actual_mask, "kumulovana_spotreba"].iloc[-1])
+                    last_actual_cumulative = float(
+                        display_interval_df.loc[actual_mask, "kumulovana_spotreba"].iloc[-1]
+                    )
                     future_prediction = (
-                        hourly_df.loc[~actual_mask, "ocekavana_spotreba"]
+                        display_interval_df.loc[~actual_mask, "ocekavana_spotreba"]
                         .fillna(0)
                         .cumsum()
                         .add(last_actual_cumulative)
                         .round(3)
                     )
-                    hourly_df.loc[actual_mask, "navazna_predikce"] = pd.NA
-                    hourly_df.loc[hourly_df["date"] == last_actual_bucket.to_pydatetime(), "navazna_predikce"] = last_actual_cumulative
-                    hourly_df.loc[~actual_mask, "navazna_predikce"] = future_prediction.values
+                    display_interval_df.loc[actual_mask, "navazna_predikce"] = pd.NA
+                    display_interval_df.loc[
+                        display_interval_df["date"] == last_actual_bucket.to_pydatetime(),
+                        "navazna_predikce",
+                    ] = last_actual_cumulative
+                    display_interval_df.loc[~actual_mask, "navazna_predikce"] = future_prediction.values
             else:
-                hourly_df["kumulovana_spotreba_graf"] = pd.NA
-                hourly_df["navazna_predikce"] = pd.NA
+                display_interval_df["kumulovana_spotreba_graf"] = pd.NA
+                display_interval_df["navazna_predikce"] = pd.NA
             if last_billing_timestamp is None:
-                hourly_df["fakturacni_kumulovana_spotreba_graf"] = pd.NA
+                display_interval_df["fakturacni_kumulovana_spotreba_graf"] = pd.NA
             elif target_date >= prague_now_naive().date():
-                last_billing_hour = _floor_to_interval(
+                last_billing_bucket = _floor_to_interval(
                     pd.Timestamp(last_billing_timestamp),
                     interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
                 )
-                hourly_df.loc[
-                    hourly_df["date"] >= last_billing_hour.to_pydatetime(),
+                display_interval_df.loc[
+                    display_interval_df["date"] >= last_billing_bucket.to_pydatetime(),
                     "fakturacni_kumulovana_spotreba_graf",
                 ] = pd.NA
             if last_comparison_timestamp is not None:
-                last_comparison_hour = _floor_to_interval(
+                last_comparison_bucket = _floor_to_interval(
                     pd.Timestamp(last_comparison_timestamp),
                     interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
                 )
-                hourly_df.loc[
-                    hourly_df["date"] > last_comparison_hour.to_pydatetime(),
+                display_interval_df.loc[
+                    display_interval_df["date"] > last_comparison_bucket.to_pydatetime(),
                     "srovnavaci_kumulovana_spotreba_graf",
                 ] = pd.NA
             else:
-                hourly_df["srovnavaci_kumulovana_spotreba_graf"] = pd.NA
+                display_interval_df["srovnavaci_kumulovana_spotreba_graf"] = pd.NA
 
-            actual_total = round(float(hourly_df["spotreba"].sum()), 3) if not hourly_df.empty else 0.0
+            actual_total = (
+                round(float(display_interval_df["spotreba"].sum()), 3)
+                if not display_interval_df.empty
+                else 0.0
+            )
             expected_total = (
                 None
                 if unavailable_prediction_identifiers
                 else (
-                    round(float(hourly_df["ocekavana_spotreba"].sum()), 3)
-                    if not hourly_df.empty
+                    round(float(display_interval_df["ocekavana_spotreba"].sum()), 3)
+                    if not display_interval_df.empty
                     else 0.0
                 )
             )
             expected_end_of_day = expected_total
             if (
                 expected_total is not None
-                and hourly_df["navazna_predikce"].notna().any()
+                and display_interval_df["navazna_predikce"].notna().any()
             ):
                 expected_end_of_day = round(
-                    float(pd.to_numeric(hourly_df["navazna_predikce"], errors="coerce").dropna().iloc[-1]),
+                    float(
+                        pd.to_numeric(display_interval_df["navazna_predikce"], errors="coerce")
+                        .dropna()
+                        .iloc[-1]
+                    ),
                     3,
                 )
 
@@ -2193,7 +2213,7 @@ def load_branch_day_overview(
                     for identifier in active_devices
                 )
             )
-            device_hourly_df = pd.DataFrame(device_hourly_rows)
+            device_display_interval_df = pd.DataFrame(device_display_interval_rows)
             if not device_consumption_df.empty:
                 device_consumption_df["podil_procent"] = (
                     device_consumption_df["spotreba"] / actual_total * 100 if actual_total > 0 else 0.0
@@ -2220,7 +2240,7 @@ def load_branch_day_overview(
                     "billing_ident": config_item.billing_ident,
                     "daily_limit": config_item.daily_limit,
                     "active_devices": list(active_devices),
-                    "hourly_rows": _serialize_dataframe_rows(hourly_df),
+                    "hourly_rows": _serialize_dataframe_rows(display_interval_df),
                     "billing_start_value": billing_start_value,
                     "billing_end_value": billing_end_value,
                     "last_actual_timestamp": last_actual_timestamp.to_pydatetime() if last_actual_timestamp is not None else None,
@@ -2228,7 +2248,7 @@ def load_branch_day_overview(
                     "last_comparison_timestamp": last_comparison_timestamp.to_pydatetime() if last_comparison_timestamp is not None else None,
                     "actual_total": actual_total,
                     "device_consumption_rows": _serialize_dataframe_rows(device_consumption_df),
-                    "device_hourly_rows": _serialize_dataframe_rows(device_hourly_df),
+                    "device_hourly_rows": _serialize_dataframe_rows(device_display_interval_df),
                     "expected_total": expected_total,
                     "expected_end_of_day": expected_end_of_day,
                     "expected_vs_limit": expected_vs_limit,

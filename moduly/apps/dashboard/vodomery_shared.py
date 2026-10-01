@@ -220,13 +220,13 @@ def align_latest_interval_timestamp(
     return aligned
 
 
-def prepare_comparison_overlay_df(hourly_df: pd.DataFrame) -> pd.DataFrame:
+def prepare_comparison_overlay_df(display_interval_df: pd.DataFrame) -> pd.DataFrame:
     comparison_columns = {"date", "srovnavaci_spotreba", "srovnavaci_kumulovana_spotreba_graf"}
-    if not comparison_columns.issubset(hourly_df.columns):
+    if not comparison_columns.issubset(display_interval_df.columns):
         return pd.DataFrame()
 
-    visible_comparison_mask = hourly_df["srovnavaci_kumulovana_spotreba_graf"].notna()
-    comparison_df = hourly_df.loc[visible_comparison_mask, ["date", "srovnavaci_spotreba"]].copy()
+    visible_comparison_mask = display_interval_df["srovnavaci_kumulovana_spotreba_graf"].notna()
+    comparison_df = display_interval_df.loc[visible_comparison_mask, ["date", "srovnavaci_spotreba"]].copy()
     comparison_df["srovnavaci_spotreba"] = pd.to_numeric(
         comparison_df["srovnavaci_spotreba"],
         errors="coerce",
@@ -644,15 +644,18 @@ def load_branch_day_overview(
     )
     branch_payloads: list[dict[str, object]] = []
     for row in rows:
-        hourly_df = pd.DataFrame(row.get("hourly_rows", []))
-        if "date" in hourly_df.columns:
-            hourly_df["date"] = pd.to_datetime(hourly_df["date"], errors="coerce")
+        display_interval_df = pd.DataFrame(row.get("hourly_rows", []))
+        if "date" in display_interval_df.columns:
+            display_interval_df["date"] = pd.to_datetime(display_interval_df["date"], errors="coerce")
 
         device_consumption_df = pd.DataFrame(row.get("device_consumption_rows", []))
 
-        device_hourly_df = pd.DataFrame(row.get("device_hourly_rows", []))
-        if "date" in device_hourly_df.columns:
-            device_hourly_df["date"] = pd.to_datetime(device_hourly_df["date"], errors="coerce")
+        device_display_interval_df = pd.DataFrame(row.get("device_hourly_rows", []))
+        if "date" in device_display_interval_df.columns:
+            device_display_interval_df["date"] = pd.to_datetime(
+                device_display_interval_df["date"],
+                errors="coerce",
+            )
 
         branch_payloads.append(
             {
@@ -661,7 +664,7 @@ def load_branch_day_overview(
                 "billing_ident": row["billing_ident"],
                 "daily_limit": row.get("daily_limit"),
                 "active_devices": tuple(row.get("active_devices", [])),
-                "hourly_df": hourly_df,
+                "display_interval_df": display_interval_df,
                 "last_actual_timestamp": pd.to_datetime(row["last_actual_timestamp"]).to_pydatetime()
                 if row.get("last_actual_timestamp")
                 else None,
@@ -673,7 +676,7 @@ def load_branch_day_overview(
                 else None,
                 "actual_total": row.get("actual_total"),
                 "device_consumption_df": device_consumption_df,
-                "device_hourly_df": device_hourly_df,
+                "device_display_interval_df": device_display_interval_df,
                 "expected_total": row.get("expected_total"),
                 "expected_end_of_day": row.get("expected_end_of_day"),
                 "expected_vs_limit": row.get("expected_vs_limit"),

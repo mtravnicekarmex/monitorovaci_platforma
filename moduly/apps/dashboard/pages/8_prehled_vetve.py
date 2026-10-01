@@ -106,36 +106,36 @@ def render_sidebar_filters() -> datetime.date:
 
 
 def build_branch_chart(
-    hourly_df,
+    display_interval_df,
     last_actual_timestamp: datetime.datetime | None,
     last_billing_timestamp: datetime.datetime | None = None,
     last_comparison_timestamp: datetime.datetime | None = None,
 ):
-    x_encoding = build_full_day_x_encoding(hourly_df)
+    x_encoding = build_full_day_x_encoding(display_interval_df)
     actual_df = align_latest_interval_timestamp(
-        hourly_df.dropna(subset=["kumulovana_spotreba_graf"]),
+        display_interval_df.dropna(subset=["kumulovana_spotreba_graf"]),
         last_actual_timestamp,
         interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
     )
     comparison_df = (
         align_latest_interval_timestamp(
-            hourly_df.dropna(subset=["srovnavaci_kumulovana_spotreba_graf"]),
+            display_interval_df.dropna(subset=["srovnavaci_kumulovana_spotreba_graf"]),
             last_comparison_timestamp,
             interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
         )
-        if "srovnavaci_kumulovana_spotreba_graf" in hourly_df.columns
+        if "srovnavaci_kumulovana_spotreba_graf" in display_interval_df.columns
         else pd.DataFrame()
     )
     connected_prediction_df = align_latest_interval_timestamp(
-        hourly_df.dropna(subset=["navazna_predikce"]),
+        display_interval_df.dropna(subset=["navazna_predikce"]),
         last_actual_timestamp,
         interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
     )
-    limit_chart = alt.Chart(hourly_df.dropna(subset=["denni_limit"])).mark_line(color="#dc2626").encode(
+    limit_chart = alt.Chart(display_interval_df.dropna(subset=["denni_limit"])).mark_line(color="#dc2626").encode(
         x=x_encoding,
         y=alt.Y("denni_limit:Q", title="Spotřeba [m³]"),
     )
-    expected_chart = alt.Chart(hourly_df).mark_line(color="#dedcd9").encode(
+    expected_chart = alt.Chart(display_interval_df).mark_line(color="#dedcd9").encode(
         x=x_encoding,
         y=alt.Y("ocekavana_kumulovana_spotreba:Q", title="Spotřeba [m³]"),
     )
@@ -144,7 +144,7 @@ def build_branch_chart(
         y=alt.Y("kumulovana_spotreba_graf:Q", title="Spotřeba [m³]"),
     )
     billing_chart = alt.Chart(
-        hourly_df.dropna(subset=["fakturacni_kumulovana_spotreba_graf"])
+        display_interval_df.dropna(subset=["fakturacni_kumulovana_spotreba_graf"])
     ).mark_line(color="#f97316").encode(
         x=x_encoding,
         y=alt.Y("fakturacni_kumulovana_spotreba_graf:Q", title="Spotřeba [m³]"),
@@ -244,18 +244,18 @@ def build_branch_donut_chart(chart_data: pd.DataFrame):
 
 
 def build_branch_stacked_area_chart(
-    device_hourly_df: pd.DataFrame,
-    hourly_df: pd.DataFrame,
+    device_display_interval_df: pd.DataFrame,
+    display_interval_df: pd.DataFrame,
     chart_data: pd.DataFrame,
     last_actual_timestamp: datetime.datetime | None,
     last_billing_timestamp: datetime.datetime | None = None,
     last_comparison_timestamp: datetime.datetime | None = None,
 ):
-    if device_hourly_df.empty or hourly_df.empty or chart_data.empty:
+    if device_display_interval_df.empty or display_interval_df.empty or chart_data.empty:
         return None
-    x_encoding = build_full_day_x_encoding(hourly_df)
+    x_encoding = build_full_day_x_encoding(display_interval_df)
 
-    area_df = device_hourly_df.merge(
+    area_df = device_display_interval_df.merge(
         chart_data[["identifikace", "color_hex", "color_order"]],
         on="identifikace",
         how="inner",
@@ -285,19 +285,21 @@ def build_branch_stacked_area_chart(
         interval_minutes=BRANCH_OVERVIEW_DISPLAY_INTERVAL_MINUTES,
     )
 
-    prediction_df = hourly_df.loc[:, ["date", "ocekavana_spotreba"]].copy()
+    prediction_df = display_interval_df.loc[:, ["date", "ocekavana_spotreba"]].copy()
     prediction_df["ocekavana_spotreba"] = pd.to_numeric(prediction_df["ocekavana_spotreba"], errors="coerce")
     prediction_df = prediction_df.dropna(subset=["date", "ocekavana_spotreba"])
 
     billing_df = pd.DataFrame()
-    if {"date", "fakturacni_spotreba", "fakturacni_kumulovana_spotreba_graf"}.issubset(hourly_df.columns):
-        visible_billing_mask = hourly_df["fakturacni_kumulovana_spotreba_graf"].notna()
-        billing_df = hourly_df.loc[visible_billing_mask, ["date", "fakturacni_spotreba"]].rename(
+    if {"date", "fakturacni_spotreba", "fakturacni_kumulovana_spotreba_graf"}.issubset(
+        display_interval_df.columns
+    ):
+        visible_billing_mask = display_interval_df["fakturacni_kumulovana_spotreba_graf"].notna()
+        billing_df = display_interval_df.loc[visible_billing_mask, ["date", "fakturacni_spotreba"]].rename(
             columns={"fakturacni_spotreba": "spotreba"}
         ).copy()
         billing_df["spotreba"] = pd.to_numeric(billing_df["spotreba"], errors="coerce")
         billing_df = billing_df.dropna(subset=["date", "spotreba"])
-    comparison_df = prepare_comparison_overlay_df(hourly_df)
+    comparison_df = prepare_comparison_overlay_df(display_interval_df)
     if not comparison_df.empty:
         comparison_df = align_latest_interval_timestamp(
             comparison_df,
@@ -437,9 +439,9 @@ def render_branch_legend() -> None:
 
 
 def render_branch_card(branch_data: dict[str, object], selected_date: datetime.date) -> None:
-    hourly_df = branch_data["hourly_df"]
+    display_interval_df = branch_data["display_interval_df"]
     device_consumption_df = branch_data["device_consumption_df"]
-    device_hourly_df = branch_data["device_hourly_df"]
+    device_display_interval_df = branch_data["device_display_interval_df"]
     last_actual_timestamp = branch_data["last_actual_timestamp"]
     active_devices = tuple(branch_data["active_devices"])
     active_devices_label = ", ".join(active_devices) if active_devices else "-"
@@ -490,7 +492,7 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
             with st.container(border=True):
                 st.altair_chart(
                     build_branch_chart(
-                        hourly_df,
+                        display_interval_df,
                         last_actual_timestamp,
                         branch_data.get("last_billing_timestamp"),
                         branch_data.get("last_comparison_timestamp"),
@@ -499,8 +501,8 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
                 )
                 render_branch_legend()
             area_chart = build_branch_stacked_area_chart(
-                device_hourly_df,
-                hourly_df,
+                device_display_interval_df,
+                display_interval_df,
                 chart_data,
                 last_actual_timestamp,
                 branch_data.get("last_billing_timestamp"),

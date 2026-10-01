@@ -877,15 +877,15 @@ def prepare_branch_donut_data(device_consumption_df: pd.DataFrame) -> pd.DataFra
 
 
 def build_branch_stacked_area_chart(
-    device_hourly_df: pd.DataFrame,
-    hourly_df: pd.DataFrame,
+    device_display_interval_df: pd.DataFrame,
+    display_interval_df: pd.DataFrame,
     chart_data: pd.DataFrame,
     last_actual_timestamp,
 ):
-    if device_hourly_df.empty or hourly_df.empty or chart_data.empty:
+    if device_display_interval_df.empty or display_interval_df.empty or chart_data.empty:
         return None
 
-    area_df = device_hourly_df.merge(
+    area_df = device_display_interval_df.merge(
         chart_data[["identifikace", "color_hex", "color_order"]],
         on="identifikace",
         how="inner",
@@ -895,13 +895,13 @@ def build_branch_stacked_area_chart(
     if last_actual_timestamp is None:
         return None
 
-    last_actual_hour = pd.Timestamp(last_actual_timestamp).floor("h").to_pydatetime()
-    area_df = area_df.loc[area_df["date"] <= last_actual_hour].copy()
+    last_actual_bucket = pd.Timestamp(last_actual_timestamp).floor("h").to_pydatetime()
+    area_df = area_df.loc[area_df["date"] <= last_actual_bucket].copy()
     if area_df.empty:
         return None
     area_df = align_latest_hour_timestamp(area_df, last_actual_timestamp)
 
-    prediction_df = hourly_df.loc[:, ["date", "ocekavana_spotreba"]].copy()
+    prediction_df = display_interval_df.loc[:, ["date", "ocekavana_spotreba"]].copy()
     prediction_df = prediction_df.dropna(subset=["date", "ocekavana_spotreba"])
 
     area_chart = (
@@ -951,8 +951,8 @@ def render_vodomery_branch_area_charts(branch_rows: list[dict[str, object]]) -> 
         for column, branch_data in zip(row_columns, row_branch_rows):
             chart_data = prepare_branch_donut_data(branch_data["device_consumption_df"])
             area_chart = build_branch_stacked_area_chart(
-                branch_data["device_hourly_df"],
-                branch_data["hourly_df"],
+                branch_data["device_display_interval_df"],
+                branch_data["display_interval_df"],
                 chart_data,
                 branch_data["last_actual_timestamp"],
             )

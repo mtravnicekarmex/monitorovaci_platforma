@@ -731,6 +731,7 @@ def test_map_features_query_selects_filter_columns_as_feature_properties(monkeyp
 
     assert 't."budova" AS "budova"' in captured["statement"]
     assert 't."patro" AS "patro"' in captured["statement"]
+    assert "AND NOT ST_IsEmpty(ST_CurveToLine(ST_SetSRID(t.\"geom\", :source_srid)))" in captured["statement"]
     assert captured["params"] == {
         "source_srid": config.source_srid,
         "target_srid": config.target_srid,

@@ -5474,3 +5474,29 @@ Consequences:
 - Future changes should not make the branch page hourly-only unless explicitly
   requested, and should not use 15-minute PDF chart curves where an hourly
   report curve is expected for readability.
+
+## DEC-176: Dashboard map GeoJSON excludes empty normalized geometries
+
+Date: 2026-10-02
+
+Status: Accepted
+
+Decision:
+
+- Map feature queries must serialize only drawable geometries. A source row
+  with non-null `geom` is not enough; after `ST_SetSRID` and
+  `ST_CurveToLine`, the geometry must also satisfy `NOT ST_IsEmpty(...)`
+  before it is included in the GeoJSON payload.
+- Map filter-option queries use the same empty-geometry exclusion so filter
+  choices reflect rows that can be drawn in Leaflet.
+- Temporary map diagnostics may be used during investigation, but they should
+  be removed after the operator confirms the rendering fix.
+
+Consequences:
+
+- One source feature with an empty normalized geometry cannot stop Leaflet from
+  adding later features in the same layer.
+- `Mapa - evidence` can render all drawable `Vodovodni potrubi` segments on
+  first load, including rows whose branch value is `NULL`.
+- Source rows with empty geometry remain database data-quality findings, not
+  dashboard-rendered map features.

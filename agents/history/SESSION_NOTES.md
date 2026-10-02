@@ -22,6 +22,24 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-10-02 - Evidence map empty-geometry rendering fix
+
+- `Mapa - evidence` / `Vodovodni potrubi` failed to draw later pipe segments
+  in the full unfiltered view even though the API payload and filter stage
+  contained them. Browser diagnostics showed Leaflet stopped after 122
+  features while target edge IDs `162`, `164`, `165`, `168`, `179`, `186`,
+  `187`, `295`, and `296` were still present in the payload.
+- Root cause: source row `edge_id=161` had a non-null geometry column but an
+  empty normalized GeoJSON geometry. The map feature and filter-option
+  queries now exclude rows where
+  `ST_CurveToLine(ST_SetSRID(...))` is empty.
+- The temporary Leaflet diagnostic panel was removed after the user confirmed
+  the fix. DEC-176 records the durable map GeoJSON contract.
+- Verification: direct service check after the fix returned 253 drawable
+  features, excluded only `edge_id=161`, and retained all nine target edge IDs.
+  `compileall` passed for the touched dashboard/API map modules and tests;
+  targeted map tests returned `83 passed`.
+
 ### 2026-10-01 - Vodomery branch chart grain settled
 
 - `Prehled vetve` remains a 15-minute operational dashboard view; backend

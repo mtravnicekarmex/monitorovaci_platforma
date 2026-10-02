@@ -960,6 +960,7 @@ def test_leaflet_map_html_renders_in_map_filter_control():
     assert "function ensureLayerDataLoaded" in html
     assert "const filterableLayerEntries = () => leafletLayers" in html
     assert "const visibleEntries = filterableLayerEntries().filter((item) => map.hasLayer(item.layer))" in html
+    assert 'if (isOpen) {\n            renderPanel();\n          }' in html
     assert 'document.createElement("details")' in html
     assert 'document.createElement("summary")' in html
     assert "Zapnete vrstvu s filtrem pres ovladani vrstev." in html

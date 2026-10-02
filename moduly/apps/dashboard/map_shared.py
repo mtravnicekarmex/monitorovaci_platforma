@@ -1803,6 +1803,9 @@ def build_leaflet_map_html(
         toggle.addEventListener("click", () => {{
           const isOpen = container.classList.toggle("is-open");
           toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          if (isOpen) {{
+            renderPanel();
+          }}
         }});
 
         container.appendChild(toggle);

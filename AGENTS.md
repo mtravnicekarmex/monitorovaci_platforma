@@ -539,8 +539,15 @@ At the end of every substantive session:
 - `services/api/services/scheduler_health.py`: shared detailed Scheduler Health
   collector reused by the administrator route and safe monitoring facade.
 - `services/api/routes/map.py`: general map API for layer catalog, features, filter options, and authorized device images.
-- `services/api/services/map_layers.py`: map-layer metadata, access checks, filtering, distinct filter options, and image proxy orchestration.
-- `services/api/services/device_map.py`: GeoJSON map feature loading, device detail enrichment, and map image file resolution.
+- `services/api/services/map_layers.py`: map-layer metadata, access checks,
+  filtering, distinct filter options, and image proxy orchestration. Filter
+  option queries exclude source rows whose normalized geometry is empty so UI
+  filters stay aligned with drawable map features.
+- `services/api/services/device_map.py`: GeoJSON map feature loading, device
+  detail enrichment, and map image file resolution. Feature queries convert
+  curved geometries to lines and exclude empty normalized geometries before
+  serializing GeoJSON so one invalid source feature cannot stop Leaflet from
+  drawing later features.
 - `moduly/apps/dashboard/login.py`: main Streamlit dashboard entry point.
 - `moduly/apps/dashboard/navigation_config.py`: authoritative Streamlit navigation and permissions configuration.
 - `moduly/apps/dashboard/auth.py`: Streamlit authentication/session state and API login flow.

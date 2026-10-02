@@ -416,6 +416,7 @@ def _build_layer_statement(
 
     table_ref = f"{_quote_identifier(config.schema)}.{_quote_identifier(config.table)}"
     geometry_ref = f"t.{_quote_identifier(config.geometry_column)}"
+    normalized_geometry_ref = f"ST_CurveToLine(ST_SetSRID({geometry_ref}, :source_srid))"
     internal_columns = [config.identifier_column]
     if config.show_photo and PHOTO_SOURCE_COLUMN in available_columns:
         internal_columns.append(PHOTO_SOURCE_COLUMN)
@@ -433,14 +434,15 @@ def _build_layer_statement(
     ]
     selected_columns.append(
         "ST_AsGeoJSON("
-        f"ST_Transform(ST_CurveToLine(ST_SetSRID({geometry_ref}, :source_srid)), :target_srid)"
+        f"ST_Transform({normalized_geometry_ref}, :target_srid)"
         ") AS geometry"
     )
 
     query = (
         f"SELECT {', '.join(selected_columns)} "
         f"FROM {table_ref} AS t "
-        f"WHERE {geometry_ref} IS NOT NULL"
+        f"WHERE {geometry_ref} IS NOT NULL "
+        f"AND NOT ST_IsEmpty({normalized_geometry_ref})"
     )
 
     if restrict_identifiers:

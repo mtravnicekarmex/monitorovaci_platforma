@@ -874,6 +874,9 @@ def _load_layer_filter_options(
 
     table_ref = f"{_quote_identifier(config.schema)}.{_quote_identifier(config.table)}"
     geometry_ref = f"t.{_quote_identifier(config.geometry_column)}"
+    normalized_geometry_ref = (
+        f"ST_CurveToLine(ST_SetSRID({geometry_ref}, {int(config.source_srid)}))"
+    )
     identifier_ref = f"t.{_quote_identifier(config.identifier_column)}"
 
     options: dict[str, list[str]] = {}
@@ -890,6 +893,7 @@ def _load_layer_filter_options(
                 f"SELECT DISTINCT {option_ref} AS value "
                 f"FROM {table_ref} AS t "
                 f"WHERE {geometry_ref} IS NOT NULL "
+                f"AND NOT ST_IsEmpty({normalized_geometry_ref}) "
                 f"AND {option_ref} IS NOT NULL "
                 f"AND CAST({option_ref} AS TEXT) <> ''"
             )

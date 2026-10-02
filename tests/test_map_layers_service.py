@@ -513,13 +513,15 @@ def test_load_layer_filter_options_returns_source_filter_keys_when_no_allowed_de
 
 def test_map_filter_queries_restrict_options_to_assigned_devices(monkeypatch):
     captured_params = []
+    captured_statements = []
 
     class _Result:
         def all(self):
             return []
 
     class _Session:
-        def execute(self, _statement, params):
+        def execute(self, statement, params):
+            captured_statements.append(str(statement))
             captured_params.append(params)
             return _Result()
 
@@ -552,6 +554,8 @@ def test_map_filter_queries_restrict_options_to_assigned_devices(monkeypatch):
     )
 
     assert len(captured_params) == len(VODOMERY_MAP_LAYER.filter_columns)
+    assert captured_statements
+    assert all("AND NOT ST_IsEmpty(ST_CurveToLine(ST_SetSRID(t.\"geom\", 3857)))" in statement for statement in captured_statements)
     assert all(params["identifiers"] == ("V-1",) for params in captured_params)
     assert any(params.get("filter_0") == ("V-2",) for params in captured_params)
     assert response["layer_id"] == "vodomery"

@@ -42,7 +42,7 @@ FILTER_SOURCE_KEY = "vodomery_source_filter"
 FILTER_DEVICE_KEY = "vodomery_identifikace"
 FILTER_DATE_RANGE_KEY = "vodomery_date_range"
 MIN_VISIBLE_EVENT_DURATION_MINUTES = 120
-COMPARISON_ROLLING_WINDOW_SLOTS = 4
+COMPARISON_ZERO_CORRECTION_INTERVAL_MINUTES = 15
 TIME_SEMANTICS_COLUMNS = (
     "source_date",
     "time_utc",
@@ -235,13 +235,47 @@ def prepare_comparison_overlay_df(display_interval_df: pd.DataFrame) -> pd.DataF
     if comparison_df.empty:
         return comparison_df
 
-    comparison_df["srovnavaci_spotreba_trend"] = (
-        comparison_df["srovnavaci_spotreba"]
-        .rolling(window=COMPARISON_ROLLING_WINDOW_SLOTS, min_periods=1)
-        .mean()
-        .round(3)
+    comparison_df["date"] = pd.to_datetime(comparison_df["date"], errors="coerce")
+    comparison_df = comparison_df.dropna(subset=["date"])
+    if comparison_df.empty:
+        return comparison_df
+
+    comparison_df["srovnavaci_spotreba_trend"] = _correct_isolated_comparison_zero_values(
+        comparison_df["srovnavaci_spotreba"],
+        comparison_df["date"],
     )
     return comparison_df
+
+
+def _correct_isolated_comparison_zero_values(values: pd.Series, dates: pd.Series) -> pd.Series:
+    corrected = pd.to_numeric(values, errors="coerce").copy()
+    parsed_dates = pd.to_datetime(dates, errors="coerce")
+    expected_step = pd.Timedelta(minutes=COMPARISON_ZERO_CORRECTION_INTERVAL_MINUTES)
+
+    for index in range(1, len(corrected) - 1):
+        current_value = corrected.iloc[index]
+        previous_value = corrected.iloc[index - 1]
+        next_value = corrected.iloc[index + 1]
+        current_date = parsed_dates.iloc[index]
+        previous_date = parsed_dates.iloc[index - 1]
+        next_date = parsed_dates.iloc[index + 1]
+
+        if pd.isna(current_value) or float(current_value) != 0.0:
+            continue
+        if pd.isna(previous_value) or pd.isna(next_value):
+            continue
+        if float(previous_value) <= 0.0 or float(next_value) <= 0.0:
+            continue
+        if pd.isna(previous_date) or pd.isna(current_date) or pd.isna(next_date):
+            continue
+        if current_date - previous_date != expected_step:
+            continue
+        if next_date - current_date != expected_step:
+            continue
+
+        corrected.iloc[index] = round((float(previous_value) + float(next_value)) / 2, 3)
+
+    return corrected.round(3)
 
 
 def align_latest_hour_timestamp(

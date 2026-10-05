@@ -371,7 +371,7 @@ def build_branch_stacked_area_chart(
                 tooltip=[
                     alt.Tooltip("date:T", title="Čas"),
                     alt.Tooltip("srovnavaci_spotreba:Q", title="L_V1 15min [m³]", format=".3f"),
-                    alt.Tooltip("srovnavaci_spotreba_trend:Q", title="L_V1 60min klouzavě [m³]", format=".3f"),
+                    alt.Tooltip("srovnavaci_spotreba_trend:Q", title="L_V1 15min korekce [m³]", format=".3f"),
                 ],
             )
         )
@@ -518,7 +518,7 @@ def render_branch_card(branch_data: dict[str, object], selected_date: datetime.d
                 if branch_data.get("key") == "SCVK_HE":
                     area_caption = (
                         "15min spotřeba podle odběrných míst, SČVK vodoměr, "
-                        "L_V1 jako 60min klouzavý průměr a 15min predikce pro celý den"
+                        "L_V1 s korekcí izolovaných nul a 15min predikce pro celý den"
                     )
                 st.caption(area_caption)
                 if area_chart is None:

@@ -90,7 +90,7 @@ def test_align_latest_interval_timestamp_moves_only_current_15_minute_slot():
     assert frame["date"].iloc[1] == pd.Timestamp("2026-06-09 06:30:00")
 
 
-def test_prepare_comparison_overlay_keeps_raw_values_and_adds_four_slot_trend():
+def test_prepare_comparison_overlay_keeps_raw_values_and_corrects_isolated_zero_slot():
     frame = pd.DataFrame(
         {
             "date": pd.to_datetime(
@@ -102,15 +102,36 @@ def test_prepare_comparison_overlay_keeps_raw_values_and_adds_four_slot_trend():
                     "2026-10-01 01:00:00",
                 ]
             ),
-            "srovnavaci_spotreba": [0.06, 0.07, 0.06, 0.0, 0.07],
-            "srovnavaci_kumulovana_spotreba_graf": [0.06, 0.13, 0.19, 0.19, 0.26],
+            "srovnavaci_spotreba": [0.06, 0.0, 0.06, 0.06, 0.07],
+            "srovnavaci_kumulovana_spotreba_graf": [0.06, 0.06, 0.12, 0.18, 0.25],
         }
     )
 
     result = prepare_comparison_overlay_df(frame)
 
-    assert result["srovnavaci_spotreba"].tolist() == [0.06, 0.07, 0.06, 0.0, 0.07]
-    assert result["srovnavaci_spotreba_trend"].tolist() == [0.06, 0.065, 0.063, 0.048, 0.05]
+    assert result["srovnavaci_spotreba"].tolist() == [0.06, 0.0, 0.06, 0.06, 0.07]
+    assert result["srovnavaci_spotreba_trend"].tolist() == [0.06, 0.06, 0.06, 0.06, 0.07]
+
+
+def test_prepare_comparison_overlay_keeps_long_zero_gap_uncorrected():
+    frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(
+                [
+                    "2026-10-01 00:00:00",
+                    "2026-10-01 00:15:00",
+                    "2026-10-01 00:30:00",
+                    "2026-10-01 00:45:00",
+                ]
+            ),
+            "srovnavaci_spotreba": [0.06, 0.0, 0.0, 0.06],
+            "srovnavaci_kumulovana_spotreba_graf": [0.06, 0.06, 0.06, 0.12],
+        }
+    )
+
+    result = prepare_comparison_overlay_df(frame)
+
+    assert result["srovnavaci_spotreba_trend"].tolist() == [0.06, 0.0, 0.0, 0.06]
 
 
 def test_prepare_comparison_overlay_uses_visible_comparison_rows_only():

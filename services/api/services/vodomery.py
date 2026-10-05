@@ -691,6 +691,8 @@ def _serialize_dataframe_rows(df: pd.DataFrame) -> list[dict[str, object]]:
         for key, value in row.items():
             if hasattr(value, "item"):
                 value = value.item()
+            if pd.isna(value):
+                value = None
             normalized_row[key] = value
         records.append(normalized_row)
     return records

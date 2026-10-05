@@ -335,6 +335,26 @@ def test_branch_unavailable_lookup_uses_latest_period_decision():
     assert "forecast_period_start DESC" in str(connection.statement)
 
 
+def test_serialize_dataframe_rows_converts_object_nan_to_none():
+    rows = _serialize_dataframe_rows(
+        pd.DataFrame(
+            [
+                {
+                    "identifikace": "A_V1",
+                    "branch_reconnection_note": float("nan"),
+                }
+            ]
+        )
+    )
+
+    assert rows == [
+        {
+            "identifikace": "A_V1",
+            "branch_reconnection_note": None,
+        }
+    ]
+
+
 def test_load_current_prediction_profiles_falls_back_to_global(monkeypatch):
     fallback_rows = [{"model_version": 3, "expected_mean": 2.5}]
     calls = {}

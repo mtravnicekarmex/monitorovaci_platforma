@@ -252,6 +252,28 @@ def _correct_isolated_comparison_zero_values(values: pd.Series, dates: pd.Series
     parsed_dates = pd.to_datetime(dates, errors="coerce")
     expected_step = pd.Timedelta(minutes=COMPARISON_ZERO_CORRECTION_INTERVAL_MINUTES)
 
+    if len(corrected) >= 3:
+        first_value = corrected.iloc[0]
+        second_value = corrected.iloc[1]
+        third_value = corrected.iloc[2]
+        first_date = parsed_dates.iloc[0]
+        second_date = parsed_dates.iloc[1]
+        third_date = parsed_dates.iloc[2]
+        if (
+            not pd.isna(first_value)
+            and float(first_value) == 0.0
+            and not pd.isna(second_value)
+            and not pd.isna(third_value)
+            and float(second_value) > 0.0
+            and float(third_value) > 0.0
+            and not pd.isna(first_date)
+            and not pd.isna(second_date)
+            and not pd.isna(third_date)
+            and second_date - first_date == expected_step
+            and third_date - second_date == expected_step
+        ):
+            corrected.iloc[0] = round((float(second_value) + float(third_value)) / 2, 3)
+
     for index in range(1, len(corrected) - 1):
         current_value = corrected.iloc[index]
         previous_value = corrected.iloc[index - 1]

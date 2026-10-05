@@ -134,6 +134,28 @@ def test_prepare_comparison_overlay_keeps_long_zero_gap_uncorrected():
     assert result["srovnavaci_spotreba_trend"].tolist() == [0.06, 0.0, 0.0, 0.06]
 
 
+def test_prepare_comparison_overlay_corrects_leading_zero_slot():
+    frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(
+                [
+                    "2026-10-01 00:00:00",
+                    "2026-10-01 00:15:00",
+                    "2026-10-01 00:30:00",
+                    "2026-10-01 00:45:00",
+                ]
+            ),
+            "srovnavaci_spotreba": [0.0, 0.06, 0.08, 0.07],
+            "srovnavaci_kumulovana_spotreba_graf": [0.0, 0.06, 0.14, 0.21],
+        }
+    )
+
+    result = prepare_comparison_overlay_df(frame)
+
+    assert result["srovnavaci_spotreba"].tolist() == [0.0, 0.06, 0.08, 0.07]
+    assert result["srovnavaci_spotreba_trend"].tolist() == [0.07, 0.06, 0.08, 0.07]
+
+
 def test_prepare_comparison_overlay_uses_visible_comparison_rows_only():
     frame = pd.DataFrame(
         {

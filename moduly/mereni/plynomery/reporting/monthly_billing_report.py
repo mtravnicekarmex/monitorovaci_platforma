@@ -78,6 +78,10 @@ def _format_percent(value: object) -> str:
     return f"{numeric_value:.1f} %"
 
 
+def _format_optional_comparison_value(branch: BranchBillingSummary, value: str) -> str:
+    return value if branch.submeter_comparison_enabled else ""
+
+
 def _format_datetime(value: datetime | None) -> str:
     return "-" if value is None else value.strftime("%d.%m.%Y %H:%M")
 
@@ -322,9 +326,9 @@ def _build_branch_section_html(branch: BranchBillingSummary) -> str:
 
         <div class="metric-grid">
           {_build_metric_card("Fakturační spotřeba", _format_volume(branch.billing_consumption), primary=True)}
-          {_build_metric_card("Součet přímých podružných", _format_volume(branch.submeter_consumption_total))}
-          {_build_metric_card("Rozdíl", _format_submeter_minus_reference_difference(branch.difference_vs_submeters), "podružné - fakturace")}
-          {_build_metric_card("Pokrytí podružnými", _format_percent(branch.submeter_coverage_percent))}
+          {_build_metric_card("Součet přímých podružných", _format_optional_comparison_value(branch, _format_volume(branch.submeter_consumption_total)))}
+          {_build_metric_card("Rozdíl", _format_optional_comparison_value(branch, _format_submeter_minus_reference_difference(branch.difference_vs_submeters)), "podružné - fakturace")}
+          {_build_metric_card("Pokrytí podružnými", _format_optional_comparison_value(branch, _format_percent(branch.submeter_coverage_percent)))}
           {residual_html}
         </div>
 

@@ -223,6 +223,7 @@ def test_plynomery_branch_config_matches_static_billing_meters():
 
     innogy_b = get_plynomery_branch_config("INNOGY_B")
     assert innogy_b.direct_submeter_idents == ("Bk_P1",)
+    assert innogy_b.show_submeter_comparison is False
     assert innogy_b.residual_label == "Budova B - zbytek po odečtení Bk_P1"
     assert innogy_b.all_kalorimetry_idents == ()
 
@@ -240,6 +241,16 @@ def test_plynomery_branch_config_matches_static_billing_meters():
         "Gmt7",
         "Gmt8",
     )
+
+    innogy_k = get_plynomery_branch_config("INNOGY_K")
+    assert innogy_k.direct_submeter_idents == (
+        "K_P1",
+        "K_P2",
+        "K_P3",
+        "K_P5",
+        "K_P7",
+    )
+
     g_p1 = next(node for node in innogy_g.submeters if node.identifikace == "G_P1")
     g_p3 = next(node for node in innogy_g.submeters if node.identifikace == "G_P3")
     assert g_p1.kalorimetry_allocations[0].identifiers == (
@@ -641,21 +652,101 @@ def test_innogy_l_branch_summary_does_not_double_count_nested_submeters():
     )
 
     assert summary.billing_consumption == 20.0
-    assert summary.submeter_consumption_total == 16.0
-    assert summary.difference_vs_submeters == 4.0
+    assert summary.submeter_consumption_total == 17.0
+    assert summary.difference_vs_submeters == 3.0
 
     nested_row = next(row for row in summary.device_rows if row.identifikace == "L2-L3_P1")
     assert nested_row.consumption == 7.0
-    assert nested_row.included_in_branch_sum is False
+    assert nested_row.included_in_branch_sum is True
     assert nested_row.branch_share_percent == 35.0
 
     control_row = next(row for row in summary.device_rows if row.identifikace == "L2-L3_P8")
-    assert control_row.included_in_branch_sum is True
+    assert control_row.included_in_branch_sum is False
     assert control_row.branch_share_percent == 50.0
     assert control_row.child_submeter_count == 6
     assert control_row.missing_child_submeter_count == 0
     assert control_row.child_submeter_consumption_total == 11.0
     assert control_row.child_submeter_difference == -1.0
+    assert {
+        row.identifikace
+        for row in summary.device_rows
+        if row.included_in_branch_sum
+    } == {
+        "L1_P1",
+        "L5_P1",
+        "L6_P1",
+        "L2-L3_P1",
+        "L2-L3_P2",
+        "L2-L3_P3",
+        "L2-L3_P4",
+        "L2-L3_P5",
+        "L2-L3_P7",
+    }
+
+
+def test_innogy_k_branch_summary_uses_configured_submeters_without_k_p4():
+    config = get_plynomery_branch_config("INNOGY_K")
+    start_time = datetime.datetime(2026, 7, 1)
+    end_time = datetime.datetime(2026, 8, 1)
+    current_readings = {
+        "INNOGY_K": _reading(
+            identifikace="INNOGY_K",
+            objem=300.0,
+            reading_at=end_time,
+        )
+    }
+    previous_readings = {
+        "INNOGY_K": _reading(
+            identifikace="INNOGY_K",
+            objem=200.0,
+            reading_at=start_time,
+        )
+    }
+    configured_start = {
+        "K_P1": 10.0,
+        "K_P2": 20.0,
+        "K_P3": 30.0,
+        "K_P5": 50.0,
+        "K_P7": 70.0,
+    }
+    configured_end = {
+        "K_P1": 11.0,
+        "K_P2": 22.0,
+        "K_P3": 33.0,
+        "K_P5": 55.0,
+        "K_P7": 77.0,
+    }
+    start_snapshots = {
+        identifier: MeterSnapshot(identifier, value, start_time)
+        for identifier, value in configured_start.items()
+    }
+    end_snapshots = {
+        identifier: MeterSnapshot(identifier, value, end_time)
+        for identifier, value in configured_end.items()
+    }
+    start_snapshots["K_P4"] = MeterSnapshot("K_P4", 40.0, start_time)
+    end_snapshots["K_P4"] = MeterSnapshot("K_P4", 140.0, end_time)
+
+    summary = _build_branch_summary(
+        config,
+        current_readings=current_readings,
+        previous_readings=previous_readings,
+        period_start=start_time,
+        period_end=end_time,
+        start_snapshots=start_snapshots,
+        end_snapshots=end_snapshots,
+    )
+
+    assert tuple(row.identifikace for row in summary.device_rows) == (
+        "K_P1",
+        "K_P2",
+        "K_P3",
+        "K_P5",
+        "K_P7",
+    )
+    assert summary.submeter_consumption_total == 18.0
+    assert summary.difference_vs_submeters == 82.0
+    assert "K_P4" not in {row.identifikace for row in summary.device_rows}
 
 
 def test_monthly_plynomery_billing_report_html_contains_manual_report_sections():
@@ -691,10 +782,18 @@ def test_monthly_plynomery_billing_report_html_contains_manual_report_sections()
 
     html = build_monthly_plynomery_billing_report_html(report)
 
+    assert branch.submeter_comparison_enabled is False
+    assert branch.submeter_consumption_total is None
+    assert branch.difference_vs_submeters is None
+    assert branch.submeter_coverage_percent is None
+    assert branch.residual_consumption is None
+    assert branch.device_rows[0].consumption == 15.0
+
     assert "Měsíční report fakturačních plynoměrů" in html
     assert "INNOGY_B" in html
-    assert "Budova B - zbytek po odečtení Bk_P1" in html
-    assert "-35.000 m³" in html
+    assert "zbytek po" not in html
+    assert "-35.000" not in html
+    assert html.count('<div class="metric-value"></div>') == 3
     assert "podružné - fakturace" in html
     assert "fakturace - podružné" not in html
     assert 'class="page-header"' in html

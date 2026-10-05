@@ -130,6 +130,7 @@ class BranchBillingSummary:
     residual_consumption: float | None
     device_rows: tuple[BranchDeviceConsumption, ...]
     kalorimetry_allocations: tuple[BranchKalorimetryAllocation, ...] = ()
+    submeter_comparison_enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -610,11 +611,16 @@ def _build_device_rows(
                 child_submeter_total,
             )
 
+        included_in_branch_sum = (
+            node.included_in_branch_sum
+            if node.included_in_branch_sum is not None
+            else node.identifikace in direct_identifiers
+        )
         row = BranchDeviceConsumption(
             identifikace=node.identifikace,
             parent_identifikace=parent_identifikace,
             level=level,
-            included_in_branch_sum=node.identifikace in direct_identifiers,
+            included_in_branch_sum=included_in_branch_sum,
             start_value=None if start_snapshot is None else start_snapshot.objem,
             end_value=None if end_snapshot is None else end_snapshot.objem,
             consumption=consumption,
@@ -804,10 +810,18 @@ def _build_branch_summary(
 
     difference = None
     coverage_percent = None
-    if direct_rows and billing_consumption is not None and submeter_total is not None and missing_direct_count == 0:
+    if (
+        config.show_submeter_comparison
+        and direct_rows
+        and billing_consumption is not None
+        and submeter_total is not None
+        and missing_direct_count == 0
+    ):
         difference = round(billing_consumption - submeter_total, 3)
         if billing_consumption > 0:
             coverage_percent = round(submeter_total / billing_consumption * 100, 1)
+    if not config.show_submeter_comparison:
+        submeter_total = None
 
     kalorimetry_allocations = _build_kalorimetry_allocations(
         config,
@@ -832,9 +846,16 @@ def _build_branch_summary(
         direct_submeter_count=len(direct_rows),
         missing_direct_submeter_count=missing_direct_count,
         residual_label=config.residual_label,
-        residual_consumption=difference if config.residual_label and difference is not None else None,
+        residual_consumption=(
+            difference
+            if config.show_submeter_comparison
+            and config.residual_label
+            and difference is not None
+            else None
+        ),
         device_rows=device_rows,
         kalorimetry_allocations=kalorimetry_allocations,
+        submeter_comparison_enabled=config.show_submeter_comparison,
     )
 
 

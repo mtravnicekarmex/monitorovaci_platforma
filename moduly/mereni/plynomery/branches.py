@@ -15,6 +15,7 @@ class PlynomeryMeterNode:
     identifikace: str
     children: tuple["PlynomeryMeterNode", ...] = ()
     kalorimetry_allocations: tuple[PlynomeryKalorimetryAllocation, ...] = ()
+    included_in_branch_sum: bool | None = None
 
     def iter_identifiers(self) -> Iterator[str]:
         yield self.identifikace
@@ -36,6 +37,7 @@ class PlynomeryBranchConfig:
     submeters: tuple[PlynomeryMeterNode, ...] = ()
     residual_label: str | None = None
     kalorimetry_allocations: tuple[PlynomeryKalorimetryAllocation, ...] = ()
+    show_submeter_comparison: bool = True
 
     @property
     def direct_submeter_idents(self) -> tuple[str, ...]:
@@ -95,6 +97,7 @@ PLYNOMERY_BRANCH_CONFIGS: tuple[PlynomeryBranchConfig, ...] = (
         title="INNOGY B",
         billing_ident="INNOGY_B",
         submeters=(PlynomeryMeterNode("Bk_P1"),),
+        show_submeter_comparison=False,
         residual_label="Budova B - zbytek po odečtení Bk_P1",
     ),
     PlynomeryBranchConfig(
@@ -140,8 +143,8 @@ PLYNOMERY_BRANCH_CONFIGS: tuple[PlynomeryBranchConfig, ...] = (
             PlynomeryMeterNode("K_P1"),
             PlynomeryMeterNode("K_P2"),
             PlynomeryMeterNode("K_P3"),
-            PlynomeryMeterNode("K_P4"),
             PlynomeryMeterNode("K_P5"),
+            PlynomeryMeterNode("K_P7"),
         ),
     ),
     PlynomeryBranchConfig(
@@ -155,13 +158,14 @@ PLYNOMERY_BRANCH_CONFIGS: tuple[PlynomeryBranchConfig, ...] = (
             PlynomeryMeterNode(
                 "L2-L3_P8",
                 children=(
-                    PlynomeryMeterNode("L2-L3_P1"),
-                    PlynomeryMeterNode("L2-L3_P2"),
-                    PlynomeryMeterNode("L2-L3_P3"),
-                    PlynomeryMeterNode("L2-L3_P4"),
-                    PlynomeryMeterNode("L2-L3_P5"),
-                    PlynomeryMeterNode("L2-L3_P7"),
+                    PlynomeryMeterNode("L2-L3_P1", included_in_branch_sum=True),
+                    PlynomeryMeterNode("L2-L3_P2", included_in_branch_sum=True),
+                    PlynomeryMeterNode("L2-L3_P3", included_in_branch_sum=True),
+                    PlynomeryMeterNode("L2-L3_P4", included_in_branch_sum=True),
+                    PlynomeryMeterNode("L2-L3_P5", included_in_branch_sum=True),
+                    PlynomeryMeterNode("L2-L3_P7", included_in_branch_sum=True),
                 ),
+                included_in_branch_sum=False,
             ),
         ),
     ),

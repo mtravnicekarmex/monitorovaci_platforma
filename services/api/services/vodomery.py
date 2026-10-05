@@ -375,6 +375,73 @@ def _resolve_branch_membership_from_history_at(
     return tuple(dict.fromkeys(row.identifikace for row in active_rows))
 
 
+def _format_branch_reconnection_timestamp(moment: datetime) -> str:
+    return moment.strftime("%H:%M %d.%m.%Y")
+
+
+def _append_branch_reconnection_note(
+    notes_by_branch_and_identifier: dict[tuple[str, str], list[str]],
+    *,
+    branch_key: str,
+    identifikace: str,
+    note: str,
+) -> None:
+    notes = notes_by_branch_and_identifier.setdefault((branch_key, identifikace), [])
+    if note not in notes:
+        notes.append(note)
+
+
+def _build_branch_reconnection_notes(
+    history_rows: Iterable[BranchHistoryMembershipRow],
+    *,
+    branch_titles_by_key: dict[str, str],
+    start_dt: datetime,
+    end_dt: datetime,
+) -> dict[tuple[str, str], str]:
+    rows = tuple(history_rows)
+    starts_by_identifier_and_time: dict[tuple[str, datetime], list[BranchHistoryMembershipRow]] = {}
+    ends_by_identifier_and_time: dict[tuple[str, datetime], list[BranchHistoryMembershipRow]] = {}
+
+    for row in rows:
+        if start_dt < row.valid_from < end_dt:
+            starts_by_identifier_and_time.setdefault((row.identifikace, row.valid_from), []).append(row)
+        if row.valid_to_exclusive is not None and start_dt < row.valid_to_exclusive < end_dt:
+            ends_by_identifier_and_time.setdefault((row.identifikace, row.valid_to_exclusive), []).append(row)
+
+    notes_by_branch_and_identifier: dict[tuple[str, str], list[str]] = {}
+    for transition_key, previous_rows in ends_by_identifier_and_time.items():
+        next_rows = starts_by_identifier_and_time.get(transition_key, [])
+        if not next_rows:
+            continue
+
+        identifikace, transition_time = transition_key
+        formatted_time = _format_branch_reconnection_timestamp(transition_time)
+        for previous_row in previous_rows:
+            for next_row in next_rows:
+                if previous_row.branch_key == next_row.branch_key:
+                    continue
+
+                previous_branch_title = branch_titles_by_key.get(previous_row.branch_key, previous_row.branch_key)
+                next_branch_title = branch_titles_by_key.get(next_row.branch_key, next_row.branch_key)
+                _append_branch_reconnection_note(
+                    notes_by_branch_and_identifier,
+                    branch_key=previous_row.branch_key,
+                    identifikace=identifikace,
+                    note=f"odběrné místo přepojeno na větev {next_branch_title} v {formatted_time}",
+                )
+                _append_branch_reconnection_note(
+                    notes_by_branch_and_identifier,
+                    branch_key=next_row.branch_key,
+                    identifikace=identifikace,
+                    note=f"odběrné místo přepojeno z větve {previous_branch_title} v {formatted_time}",
+                )
+
+    return {
+        branch_and_identifier: "; ".join(notes)
+        for branch_and_identifier, notes in notes_by_branch_and_identifier.items()
+    }
+
+
 def _prepare_branch_measurements(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df.copy()
@@ -1702,6 +1769,12 @@ def load_branch_day_overview(
             start_dt=day_start,
             end_dt=day_end,
         )
+        branch_reconnection_notes = _build_branch_reconnection_notes(
+            branch_history_rows,
+            branch_titles_by_key={config_item.key: config_item.title for config_item in BRANCH_DASHBOARD_CONFIGS},
+            start_dt=day_start,
+            end_dt=day_end,
+        )
 
         for config_item in BRANCH_DASHBOARD_CONFIGS:
             branch_history_boundaries = tuple(
@@ -2209,6 +2282,7 @@ def load_branch_day_overview(
                             device_actual_totals.get(identifier, 0.0),
                             device_expected_totals.get(identifier),
                         ),
+                        "branch_reconnection_note": branch_reconnection_notes.get((config_item.key, identifier)),
                     }
                     for identifier in active_devices
                 )

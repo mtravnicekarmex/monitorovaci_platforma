@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+from html import escape
 from pathlib import Path
 import sys
 
@@ -190,6 +191,9 @@ def prepare_branch_donut_data(device_consumption_df: pd.DataFrame) -> pd.DataFra
         chart_data["ocekavana_spotreba"] = pd.NA
     if "odchylka_od_ocekavani_procent" not in chart_data.columns:
         chart_data["odchylka_od_ocekavani_procent"] = pd.NA
+    if "branch_reconnection_note" not in chart_data.columns:
+        chart_data["branch_reconnection_note"] = ""
+    chart_data["branch_reconnection_note"] = chart_data["branch_reconnection_note"].fillna("").astype(str)
 
     palette = [
         "#4c78a8",
@@ -384,13 +388,22 @@ def render_branch_donut_labels(chart_data: pd.DataFrame) -> None:
 
     label_rows = []
     for row in label_data.itertuples(index=False):
+        reconnection_note = str(getattr(row, "branch_reconnection_note", "") or "").strip()
+        reconnection_note_html = (
+            '<div style="font-size:0.74rem;color:#b45309;margin-top:0.1rem;">'
+            f"{escape(reconnection_note)}"
+            "</div>"
+            if reconnection_note
+            else ""
+        )
         label_rows.append(
             (
                 '<div style="display:flex;align-items:flex-start;gap:0.45rem;margin-bottom:0.35rem;">'
                 f'<span style="width:0.8rem;height:0.8rem;border-radius:999px;background:{row.color_hex};'
                 'display:inline-block;flex:0 0 auto;margin-top:0.18rem;"></span>'
                 '<div style="line-height:1.2;">'
-                f'<div style="font-size:0.85rem;font-weight:600;color:#0f172a;">{row.identifikace}</div>'
+                f'<div style="font-size:0.85rem;font-weight:600;color:#0f172a;">{escape(str(row.identifikace))}</div>'
+                f"{reconnection_note_html}"
                 f'<div style="font-size:0.8rem;color:#475569;">{format_consumption_with_unit(row.spotreba)} ({row.podil_procent:.1f} %)</div>'
                 f'<div style="font-size:0.78rem;color:#64748b;">vs. očekávání: {row.odchylka_od_ocekavani_label}</div>'
                 "</div>"

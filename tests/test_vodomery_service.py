@@ -479,6 +479,7 @@ def test_load_branch_day_overview_marks_missing_prediction_snapshot_unavailable(
             "spotreba": 0.0,
             "ocekavana_spotreba": None,
             "odchylka_od_ocekavani_procent": None,
+            "branch_reconnection_note": None,
             "podil_procent": 0.0,
         }
     ]
@@ -829,6 +830,78 @@ def test_load_branch_day_overview_splits_same_display_slot_by_branch_history(mon
     assert branch["actual_total"] == 4.0
     assert device_rows["OLD_V1"]["spotreba"] == 2.0
     assert device_rows["NEW_V1"]["spotreba"] == 2.0
+
+
+def test_load_branch_day_overview_marks_device_reconnection_between_branches(monkeypatch):
+    target_date = datetime.date(2026, 10, 5)
+    hecht_config = BranchDashboardConfig(
+        key="SCVK_HE",
+        title="HECHT",
+        billing_ident="SCVK_HE",
+        daily_limit=None,
+        intervals=(),
+        membership_resolver=lambda _moment: [],
+    )
+    doktor_pozarni_config = BranchDashboardConfig(
+        key="SCVK_DP",
+        title="DOKTOR požární voda",
+        billing_ident="SCVK_DP",
+        daily_limit=None,
+        intervals=(),
+        membership_resolver=lambda _moment: [],
+    )
+    connection = _FakeBranchOverviewConnection(
+        branch_history_rows=[
+            (
+                "SCVK_HE",
+                "L2-L3_V1",
+                datetime.datetime(2026, 9, 30, 7, 40),
+                datetime.datetime(2026, 10, 5, 9, 20),
+                1,
+            ),
+            (
+                "SCVK_DP",
+                "L2-L3_V1",
+                datetime.datetime(2026, 10, 5, 9, 20),
+                datetime.datetime(2099, 12, 31, 23, 59, 59),
+                1,
+            ),
+        ],
+        measurement_rows=[
+            (datetime.datetime(2026, 10, 5, 9, 15), "L2-L3_V1", 101.0, 1.0, True, False, 15),
+            (datetime.datetime(2026, 10, 5, 9, 30), "L2-L3_V1", 102.0, 1.0, True, False, 15),
+        ],
+        prediction_rows=[],
+        decision_rows=[],
+    )
+    monkeypatch.setattr(vodomery_service, "BRANCH_DASHBOARD_CONFIGS", (hecht_config, doktor_pozarni_config))
+    monkeypatch.setattr(vodomery_service, "ENGINE_PG", _FakeEngine(connection))
+
+    payloads = vodomery_service.load_branch_day_overview(
+        vodomery_service.DashboardUserContext(
+            username="admin",
+            email=None,
+            is_admin=True,
+            is_active=True,
+            allowed_sections=(),
+            allowed_pages=(),
+            allowed_devices=(),
+            last_login_at=None,
+            token_version=0,
+        ),
+        target_date=target_date,
+    )
+
+    rows_by_branch = {branch["key"]: branch["device_consumption_rows"] for branch in payloads}
+    hecht_device = rows_by_branch["SCVK_HE"][0]
+    doktor_pozarni_device = rows_by_branch["SCVK_DP"][0]
+
+    assert hecht_device["branch_reconnection_note"] == (
+        "odběrné místo přepojeno na větev DOKTOR požární voda v 09:20 05.10.2026"
+    )
+    assert doktor_pozarni_device["branch_reconnection_note"] == (
+        "odběrné místo přepojeno z větve HECHT v 09:20 05.10.2026"
+    )
 
 
 def test_build_branch_limit_projection_alerts_returns_only_exceeded_limits():

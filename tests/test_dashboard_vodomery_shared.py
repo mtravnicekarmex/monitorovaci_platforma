@@ -403,6 +403,14 @@ def test_branch_overview_shows_l_v1_legend_only_for_scvk_he_branch():
     assert 'if branch_data.get("key") == "SCVK_HE":' in source
 
 
+def test_branch_overview_renders_branch_reconnection_note_in_device_share_labels():
+    source = VODOMERY_BRANCH_OVERVIEW_PAGE.read_text(encoding="utf-8")
+
+    assert '"branch_reconnection_note" not in chart_data.columns' in source
+    assert 'getattr(row, "branch_reconnection_note", "")' in source
+    assert 'escape(reconnection_note)' in source
+
+
 def test_overview_detail_table_matches_plynomery_user_columns():
     source = VODOMERY_OVERVIEW_PAGE.read_text(encoding="utf-8")
 

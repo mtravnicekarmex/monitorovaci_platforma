@@ -408,6 +408,7 @@ class VodomeryBranchDeviceConsumptionRow(BaseModel):
     ocekavana_spotreba: float | None = None
     podil_procent: float | None = None
     odchylka_od_ocekavani_procent: float | None = None
+    branch_reconnection_note: str | None = None
 
 
 class VodomeryBranchDeviceHourlyRow(BaseModel):

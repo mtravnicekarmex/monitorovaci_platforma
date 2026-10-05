@@ -17,6 +17,15 @@ def ensure_plynomery_outlier_review_table() -> None:
     with ENGINE_PG.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS monitoring"))
         PlynomeryOutlierReview.__table__.create(bind=conn, checkfirst=True)
+        conn.execute(
+            text(
+                """
+                ALTER TABLE monitoring.plynomery_outlier_reviews
+                    ADD COLUMN IF NOT EXISTS next_baseline_objem DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS next_baseline_date TIMESTAMP WITHOUT TIME ZONE
+                """
+            )
+        )
 
 
 def normalize_source_filter(source_filter: str) -> str:
@@ -67,6 +76,8 @@ def serialize_review_row(row: PlynomeryOutlierReview) -> dict[str, object]:
         "current_objem": row.current_objem,
         "baseline_objem": row.baseline_objem,
         "baseline_date": row.baseline_date,
+        "next_baseline_objem": getattr(row, "next_baseline_objem", None),
+        "next_baseline_date": getattr(row, "next_baseline_date", None),
         "candidate_delta": row.candidate_delta,
         "threshold_delta": row.threshold_delta,
         "sample_size": row.sample_size,
@@ -140,6 +151,8 @@ def upsert_outlier_review_candidates(
                     "current_objem": excluded.current_objem,
                     "baseline_objem": excluded.baseline_objem,
                     "baseline_date": excluded.baseline_date,
+                    "next_baseline_objem": excluded.next_baseline_objem,
+                    "next_baseline_date": excluded.next_baseline_date,
                     "candidate_delta": excluded.candidate_delta,
                     "threshold_delta": excluded.threshold_delta,
                     "sample_size": excluded.sample_size,

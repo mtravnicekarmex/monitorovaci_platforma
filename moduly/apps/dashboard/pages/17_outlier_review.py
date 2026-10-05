@@ -232,6 +232,8 @@ def render_page() -> None:
                             f"**Hodnota na radku:** {format_outlier_review_number(row['current_objem'])}",
                             f"**Predchozi baseline hodnota:** {format_outlier_review_number(row['baseline_objem'])}",
                             f"**Predchozi baseline datum:** {format_outlier_review_timestamp(row['baseline_date'])}",
+                            f"**Nasledujici baseline hodnota:** {format_outlier_review_number(row.get('next_baseline_objem'))}",
+                            f"**Nasledujici baseline datum:** {format_outlier_review_timestamp(row.get('next_baseline_date'))}",
                             f"**Kandidat delta:** {format_outlier_review_number(row['candidate_delta'])}",
                             f"**Threshold:** {format_outlier_review_number(row['threshold_delta'])}",
                         ]

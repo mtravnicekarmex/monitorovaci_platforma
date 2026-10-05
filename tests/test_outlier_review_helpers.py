@@ -143,3 +143,43 @@ def test_outlier_review_dashboard_read_and_update_do_not_run_ddl_ensure(
     assert session.execute_count == 1
     assert session.commit_count == 1
     assert session.refresh_count == 1
+
+
+def test_vodomery_next_baseline_fallback_reads_areal_source_from_mssql(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured_binds: list[object] = []
+
+    class _SourceExecuteResult:
+        def first(self) -> SimpleNamespace:
+            return SimpleNamespace(
+                objem=42.5,
+                date=datetime(2026, 9, 21, 8, 20, 0),
+            )
+
+    class _SourceSession:
+        def __init__(self, bind, **_kwargs) -> None:
+            captured_binds.append(bind)
+
+        def __enter__(self) -> "_SourceSession":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def execute(self, *_args, **_kwargs) -> _SourceExecuteResult:
+            return _SourceExecuteResult()
+
+    monkeypatch.setattr(vodomery_reviews, "Session", _SourceSession)
+
+    next_objem, next_date = vodomery_reviews._load_next_baseline_from_source(
+        SimpleNamespace(
+            identifikace="A_V1",
+            zdroj="AREAL",
+            date=datetime(2026, 9, 21, 8, 0, 0),
+        )
+    )
+
+    assert captured_binds == [vodomery_reviews.ENGINE_MS]
+    assert next_objem == pytest.approx(42.5)
+    assert next_date == datetime(2026, 9, 21, 8, 20, 0)

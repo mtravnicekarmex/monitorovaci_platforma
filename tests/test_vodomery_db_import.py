@@ -390,19 +390,30 @@ def test_prepare_rows_returns_outlier_review_payload_when_requested(monkeypatch)
                 "objem": 120.0,
                 "interval_minutes": 15,
                 "reset_detected": False,
+            },
+            {
+                "recid": 2,
+                "identifikace": "A",
+                "seriove_cislo": "S1",
+                "date": datetime.datetime(2026, 4, 10, 10, 30, 0),
+                "objem": 100.5,
+                "interval_minutes": 15,
+                "reset_detected": False,
             }
         ],
         source_name="AREAL",
         include_outlier_reviews=True,
     )
 
-    assert len(rows) == 1
+    assert len(rows) == 2
     assert rows[0]["platne"] is False
     assert len(reviews) == 1
     assert reviews[0]["identifikace"] == "A"
     assert reviews[0]["detection_kind"] == "NORMAL_DELTA"
     assert reviews[0]["candidate_delta"] == pytest.approx(20.0)
     assert reviews[0]["baseline_objem"] == pytest.approx(100.0)
+    assert reviews[0]["next_baseline_objem"] == pytest.approx(100.5)
+    assert reviews[0]["next_baseline_date"] == datetime.datetime(2026, 4, 10, 10, 30, 0)
     assert reviews[0]["threshold_delta"] == pytest.approx(10.0)
 
 

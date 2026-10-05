@@ -414,6 +414,8 @@ class PlynomeryOutlierReview(Base):
     current_objem: Mapped[float] = mapped_column(Float, nullable=False)
     baseline_objem: Mapped[float | None] = mapped_column(Float, nullable=True)
     baseline_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
+    next_baseline_objem: Mapped[float | None] = mapped_column(Float, nullable=True)
+    next_baseline_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
     candidate_delta: Mapped[float] = mapped_column(Float, nullable=False)
     threshold_delta: Mapped[float | None] = mapped_column(Float, nullable=True)
     sample_size: Mapped[int | None] = mapped_column(Integer, nullable=True)

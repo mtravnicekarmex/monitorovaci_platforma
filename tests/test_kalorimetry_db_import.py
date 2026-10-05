@@ -169,13 +169,24 @@ def test_prepare_rows_marks_extreme_delta_invalid_and_returns_review(monkeypatch
                 "platne": True,
                 "interval_minutes": 15,
                 "reset_detected": False,
+            },
+            {
+                "recid": 2,
+                "identifikace": "K1",
+                "seriove_cislo": 1,
+                "date": datetime.datetime(2026, 4, 10, 10, 30, 0),
+                "spotreba_energie": 100.5,
+                "objem": 10.05,
+                "platne": True,
+                "interval_minutes": 15,
+                "reset_detected": False,
             }
         ],
         source_name="AREAL",
         include_outlier_reviews=True,
     )
 
-    assert len(rows) == 1
+    assert len(rows) == 2
     assert rows[0]["platne"] is False
     assert rows[0]["delta"] is None
     assert len(reviews) == 1
@@ -183,6 +194,8 @@ def test_prepare_rows_marks_extreme_delta_invalid_and_returns_review(monkeypatch
     assert reviews[0]["detection_kind"] == "NORMAL_DELTA"
     assert reviews[0]["current_objem"] == pytest.approx(120.0)
     assert reviews[0]["baseline_objem"] == pytest.approx(100.0)
+    assert reviews[0]["next_baseline_objem"] == pytest.approx(100.5)
+    assert reviews[0]["next_baseline_date"] == datetime.datetime(2026, 4, 10, 10, 30, 0)
     assert reviews[0]["candidate_delta"] == pytest.approx(20.0)
     assert reviews[0]["threshold_delta"] == pytest.approx(10.0)
 

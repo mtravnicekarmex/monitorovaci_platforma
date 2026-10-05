@@ -31,6 +31,8 @@ def ensure_kalorimetry_outlier_review_table() -> None:
                     current_objem DOUBLE PRECISION NOT NULL,
                     baseline_objem DOUBLE PRECISION,
                     baseline_date TIMESTAMP WITHOUT TIME ZONE,
+                    next_baseline_objem DOUBLE PRECISION,
+                    next_baseline_date TIMESTAMP WITHOUT TIME ZONE,
                     candidate_delta DOUBLE PRECISION NOT NULL,
                     threshold_delta DOUBLE PRECISION,
                     sample_size INTEGER,
@@ -50,6 +52,15 @@ def ensure_kalorimetry_outlier_review_table() -> None:
                     CONSTRAINT uq_kalorimetry_outlier_review_ident_date_source
                         UNIQUE (identifikace, date, zdroj)
                 )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                ALTER TABLE monitoring.kalorimetry_outlier_reviews
+                    ADD COLUMN IF NOT EXISTS next_baseline_objem DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS next_baseline_date TIMESTAMP WITHOUT TIME ZONE
                 """
             )
         )
@@ -119,6 +130,8 @@ def serialize_review_row(row: KalorimetryOutlierReview) -> dict[str, object]:
         "current_objem": row.current_objem,
         "baseline_objem": row.baseline_objem,
         "baseline_date": row.baseline_date,
+        "next_baseline_objem": getattr(row, "next_baseline_objem", None),
+        "next_baseline_date": getattr(row, "next_baseline_date", None),
         "candidate_delta": row.candidate_delta,
         "threshold_delta": row.threshold_delta,
         "sample_size": row.sample_size,
@@ -192,6 +205,8 @@ def upsert_outlier_review_candidates(
                     "current_objem": excluded.current_objem,
                     "baseline_objem": excluded.baseline_objem,
                     "baseline_date": excluded.baseline_date,
+                    "next_baseline_objem": excluded.next_baseline_objem,
+                    "next_baseline_date": excluded.next_baseline_date,
                     "candidate_delta": excluded.candidate_delta,
                     "threshold_delta": excluded.threshold_delta,
                     "sample_size": excluded.sample_size,

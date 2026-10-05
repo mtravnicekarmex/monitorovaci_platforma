@@ -394,6 +394,7 @@ def build_outlier_review_payload(
     source_name: str,
     row: dict[str, object],
     prev: dict[str, object] | None,
+    next_row: dict[str, object] | None = None,
     interval: int,
     candidate_delta: float,
     stats: dict[str, float | int] | None,
@@ -411,6 +412,8 @@ def build_outlier_review_payload(
         "current_objem": float(row["objem"]),
         "baseline_objem": None if not prev else float(prev["objem"]),
         "baseline_date": None if not prev else prev["date"],
+        "next_baseline_objem": None if not next_row else float(next_row["objem"]),
+        "next_baseline_date": None if not next_row else next_row["date"],
         "candidate_delta": float(candidate_delta),
         "threshold_delta": None if threshold is None else float(threshold),
         "sample_size": None if not stats else int(stats.get("sample_size") or 0),
@@ -637,12 +640,19 @@ def prepare_rows(
     outlier_by_ident: dict[str, int] = {}
     overrides_by_key = review_overrides or {}
 
-    for row in sorted(new_rows, key=lambda item: (item["identifikace"], item["date"])):
+    sorted_rows = sorted(new_rows, key=lambda item: (item["identifikace"], item["date"]))
+
+    for row_index, row in enumerate(sorted_rows):
         ident = row["identifikace"]
         dt = row["date"]
         interval = int(row["interval_minutes"])
         objem = float(row["objem"])
         prev = previous_map.get(ident)
+        next_row = None
+        if row_index + 1 < len(sorted_rows):
+            candidate_next_row = sorted_rows[row_index + 1]
+            if candidate_next_row.get("identifikace") == ident:
+                next_row = candidate_next_row
         ident_stats = recent_delta_stats.get(ident)
         review_override = overrides_by_key.get((ident, dt, source_name))
 
@@ -688,6 +698,7 @@ def prepare_rows(
                                     source_name=source_name,
                                     row=row,
                                     prev=prev,
+                                    next_row=next_row,
                                     interval=interval,
                                     candidate_delta=mean_gap_delta,
                                     stats=ident_stats,
@@ -718,6 +729,7 @@ def prepare_rows(
                                     source_name=source_name,
                                     row=row,
                                     prev=prev,
+                                    next_row=next_row,
                                     interval=interval,
                                     candidate_delta=candidate_delta,
                                     stats=ident_stats,

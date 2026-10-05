@@ -281,6 +281,8 @@ class VodomeryOutlierReviewRow(BaseModel):
     current_objem: float
     baseline_objem: float | None = None
     baseline_date: datetime | None = None
+    next_baseline_objem: float | None = None
+    next_baseline_date: datetime | None = None
     candidate_delta: float
     threshold_delta: float | None = None
     sample_size: int | None = None

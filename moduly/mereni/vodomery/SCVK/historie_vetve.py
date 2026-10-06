@@ -125,7 +125,8 @@ vetev_dok_poz_voda_od_2026_09_25_09_10_00_do_2026_09_29_14_29_59 = ['E_V1', 'F_V
 vetev_dok_poz_voda_od_2026_09_29_14_30_00_do_2026_09_30_07_39_59 = ['E_V1', 'F_V1', 'L4_V1', 'L7_V1', 'L2-L3_V1', 'L2-L3_V2', 'L2-L3_V3', 'L2-L3_V4', 'L2-L3_V5', 'L2-L3_V6', 'L2-L3_V7']
 vetev_dok_poz_voda_od_2026_09_30_07_40_00_do_2026_10_05_09_19_59 = ['E_V1', 'F_V1', 'L4_V1', 'L7_V1']
 vetev_dok_poz_voda_od_2026_10_05_09_20_00_do_2026_10_06_07_19_59 = ['E_V1', 'F_V1', 'L4_V1', 'L7_V1', 'L2-L3_V1', 'L2-L3_V2', 'L2-L3_V3', 'L2-L3_V4', 'L2-L3_V5', 'L2-L3_V6', 'L2-L3_V7']
-vetev_dok_poz_voda_od_2026_10_06_07_20_00 = ['E_V1', 'F_V1', 'L4_V1', 'L7_V1', 'L2-L3_V1', 'L2-L3_V2', 'L2-L3_V3', 'L2-L3_V4', 'L2-L3_V5', 'L2-L3_V6', 'L2-L3_V7', 'CS_V2']
+vetev_dok_poz_voda_od_2026_10_06_07_20_00_do_2026_10_06_14_09_59 = ['E_V1', 'F_V1', 'L4_V1', 'L7_V1', 'L2-L3_V1', 'L2-L3_V2', 'L2-L3_V3', 'L2-L3_V4', 'L2-L3_V5', 'L2-L3_V6', 'L2-L3_V7', 'CS_V2']
+vetev_dok_poz_voda_od_2026_10_06_14_10_00 = ['E_V1', 'F_V1', 'L4_V1', 'L7_V1', 'L2-L3_V1', 'L2-L3_V2', 'L2-L3_V3', 'L2-L3_V4', 'L2-L3_V5', 'L2-L3_V6', 'L2-L3_V7', 'CS_V2', 'B_V1', 'B_V2', 'B_V3', 'B_V4', 'B_V5', 'Bk_V1', 'Bk_V2', 'A_V1']
 
 
 INTERVALY_vetev_dok_poz_voda = [
@@ -161,8 +162,10 @@ INTERVALY_vetev_dok_poz_voda = [
     (datetime.datetime(2026, 9, 30, 7, 40, 0), datetime.datetime(2026, 10, 5, 9, 19, 59), vetev_dok_poz_voda_od_2026_09_30_07_40_00_do_2026_10_05_09_19_59),
     # od 2026-10-05 09:20:00 .. 2026-10-06 07:19:59
     (datetime.datetime(2026, 10, 5, 9, 20, 0), datetime.datetime(2026, 10, 6, 7, 19, 59), vetev_dok_poz_voda_od_2026_10_05_09_20_00_do_2026_10_06_07_19_59),
-    # od 2026-10-06 07:20:00 .. dále
-    (datetime.datetime(2026, 10, 6, 7, 20, 0), datetime.datetime(2099, 12, 31, 23, 59, 59), vetev_dok_poz_voda_od_2026_10_06_07_20_00)
+    # od 2026-10-06 07:20:00 .. 2026-10-06 14:09:59
+    (datetime.datetime(2026, 10, 6, 7, 20, 0), datetime.datetime(2026, 10, 6, 14, 9, 59), vetev_dok_poz_voda_od_2026_10_06_07_20_00_do_2026_10_06_14_09_59),
+    # od 2026-10-06 07:20:00 .. 2026-10-06 14:09:59
+    (datetime.datetime(2026, 10, 6, 14, 10, 0), datetime.datetime(2099, 12, 31, 23, 59, 59), vetev_dok_poz_voda_od_2026_10_06_14_10_00)
 
 ]
 
@@ -192,7 +195,8 @@ def ziskej_vetev_dok_poz_voda(datum_str):
 vetev_grobar_do_2025_09_23_23_59_59 = ['CS_V1', 'CS_V2', 'DSP_V1', 'B_V1', 'B_V2', 'B_V3', 'B_V4', 'B_V5', 'Bk_V1', 'Bk_V2', 'A_V1']
 vetev_grobar_od_2025_09_24_00_00_00_do_2025_11_25_07_59_59 = ['CS_V1', 'DSP_V1', 'B_V1', 'B_V2', 'B_V3', 'B_V4', 'B_V5', 'Bk_V1', 'Bk_V2', 'A_V1']
 vetev_grobar_od_2025_11_25_08_00_00_do_2026_09_24_11_59_59 = ['CS_V1', 'DSP_V1', 'B0_V1']
-vetev_grobar_od_2026_09_24_12_00_00_00 = ['CS_V1', 'DSP_V1', 'B_V1', 'B_V2', 'B_V3', 'B_V4', 'B_V5', 'Bk_V1', 'Bk_V2', 'A_V1']
+vetev_grobar_od_2026_09_24_12_00_00_do_2026_10_06_14_09_59 = ['CS_V1', 'DSP_V1', 'B_V1', 'B_V2', 'B_V3', 'B_V4', 'B_V5', 'Bk_V1', 'Bk_V2', 'A_V1']
+vetev_grobar_od_2026_10_06_14_10_00 = ['CS_V1', 'DSP_V1', 'B0_V1']
 
 
 INTERVALY_vetev_grobar = [
@@ -202,9 +206,12 @@ INTERVALY_vetev_grobar = [
     (datetime.datetime(2025, 9, 24, 0, 0, 0), datetime.datetime(2025, 11, 25, 7, 59, 59), vetev_grobar_od_2025_09_24_00_00_00_do_2025_11_25_07_59_59),
     # od 2025-11-25 08:00:00 .. 2026-09-24 11:59:59
     (datetime.datetime(2025, 11, 25, 8, 0, 0), datetime.datetime(2026, 9, 24, 11, 59, 59), vetev_grobar_od_2025_11_25_08_00_00_do_2026_09_24_11_59_59),
-    # od 2026-09-24 12:00:00 .. dále
-    (datetime.datetime(2026, 9, 24, 12, 0, 0), datetime.datetime(2099, 12, 31, 23, 59, 59), vetev_grobar_od_2026_09_24_12_00_00_00)
-    ]
+    # od 2026-09-24 12:00:00 .. 2026-10-06 14:09:59
+    (datetime.datetime(2026, 9, 24, 12, 0, 0), datetime.datetime(2026, 10, 6, 14, 9, 59), vetev_grobar_od_2026_09_24_12_00_00_do_2026_10_06_14_09_59),
+    # od 2026-10-06 14:10:00 .. dále
+    (datetime.datetime(2026, 10, 6, 14, 10, 0), datetime.datetime(2099, 12, 31, 23, 59, 59), vetev_grobar_od_2026_10_06_14_10_00)
+
+]
 
 
 def ziskej_vetev_grobar(datum_str):

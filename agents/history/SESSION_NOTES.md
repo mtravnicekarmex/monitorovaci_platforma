@@ -22,6 +22,196 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-10-13 - Python environment security audit closed
+
+- Security-toolchain msgpack moved to 1.2.1 and urllib3 to 2.8.0, one package
+  at a time, with the security lock updated. The PyCharm venv's mixed Pandas
+  3.0.3 installation was repaired from an exact wheel; all original folders
+  remain in an artifact backup. Seven other vulnerable PyCharm-venv packages
+  were aligned individually with production versions. Final audits of both
+  lockfiles and all three local environments report zero known findings;
+  pip checks and 249 focused tests pass. See
+  `../plans/security/SECURITY_AUDIT_CLOSURE_20261013.md`.
+
+### 2026-10-13 - pip 26.2.1 deployed; production audit clean
+
+- Production pip, verifier, and bootstrap pin moved from 26.1.2 to 26.2.1
+  with a verified offline apply and no service restart. Both the production
+  lock audit and installed-environment audit report zero known findings;
+  API/dashboard health, production environment verification, and pip check
+  passed. Security and PyCharm venv pip versions also moved to 26.2.1, and
+  the security toolchain lock/bootstrap pin was updated. The PyCharm venv
+  retains its pre-existing missing-pandas/invalid-`~andas` pip-check issue.
+  A separate security-toolchain lock audit found five records in msgpack and
+  urllib3; pip itself has no finding there. Those packages remain unchanged.
+  See `../plans/security/PIP_UPDATE_20261013.md`.
+
+### 2026-10-13 - Soup Sieve 2.9.1 deployed; production lock audit clean
+
+- User ran the reviewed elevated apply helper at 14:06 Europe/Prague. Its
+  report is `verified`: scheduler, API, and dashboard restarted, Caddy was
+  retained, and no rollback was attempted. Active production lock matches
+  candidate; installed Soup Sieve is 2.9.1.
+- Production environment verification, `pip check`, installed-version
+  Beautiful Soup smoke, bounded selector probe, and API/dashboard health
+  passed. First post-deployment quarter-hour scheduler job succeeded at
+  14:16:22 Europe/Prague with zero 24-hour failures. Live production lock
+  audit has zero known findings. Installed-environment audit retains two
+  records for pip 26.1.2 with the same `PYSEC-2026-3721` identifier; pip
+  remediation is separate. See `../plans/security/SOUPSIEVE_UPDATE_20261013.md`.
+
+### 2026-10-13 - Soup Sieve 2.9.1 candidate ready, production unchanged
+
+- Sixth one-package security candidate updates only locked Soup Sieve 2.8.4
+  to 2.9.1; direct manifest unchanged. Isolated package, exact old/new wheels,
+  rollback copies, and candidate lock audit are prepared. Candidate lock audit
+  has zero known findings; the separate installed-environment pip finding
+  remains outside this package change.
+- Old and candidate versions pass read-only Beautiful Soup selector smoke; 69
+  web-search and SmartFuelPass tests pass with candidate overlay. Production
+  remains on 2.8.4. Reviewed elevated dry-run/apply helper with three-service
+  restart and rollback returned `ready` at 14:02:53 Europe/Prague without a
+  stop or install. Independent health, manifest, and wheel-hash checks passed.
+  Apply is pending. See `../plans/security/SOUPSIEVE_UPDATE_20261013.md`.
+
+### 2026-10-13 - AnyIO 4.14.2 deployed
+
+- User ran the reviewed elevated apply helper at 13:40 Europe/Prague. The
+  report is `verified`: scheduler, API, and dashboard restarted, Caddy was
+  retained, and no rollback was attempted. Active production lock matches
+  candidate; installed AnyIO is 4.14.2.
+- Production environment verification, `pip check`, installed-version
+  AnyIO/FastAPI async/sync smoke, and API/dashboard health passed. Live lock
+  audit has zero AnyIO findings and two remaining soupsieve findings; the
+  installed-environment audit adds two pip findings. First post-deployment
+  quarter-hour scheduler job completed successfully at 13:46:22
+  Europe/Prague, with zero 24-hour failures. See
+  `../plans/security/ANYIO_UPDATE_20261013.md`.
+
+### 2026-10-13 - AnyIO 4.14.2 candidate ready, production unchanged
+
+- Fifth one-package security candidate updates only locked AnyIO 4.13.0 to
+  4.14.2; direct manifest unchanged. Isolated package, exact old/new wheels,
+  rollback copies, and candidate lock audit are prepared. Candidate audit has
+  zero AnyIO findings, leaving two in soupsieve.
+- Old and candidate versions pass isolated AnyIO/FastAPI async/sync and thread
+  smoke; 259 API authorization and system-health tests pass with candidate
+  overlay. Production remains on 4.13.0. Reviewed elevated dry-run/apply
+  helper with three-service restart and rollback returned `ready` at 13:38:59
+  Europe/Prague without a stop or install. Independent health, manifest and
+  wheel-hash checks passed. Apply is pending. See
+  `../plans/security/ANYIO_UPDATE_20261013.md`.
+
+### 2026-10-13 - urllib3 2.8.0 deployed
+
+- User ran the reviewed elevated apply helper at 13:25 Europe/Prague. Its
+  report is `verified`: scheduler, API, and dashboard restarted; Caddy was
+  retained; no rollback was attempted. Active production lock matches the
+  prepared candidate and installed urllib3 is 2.8.0.
+- Production environment verification, `pip check`, installed-version HTTP
+  smoke, and API/dashboard health passed. Live audit reports zero urllib3
+  findings; four findings remain in anyio and soupsieve, with two additional
+  pip findings in the installed environment. First post-deployment
+  quarter-hour scheduler job completed successfully at 13:31:24
+  Europe/Prague, with zero 24-hour failures. See
+  `../plans/security/URLLIB3_UPDATE_20261013.md`.
+
+### 2026-10-13 - urllib3 2.8.0 candidate ready, production unchanged
+
+- Fourth one-package security candidate updates only locked urllib3 2.7.0 to
+  2.8.0; direct manifest unchanged. Isolated package, both exact wheels,
+  rollback copies and audit prepared. Candidate lock has zero urllib3 findings,
+  leaving four in two other packages. Old and candidate versions pass a
+  read-only loopback HTTP smoke through urllib3, requests, and the dashboard
+  API client; 21 targeted tests pass with candidate overlay.
+- Production remains urllib3 2.7.0. A reviewed elevated dry-run/apply helper
+  covering scheduler, dashboard, and API is prepared. User's first elevated
+  dry run failed before any stop because PowerShell stripped quotes from a
+  `python -c` version check. The check was corrected and locally proved for
+  2.7.0 and 2.8.0. Second elevated dry run passed that check but rejected an
+  unknown scheduler-tree child before any stop. Third dry run identified a
+  Python child PID 4348 of PID 4288. The venv's `pyvenv.cfg` establishes the
+  Windows launcher/base-interpreter pair; the guard now checks exact paths,
+  commands, expected pair counts, and the retained Caddy log-wrapper pair.
+  Fourth elevated dry run returned `ready` at 13:23:58 Europe/Prague with
+  the expected 2/4/4 process trees and retained Caddy PID 5676. Production
+  remains 2.7.0; deployment remains pending. See
+  `../plans/security/URLLIB3_UPDATE_20261013.md`.
+
+### 2026-10-13 - GitPython 3.1.62 deployed
+
+- User ran the reviewed elevated helper. Deployment report is `verified`:
+  dashboard restarted at PID 22020, API/Caddy retained, no rollback.
+- Production lock matches the prepared candidate exactly. Installed environment
+  matches the lock, `pip check` passes, and Streamlit `GitRepo` read-only smoke
+  passes with installed GitPython 3.1.62. API/dashboard health return HTTP 200;
+  scheduler remains running with a fresh heartbeat.
+- Live lock audit has zero GitPython findings and seven findings in `anyio`,
+  `urllib3`, and `soupsieve`; installed environment has two additional `pip`
+  findings. First post-deployment scheduled quarter-hour cycle completed
+  successfully at 09:16:29 Europe/Prague with zero 24-hour failures; see
+  `../plans/security/GITPYTHON_UPDATE_20261013.md`.
+
+### 2026-10-13 - GitPython 3.1.62 candidate ready, production unchanged
+
+- Third single-package candidate changes only locked GitPython 3.1.50 to
+  3.1.62; direct manifest unchanged. Isolated install, exact rollback wheels
+  and package/manifests prepared. Streamlit GitRepo read-only smoke passes with
+  old and candidate versions. Candidate lock audit has zero GitPython findings
+  and seven findings across three other packages.
+- Production remains GitPython 3.1.50. Reviewed offline dashboard-only helper
+  has a fresh preflight, version/lock verification and rollback; see
+  `../plans/security/GITPYTHON_UPDATE_20261013.md`.
+
+### 2026-10-13 - Pillow 12.3.0 deployed
+
+- User ran the reviewed elevated helper in Administrator PowerShell after UAC
+  canceled assistant-launched attempts. Deployment report is `verified`:
+  dashboard restarted at PID 22496, API/Caddy retained, scheduler running,
+  no rollback. Both production manifests and installed Pillow are 12.3.0.
+- Independent lock verification and PDF preview/ReportLab/Streamlit smoke pass.
+  First post-deployment 09:01 quarter-hour job completed successfully.
+  Live audit shows zero Pillow findings, 39 findings in four other locked
+  packages, and two additional pip findings in the installed environment.
+  Continue one package at a time; see the Pillow security plan.
+
+### 2026-10-13 - Pillow 12.3.0 candidate ready, production unchanged
+
+- Next one-package security candidate updates only Pillow 12.2.0 to 12.3.0.
+  Isolated Windows/Python 3.14 wheel, exact rollback copies and candidate
+  manifests prepared. Candidate audit has zero Pillow findings (39 remaining
+  in four other locked packages); PDF-to-PNG-to-Streamlit and ReportLab smoke
+  passed with old and candidate versions.
+- Elevated dry-run passed including native-module check across four other
+  production Python processes. Apply UAC was canceled before helper execution;
+  installed Pillow and active manifests remain 12.2.0, services healthy.
+  See `../plans/security/PILLOW_UPDATE_20261013.md`.
+
+### 2026-10-13 - pypdf 6.19.0 deployed
+
+- Approved short dashboard stop and offline production update completed with
+  `scripts/security/deploy_pypdf_6_19_0.ps1`; deployment report status
+  `verified`, dashboard restarted, API/Caddy PID retained, scheduler running.
+- Both production manifests and installed package now pin pypdf 6.19.0.
+  Production lock verification, `pip check`, and synthetic PDF invoice smoke
+  passed. Live lock audit has zero pypdf findings; 64 findings remain in five
+  other locked packages, plus two pip findings in the installed environment.
+  Follow-up remains one package at a time; see security plan.
+
+### 2026-10-13 - pypdf security candidate prepared, production unchanged
+
+- Daily dependency audit: production pypdf 6.13.0 had 27 records / 20 unique
+  primary IDs. A 6.19.0 candidate was isolated under
+  `artifacts/security/pypdf_6_19_0_candidate/`; direct and lock candidate pins
+  differ from active files only for pypdf. Candidate audit reports zero pypdf
+  findings, with 64 records still present in five other locked packages.
+- Added synthetic byte-to-invoice PDF regression test. Six focused billing
+  tests pass with candidate and development baseline. Exact old/new wheels and
+  copied old production package/manifests provide a rollback baseline.
+- No live lock, production venv, service, scheduler, task, or .env changed.
+  Next step is a separately controlled production maintenance operation;
+  see `../plans/security/PYPDF_UPDATE_20261013.md`.
+
 ### 2026-10-02 - Evidence map empty-geometry rendering fix
 
 - `Mapa - evidence` / `Vodovodni potrubi` failed to draw later pipe segments

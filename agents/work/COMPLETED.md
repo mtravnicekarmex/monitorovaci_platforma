@@ -3,6 +3,17 @@
 This is a concise index, not a duplicate session log. Detailed evidence remains
 in the relevant plan, decision record, inventory, or session history.
 
+## SECURITY-TOOLCHAIN-20261013 - Python environment audit closure
+
+- Status: done. Completed: 2026-10-13.
+- Production and security lockfiles and the production, security, and PyCharm
+  installed environments have zero known findings in final audits. Security
+  toolchain msgpack/urllib3 were patched; the PyCharm venv's mixed Pandas
+  installation was repaired with originals retained, and seven vulnerable
+  packages were aligned with production versions.
+- Verification: pip checks passed in all three environments; 249 focused
+  tests passed. Evidence: `../plans/security/SECURITY_AUDIT_CLOSURE_20261013.md`.
+
 ## OPS-001 - Agent workspace organization
 
 - Status: done

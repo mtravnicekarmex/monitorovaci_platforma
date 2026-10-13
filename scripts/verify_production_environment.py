@@ -9,7 +9,7 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOCK_PATH = PROJECT_ROOT / "requirements-production.lock.txt"
 EXPECTED_PYTHON = (3, 14)
-EXPECTED_PIP = "26.1.2"
+EXPECTED_PIP = "26.2.1"
 ALLOWED_UNLOCKED_PACKAGES = {"pip"}
 PIN_PATTERN = re.compile(r"^(?P<name>[A-Za-z0-9_.-]+)==(?P<version>[^\s;]+)$")
 

@@ -1,5 +1,95 @@
 # Active work
 
+## SECURITY-DEPS-20261013 - One-package dependency remediation
+
+- 2026-10-13: audit closed across the production and security lockfiles and
+  all three local Python environments. Security-toolchain msgpack/urllib3
+  and seven outdated PyCharm-venv packages were updated one at a time;
+  broken Pandas metadata/code in the PyCharm venv was repaired with full
+  original-directory retention. All five final audits report zero known
+  findings; 249 focused tests pass. See
+  `../plans/security/SECURITY_AUDIT_CLOSURE_20261013.md`.
+
+- 2026-10-13: pip 26.2.1 deployed in production, security, and PyCharm venvs.
+  Production installer verifier/bootstrap and security tooling lock/bootstrap
+  pins updated. Full production lock and installed-environment audits now both
+  report zero known vulnerabilities. Production services remained healthy
+  without restart. PyCharm venv retains a pre-existing pandas/Streamlit
+  dependency error; see `../plans/security/PIP_UPDATE_20261013.md`.
+
+- 2026-10-13: Soup Sieve 2.9.1 production rollout verified after user-run
+  elevated helper. Lock, installed environment, `pip check`, Beautiful Soup
+  smoke, API/dashboard health, live audit, and first post-restart quarter-hour
+  job pass. Production lock audit now has zero known findings. The separate
+  installed-environment pip 26.1.2 finding remains (two records, one ID); see
+  `../plans/security/SOUPSIEVE_UPDATE_20261013.md`.
+
+- 2026-10-13: Soup Sieve 2.9.1 isolated candidate and rollback prepared.
+  Candidate lock audit has zero known findings; Beautiful Soup smoke and 69
+  web-search/SmartFuelPass tests pass. Production remains 2.8.4. Elevated
+  dry-run returned `ready` and independent post-checks passed; apply is
+  pending. The separate installed-environment pip finding remains. See
+  `../plans/security/SOUPSIEVE_UPDATE_20261013.md`.
+
+- 2026-10-13: AnyIO 4.14.2 production rollout verified after user-run
+  elevated helper. Lock, installed environment, `pip check`, FastAPI smoke,
+  API/dashboard health, and live audit pass for AnyIO. First scheduled
+  post-deployment quarter-hour job succeeded at 13:46:22 Europe/Prague. Two
+  lock findings remain in soupsieve; see
+  `../plans/security/ANYIO_UPDATE_20261013.md`.
+
+- 2026-10-13: AnyIO 4.14.2 isolated candidate and rollback prepared. Candidate
+  lock audit clears both AnyIO findings; async/sync FastAPI smoke and 259
+  focused tests pass. Production remains 4.13.0. Elevated dry-run returned
+  `ready` and independent post-checks passed; apply is pending. See
+  `../plans/security/ANYIO_UPDATE_20261013.md`.
+
+- 2026-10-13: urllib3 2.8.0 production rollout verified after the user ran
+  the elevated helper. Lock, installed environment, `pip check`, HTTP smoke,
+  API/dashboard health, and live audit pass for urllib3. The first scheduled
+  post-deployment quarter-hour job succeeded at 13:31:24 Europe/Prague. Four
+  lock findings remain in anyio/soupsieve; see
+  `../plans/security/URLLIB3_UPDATE_20261013.md`.
+
+- 2026-10-13: urllib3 2.8.0 isolated candidate and rollback prepared. Loopback
+  HTTP smoke and 21 focused tests pass; candidate lock audit clears all three
+  urllib3 findings. First elevated dry run failed on a corrected PowerShell
+  quoting issue; second and third dry runs exposed an overly strict Windows
+  venv process-tree check. All stopped before any change; the guard now checks
+  launcher/interpreter pairs and protected Caddy wrappers. Production remains
+  2.7.0; the fourth elevated dry run returned `ready`, and three-service
+  maintenance is pending. See
+  `../plans/security/URLLIB3_UPDATE_20261013.md`.
+
+- 2026-10-13: GitPython 3.1.62 production rollout verified after user-run
+  elevated helper and brief dashboard restart. Production lock, `pip check`,
+  Streamlit integration, API/dashboard health, and live audit pass for this
+  package; the first post-deployment quarter-hour scheduler job succeeded.
+  Seven findings remain in three other locked packages; see
+  `../plans/security/GITPYTHON_UPDATE_20261013.md`.
+
+- 2026-10-13: GitPython 3.1.62 isolated candidate ready; Streamlit integration
+  smoke and candidate lock audit pass for this package. Exact rollback and
+  offline dashboard-only deployment helper prepared. Production remains
+  3.1.50; see `../plans/security/GITPYTHON_UPDATE_20261013.md`.
+
+- 2026-10-13: Pillow 12.3.0 production rollout verified after user-run elevated
+  helper and brief dashboard restart. Production lock, image/PDF integration,
+  API/dashboard health and live audit pass for Pillow. Continue with the next
+  dependency as a separate item; see
+  `../plans/security/PILLOW_UPDATE_20261013.md`.
+
+- 2026-10-13: Pillow 12.3.0 isolated candidate and rollback prepared; targeted
+  image/PDF/dashboard smoke and elevated dry-run passed. Apply UAC was canceled
+  before any production change. Resume this single-package rollout when the
+  Windows elevation prompt can be accepted; see
+  `../plans/security/PILLOW_UPDATE_20261013.md`.
+
+- 2026-10-13: pypdf 6.19.0 deployed and verified after a brief dashboard
+  restart. Production lock, pip check, and synthetic invoice PDF pass; the
+  live audit has zero pypdf findings. Continue with the next package as a
+  separate controlled change; see `../plans/security/PYPDF_UPDATE_20261013.md`.
+
 ## DASH-MAP-001 - Dashboard map viewport, controls, and filtering
 
 - Status: source implemented and locally verified; pending post-restart

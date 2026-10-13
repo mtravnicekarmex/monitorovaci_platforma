@@ -22,7 +22,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Security tooling virtual environment creation failed."
 }
 
-& $pythonExe -m pip install "pip==26.1.2"
+& $pythonExe -m pip install "pip==26.2.1"
 if ($LASTEXITCODE -ne 0) {
     throw "Pinned pip installation failed."
 }

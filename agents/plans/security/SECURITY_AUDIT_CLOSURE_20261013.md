@@ -17,7 +17,8 @@ nálezů v závěrečném auditu.
 - Pracovní `.venv`: importovatelný kód Pandas 3.0.3 neměl metadata instalace;
   porovnání s instalačním wheelem ukázalo jeden chybějící a 88 odlišných souborů z 1 561.
   Původní `pandas` a tři pozůstatky `~andas` byly beze smazání přesunuty do
-  `artifacts/security/dev_venv_pandas_repair_20261013/backup/`. Čistá
+  `%LOCALAPPDATA%/monitorovaci_platforma/backups/dev_venv_pandas_repair_20261013/`
+  při úklidu pracovního stromu 2026-10-14. Čistá
   instalace wheelu Pandas 3.0.3 se nyní shoduje ve všech 1 561 kontrolovaných
   souborech; import Pandas/Streamlit a `pip check` prošly.
 - Úplný audit pracovní `.venv` po opravě Pandas ještě našel 105 záznamů v

@@ -34,6 +34,11 @@ frontend_next/tsconfig.tsbuildinfo
 
 .local-monitoring-agent-state/
 
+# Local audit evidence, dependency wheels, and generated repair backups.
+/artifacts/mereni/
+/artifacts/scheduler/
+/artifacts/security/
+
 # Runtime monitoring-agent audit imports and canonical snapshots.
 data/monitoring_agents/*
 !data/monitoring_agents/.gitkeep

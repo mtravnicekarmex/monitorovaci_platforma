@@ -8,9 +8,15 @@ from sqlalchemy.orm import Session
 from core.db.connect import ENGINE_PG
 from moduly.mereni.vodomery.database.models import VodomeryExpectedZero
 from moduly.mereni.vodomery.database.runtime_schema import drop_legacy_identifikace_fk
+from moduly.mereni.vodomery.reference_runtime import (
+    reference_enabled, guard_identifiers, prepare_manual_identifiers, require_initialized_reference,
+)
+from sqlalchemy import inspect
 
 
 def ensure_expected_zero_table() -> None:
+    if not inspect(ENGINE_PG).has_table(VodomeryExpectedZero.__tablename__, schema="monitoring"):
+        require_initialized_reference(ENGINE_PG)
     with ENGINE_PG.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS monitoring"))
         VodomeryExpectedZero.__table__.create(bind=conn, checkfirst=True)
@@ -47,9 +53,12 @@ def get_expected_zero_device_set(session: Session | None = None) -> set[str]:
 
 
 def replace_expected_zero_devices(identifikace_list: Iterable[str], updated_by: str | None = None) -> None:
+    requested = list(identifikace_list)
+    prepare_manual_identifiers(requested)
     ensure_expected_zero_table()
-    desired = {ident.strip() for ident in identifikace_list if ident and ident.strip()}
+    desired = set(requested) if reference_enabled() else {ident.strip() for ident in requested if ident and ident.strip()}
     with Session(ENGINE_PG, autoflush=False, expire_on_commit=False) as session:
+        guard_identifiers(session, desired)
         existing_rows = session.execute(select(VodomeryExpectedZero)).scalars().all()
         existing_by_ident = {row.identifikace: row for row in existing_rows}
         existing_idents = set(existing_by_ident)

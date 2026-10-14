@@ -23,6 +23,7 @@ from local_monitoring_agents.scheduler_metrics import (
     run_scheduler_metrics_local_agent_once,
     summarize_scheduler_metrics_local_agent,
 )
+from local_monitoring_agents.schedule import local_agent_schedule
 
 
 AGENT_DATABASE_AVAILABILITY = "database_availability"
@@ -63,6 +64,7 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--database-availability-db-file", type=Path)
+    parser.add_argument("--print-schedule", action="store_true", help="Print aligned task timing without collecting or writing state.")
     parser.add_argument(
         "--database-availability-state-file",
         type=Path,
@@ -81,6 +83,9 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    if args.print_schedule:
+        sys.stdout.write(json.dumps(local_agent_schedule(), sort_keys=True) + "\n")
+        return 0
     selected_agents = tuple(dict.fromkeys(args.agent or DEFAULT_AGENT_ORDER))
     specs = _agent_specs()
     results: list[dict[str, object]] = []

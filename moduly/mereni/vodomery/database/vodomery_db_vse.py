@@ -21,6 +21,9 @@ from moduly.mereni.reset_detection import has_significant_negative_diff
 from moduly.mereni.time_semantics import build_time_columns
 from core.db.connect import ENGINE_MS, ENGINE_PG
 from app.time_utils import utc_now_naive
+from moduly.mereni.vodomery.reference_runtime import (
+    reference_enabled, synchronize_reference, guard_identifiers, require_initialized_reference,
+)
 
 
 engine = ENGINE_PG
@@ -106,6 +109,7 @@ def ensure_destination_table():
         )
 
     if expected_table not in monitoring_tables:
+        require_initialized_reference(engine)
         Mereni_vodomery.__table__.create(bind=engine, checkfirst=True)
         with engine.begin() as conn:
             conn.execute(
@@ -914,6 +918,8 @@ def import_measurements(session, source_name, ms_rows):
             "new_outlier_review_ids": [],
         }
 
+    # Before filtering or inserting any higher recid, validate the exact keys.
+    guard_identifiers(session, [row.get("identifikace") for row in ms_rows])
     # new_rows = filter_new_rows(session, source_name, ms_rows)
     new_rows = filter_valid_rows(session, ms_rows, source_name)
 
@@ -1007,6 +1013,8 @@ def filter_valid_rows(session, rows, source_name):
     if not rows:
         return []
 
+    guard_identifiers(session, [r.get("identifikace") for r in rows])
+
     now_utc = utc_now_naive()
 
     sanitized = []
@@ -1051,16 +1059,19 @@ def filter_valid_rows(session, rows, source_name):
     valid_idents = set()
     ident_list = list(set(r["identifikace"] for r in sanitized))
 
-    with Session(engine_ms) as ms_session:
-        for ident_chunk in chunked(ident_list):
-            valid_idents.update(
-                ms_session.execute(
-                    select(Vodomer_areal_Zarizeni.identifikace)
-                    .where(Vodomer_areal_Zarizeni.identifikace.in_(ident_chunk))
+    if reference_enabled():
+        valid_idents.update(ident_list)
+    else:
+        with Session(engine_ms) as ms_session:
+            for ident_chunk in chunked(ident_list):
+                valid_idents.update(
+                    ms_session.execute(
+                        select(Vodomer_areal_Zarizeni.identifikace)
+                        .where(Vodomer_areal_Zarizeni.identifikace.in_(ident_chunk))
+                    )
+                    .scalars()
+                    .all()
                 )
-                .scalars()
-                .all()
-            )
 
     filtered = [r for r in sanitized if r["identifikace"] in valid_idents]
 
@@ -1172,6 +1183,7 @@ def filter_valid_rows(session, rows, source_name):
 # -------------------------------------------------
 
 def vodomery_db_import():
+    synchronize_reference(engine, engine_ms)
     ensure_destination_table()
 
     with Session(engine) as session:

@@ -1,7 +1,7 @@
 param(
     [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
     [string]$TaskName = "MonitoringLocalAgents",
-    [int]$IntervalMinutes = 5,
+    [int]$IntervalMinutes = 15,
     [string]$PythonExe = "",
     [string]$DatabaseAvailabilityStateFile = "",
     [string]$DatabaseAvailabilityDbFile = "",
@@ -60,12 +60,19 @@ $action = New-ScheduledTaskAction `
     -Argument ($taskArguments -join " ") `
     -WorkingDirectory $resolvedProjectRoot
 
-$startAt = (Get-Date).AddMinutes(1)
+$scheduleJson = & $resolvedPython $runner --print-schedule
+if ($LASTEXITCODE -ne 0) { throw 'Cannot derive local-agent timing from the scheduler specification.' }
+$agentSchedule = $scheduleJson | ConvertFrom-Json
+if ($IntervalMinutes -ne $agentSchedule.interval_minutes) {
+    throw 'IntervalMinutes must match the central quarter-hour schedule.'
+}
+$startAt = [DateTimeOffset]::Parse($agentSchedule.start_at).LocalDateTime
 $trigger = New-ScheduledTaskTrigger `
     -Once `
     -At $startAt `
     -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes) `
     -RepetitionDuration (New-TimeSpan -Days 3650)
+$trigger.StartBoundary = $agentSchedule.start_at
 
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
@@ -87,7 +94,7 @@ Register-ScheduledTask `
     -Force | Out-Null
 
 Write-Output (
-    "Registered scheduled task '{0}' every {1} minute(s)." -f
+    "Registered scheduled task '{0}' every {1} minute(s), one minute before quarter_hour_job." -f
     $TaskName,
     $IntervalMinutes
 )

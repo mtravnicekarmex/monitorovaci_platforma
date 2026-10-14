@@ -92,6 +92,8 @@ class VodomeryPredictionAdapter:
         ]
         session = self._session_factory()
         try:
+            from moduly.mereni.vodomery.reference_runtime import guard_identifiers
+            guard_identifiers(session, [row['identifikace'] for row in profile_rows])
             session.execute(
                 delete(VodomeryProfilesAnomaly).where(
                     VodomeryProfilesAnomaly.model_version == model_version

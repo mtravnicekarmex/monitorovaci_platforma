@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import threading
+
+from core.scheduler.metric_semantics import scheduler_timestamp_in_window
+from core.scheduler.job_schedule import SCHEDULER_TIMEZONE
 
 
 DEFAULT_WINDOW_HOURS = 24
@@ -60,7 +63,7 @@ class SchedulerMetricsStore:
 
     def mark_scheduler_started(self) -> None:
         with self._lock:
-            now = datetime.now()
+            now = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             self.scheduler_running = True
             self.last_heartbeat = now
             self._prune_locked()
@@ -69,14 +72,14 @@ class SchedulerMetricsStore:
     def heartbeat(self) -> None:
         with self._lock:
             self.scheduler_running = True
-            self.last_heartbeat = datetime.now()
+            self.last_heartbeat = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             self._prune_locked()
             self._save_locked()
 
     def mark_scheduler_stopped(self) -> None:
         with self._lock:
             self.scheduler_running = False
-            self.last_heartbeat = datetime.now()
+            self.last_heartbeat = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             self._save_locked()
 
     def set_job_next_run(self, job_id: str, next_run: datetime | None) -> None:
@@ -95,7 +98,7 @@ class SchedulerMetricsStore:
     def record_job_success(self, job_id: str, duration_seconds: float | None = None) -> None:
         with self._lock:
             metrics = self.jobs[job_id]
-            now = datetime.now()
+            now = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             metrics.last_run = now
             metrics.last_status = "success"
             metrics.last_duration_seconds = duration_seconds
@@ -112,7 +115,7 @@ class SchedulerMetricsStore:
     def record_job_error(self, job_id: str, duration_seconds: float | None = None) -> None:
         with self._lock:
             metrics = self.jobs[job_id]
-            now = datetime.now()
+            now = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             metrics.last_run = now
             metrics.last_status = "error"
             metrics.last_duration_seconds = duration_seconds
@@ -125,13 +128,13 @@ class SchedulerMetricsStore:
     def record_job_started(self, job_id: str) -> None:
         with self._lock:
             metrics = self.jobs[job_id]
-            metrics.last_started = datetime.now()
+            metrics.last_started = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             self._save_locked()
 
     def record_job_skipped(self, job_id: str, reason: str) -> None:
         with self._lock:
             metrics = self.jobs[job_id]
-            metrics.last_run = datetime.now()
+            metrics.last_run = datetime.now(SCHEDULER_TIMEZONE).replace(tzinfo=None)
             metrics.last_status = f"skipped ({reason})"
             metrics.last_duration_seconds = None
             metrics.consecutive_skip_count += 1
@@ -287,15 +290,19 @@ class SchedulerMetricsStore:
             self._prune_job_locked(job_id, window_hours=window_hours)
 
     def _prune_job_locked(self, job_id: str, window_hours: int = DEFAULT_WINDOW_HOURS) -> None:
-        cutoff = datetime.now() - timedelta(hours=window_hours)
+        checked_at = datetime.now(timezone.utc)
+        def in_window(value: datetime) -> bool:
+            return scheduler_timestamp_in_window(
+                value, checked_at=checked_at, seconds=window_hours * 3600,
+            )
         self._job_success_timestamps[job_id] = [
-            item for item in self._job_success_timestamps.get(job_id, []) if item >= cutoff
+            item for item in self._job_success_timestamps.get(job_id, []) if in_window(item)
         ]
         self._job_failure_timestamps[job_id] = [
-            item for item in self._job_failure_timestamps.get(job_id, []) if item >= cutoff
+            item for item in self._job_failure_timestamps.get(job_id, []) if in_window(item)
         ]
         self._job_durations_24h[job_id] = [
-            item for item in self._job_durations_24h.get(job_id, []) if item.recorded_at >= cutoff
+            item for item in self._job_durations_24h.get(job_id, []) if in_window(item.recorded_at)
         ]
         metrics = self.jobs[job_id]
         metrics.success_count_24h = len(self._job_success_timestamps[job_id])
@@ -305,7 +312,9 @@ class SchedulerMetricsStore:
         if self.last_heartbeat is None:
             self.scheduler_running = False
             return
-        if datetime.now() - self.last_heartbeat > timedelta(seconds=stale_after_seconds):
+        if not scheduler_timestamp_in_window(
+            self.last_heartbeat, checked_at=datetime.now(timezone.utc), seconds=stale_after_seconds,
+        ):
             self.scheduler_running = False
 
     @staticmethod

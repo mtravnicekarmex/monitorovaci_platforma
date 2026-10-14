@@ -17,6 +17,11 @@ from moduly.mereni.time_semantics import (
 )
 
 
+@pytest.fixture(autouse=True)
+def disable_live_reference_for_algorithm_tests(monkeypatch):
+    monkeypatch.setenv("VODOMERY_REFERENCE_ENABLED", "false")
+
+
 def test_vodomery_vse_model_has_time_semantics_columns():
     assert Mereni_vodomery.__tablename__ == "Mereni_vodomery_vse"
     assert Mereni_vodomery.__table__.schema == "monitoring"

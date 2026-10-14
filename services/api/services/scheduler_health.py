@@ -4,7 +4,7 @@ from datetime import datetime
 
 from core.scheduler.job_schedule import build_schedule_runs, get_scheduler_job_specs
 from core.scheduler.metrics import JobMetrics, get_metrics_store
-from core.scheduler.scheduler import get_manual_run_specs
+from core.scheduler.scheduler import get_current_scheduler_metric_ids, get_manual_run_specs
 from services.api.schemas.admin import (
     SchedulerHealthResponse,
     SchedulerJobHealth,
@@ -17,13 +17,13 @@ def collect_scheduler_health() -> SchedulerHealthResponse:
     scheduler_running = metrics.is_scheduler_running()
     job_specs_by_id = {job_spec.id: job_spec for job_spec in get_scheduler_job_specs()}
     manual_run_specs_by_id = get_manual_run_specs()
-    all_job_ids = sorted(
-        set(metrics.jobs) | set(job_specs_by_id) | set(manual_run_specs_by_id)
-    )
+    current_job_ids = get_current_scheduler_metric_ids()
+    all_job_ids = sorted(set(metrics.jobs) | current_job_ids)
 
     jobs = [
         SchedulerJobHealth(
             id=job_id,
+            is_current=job_id in current_job_ids,
             label=(
                 job_specs_by_id[job_id].label
                 if job_specs_by_id.get(job_id) is not None
@@ -69,10 +69,13 @@ def collect_scheduler_health() -> SchedulerHealthResponse:
         for run in build_schedule_runs(hours=24)
     ]
 
-    total_failures = sum(job.failure_count_24h for job in metrics.jobs.values())
+    current_metrics = [
+        job for job_id, job in metrics.jobs.items() if job_id in current_job_ids
+    ]
+    total_failures = sum(job.failure_count_24h for job in current_metrics)
     total_runs = sum(
         job.success_count_24h + job.failure_count_24h
-        for job in metrics.jobs.values()
+        for job in current_metrics
     )
 
     if not scheduler_running:

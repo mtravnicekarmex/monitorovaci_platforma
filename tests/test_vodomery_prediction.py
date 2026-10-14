@@ -18,6 +18,11 @@ from moduly.mereni.vodomery.vodomery_prediction import (
 )
 
 
+@pytest.fixture(autouse=True)
+def disable_live_reference_for_algorithm_tests(monkeypatch):
+    monkeypatch.setenv("VODOMERY_REFERENCE_ENABLED", "false")
+
+
 def test_build_rebuild_windows_uses_one_month_validation_after_three_month_training():
     reference_time = datetime.datetime(2026, 4, 10, 6, 10, 5)
 

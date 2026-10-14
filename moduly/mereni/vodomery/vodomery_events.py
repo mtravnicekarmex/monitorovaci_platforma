@@ -6,6 +6,7 @@ from core.db.connect import ENGINE_PG
 from sqlalchemy.orm import Session
 from app.time_utils import utc_now_naive
 from moduly.mereni.vodomery.database.vodomery_db_vse import is_night_time
+from moduly.mereni.vodomery.reference_runtime import guard_identifiers, require_initialized_reference
 
 
 EVENT_NIGHT_USAGE = "NIGHT_USAGE"
@@ -48,6 +49,8 @@ EVENT_TYPE_CONSTRAINT_OPTIONS = tuple(EVENT_CONFIG)
 
 
 def ensure_event_tables() -> None:
+    if not inspect(ENGINE_PG).has_table(VodomeryAnomalyEvent.__tablename__, schema="monitoring"):
+        require_initialized_reference(ENGINE_PG)
     ensure_expected_zero_table()
     with ENGINE_PG.begin() as conn:
         VodomeryAnomalyEvent.__table__.create(bind=conn, checkfirst=True)
@@ -167,6 +170,7 @@ def detect_events_from_scores(
 
         max_processed_id = new_scores[-1].id
         idents = {s.identifikace for s in new_scores}
+        guard_identifiers(session, idents)
         expected_zero_idents = {
             row[0]
             for row in session.execute(

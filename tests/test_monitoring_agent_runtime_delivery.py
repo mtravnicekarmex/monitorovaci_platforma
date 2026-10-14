@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import pytest
 
 from monitoring_agent.client import CURRENT_ENDPOINT_KEYS
 from monitoring_agent.delivery import DELIVERY_ERROR_INVALID_POLICY
@@ -11,7 +12,7 @@ from monitoring_agent.incidents import (
     EndpointObservationFact,
     evaluate_incident_lifecycle,
 )
-from monitoring_agent.runtime_delivery import run_runtime_delivery
+from monitoring_agent.runtime_delivery import RUNTIME_DELIVERY_ENV_KEYS, run_runtime_delivery
 from monitoring_agent.settings import RuntimeSettings
 
 
@@ -30,6 +31,15 @@ class FakeTransport:
 
     def send(self, envelope) -> None:
         self.envelopes.append(envelope)
+
+
+@pytest.fixture(autouse=True)
+def isolate_delivery_environment(monkeypatch):
+    for key in RUNTIME_DELIVERY_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    FakeTransport.envelopes = []
+    FakeTransport.envs = []
+    FakeTransport.sender_aliases = []
 
 
 def _settings(tmp_path, *, delivery_enabled: bool = False) -> RuntimeSettings:

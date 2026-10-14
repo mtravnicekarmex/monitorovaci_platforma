@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+
+import pytest
 
 from services.api.routes import admin as admin_routes
 from services.api.schemas.admin import (
@@ -41,6 +43,7 @@ def _scheduler_snapshot(now: datetime) -> SimpleNamespace:
         state_updated_at=now,
         state_age_seconds=7.0,
         heartbeat_ttl_seconds=300,
+        stale_after_seconds=1200,
         contract_version=1,
         scheduler_running=True,
         job_count=51,
@@ -50,6 +53,28 @@ def _scheduler_snapshot(now: datetime) -> SimpleNamespace:
         degraded_job_count=0,
         evidence_gaps=[],
     )
+
+
+@pytest.mark.parametrize("age, expected_status", [(900, "ok"), (1200, "ok"), (1201, "degraded")])
+def test_remote_quarter_hour_audit_freshness(monkeypatch, tmp_path, age, expected_status):
+    now = datetime(2026, 10, 8, 10, 0, tzinfo=timezone.utc)
+    audit_file = tmp_path / "audit.json"
+    audit_file.write_text(json.dumps({
+        "event": "agent_state_audit", "audit_contract_version": 8,
+        "captured_at": (now - timedelta(seconds=age)).isoformat(),
+        "configuration": {"endpoint_count": 9, "poll_interval_seconds": 900,
+                          "poll_jitter_seconds": 0, "poll_align_quarter_hour": True},
+        "latest_heartbeat": {"status": "healthy", "transport_failure_count": 0},
+        "shadow_incidents": {"active_state_count": 0, "outbox_pending_count": 0},
+    }), encoding="utf-8")
+    monkeypatch.setattr(agent_management, "load_database_availability_local_agent_facade_snapshot", lambda: _db_snapshot(now))
+    monkeypatch.setattr(agent_management, "load_scheduler_metrics_local_agent_facade_snapshot", lambda: _scheduler_snapshot(now))
+    overview = agent_management.collect_monitoring_agents_overview(
+        checked_at=now, remote_audit_file=audit_file, remote_audit_import_dir=None)
+    remote = next(row for row in overview.agents if row.agent_key == "external_health")
+    assert remote.status == expected_status
+    assert remote.summary["poll_align_quarter_hour"] is True
+    assert ("remote_agent_audit_stale" in remote.evidence_gaps) == (age > 1200)
 
 
 def test_agent_management_overview_projects_safe_agent_activity(monkeypatch, tmp_path):
@@ -89,8 +114,7 @@ def test_agent_management_overview_projects_safe_agent_activity(monkeypatch, tmp
         "Dashboard nema posledni audit JSON ze vzdalene dohledove stanice."
     )
     assert rows["external_health"].summary["recommended_action"] == (
-        "Na dohledove stanici over Scheduled Task exportu a sdilenou slozku "
-        "incoming."
+        "Neni k dispozici audit z exportni ulohy dohledove stanice."
     )
     assert rows["database_availability"].summary.items() >= {
         "contract_version": 1,
@@ -181,7 +205,7 @@ def test_agent_management_reads_sanitized_remote_agent_audit(monkeypatch, tmp_pa
     assert remote.status == "degraded"
     assert remote.state_updated_at == datetime(2026, 9, 9, 8, 28, tzinfo=timezone.utc)
     assert remote.state_age_seconds == 120.0
-    assert remote.stale_after_seconds == 900.0
+    assert remote.stale_after_seconds == 1200.0
     assert remote.summary["state_source_connected"] is True
     assert remote.summary["audit_contract_version"] == 8
     assert remote.summary["complete_cycle_count"] == 123
@@ -193,8 +217,7 @@ def test_agent_management_reads_sanitized_remote_agent_audit(monkeypatch, tmp_pa
         "Agent eviduje aktivni incident ve stinovem incident store."
     )
     assert remote.summary["recommended_action"] == (
-        "Otevri incident state na dohledove stanici a oprav sluzbu uvedenou "
-        "v aktivnim incidentu."
+        "Byl zaznamenan aktivni incident; podrobnosti jsou v incident state dohledove stanice."
     )
     assert "heartbeat_transition_history_not_persisted" in remote.evidence_gaps
 
@@ -257,7 +280,7 @@ def test_agent_management_auto_imports_latest_remote_audit(monkeypatch, tmp_path
         "Agent exportuje cerstvy audit a posledni cyklus nehlasi problem."
     )
     assert remote.summary["recommended_action"] == (
-        "Bez zasahu; pokracuj v beznem dohledu."
+        "Posledni dostupny audit neobsahuje problem vyzadujici pozornost."
     )
     assert stored_payload["captured_at"] == "2026-09-09T08:29:00+00:00"
 

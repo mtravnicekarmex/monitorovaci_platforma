@@ -33,9 +33,12 @@ session notes.
 
 ## METER-REPLACEMENT-001 - Authoritative meter replacement table
 
+- Source plan: `../plans/mereni/METER_IDENTITY_AND_REPLACEMENT_PLAN.md`.
 - Source note: `../history/SESSION_NOTES.md`, entry from 2026-09-22.
-- Status: future planned work; prerequisite `node_id` plumbing is already
-  recorded as implemented.
+- Status: design/dependency audit started on 2026-10-06; see `ACTIVE.md`.
+  The `node_id` fields/forms exist, but audit found incomplete place data.
+  User confirmed this incompleteness is an intentional transitional state.
+- Audit: `../plans/mereni/METER_IDENTITY_AUDIT_2026-10-06.md`.
 - Intent: introduce `monitoring.vymeny_meridel` as the authoritative
   confirmation source for real meter replacements.
 - Expected behavior: a zero or negative cumulative reading must not by itself
@@ -46,8 +49,12 @@ session notes.
   `výměna dd.mm.yyyy`.
 - Safety notes: existing `expected_zero` tables remain expected-zero lists,
   not replacement audit evidence.
-- Next safe step: design the `monitoring.vymeny_meridel` schema, audit fields,
-  and dashboard/operator workflow before changing reset logic.
+- Design direction agreed on 2026-10-06: one shared replacement table for
+  water, gas, electricity, and heat meters, with gradual migration from
+  mutable `identifikace` PKs to stable `meridlo_id` identities.
+- Next safe step: resolve audited registry/schema differences, historical
+  serial identity and place mappings; evaluate existing unique MSSQL `fid`
+  before finalizing the stable identity/schema design.
 
 ## DB-RETENTION-001 - Measurement database maintenance and long-term retention
 

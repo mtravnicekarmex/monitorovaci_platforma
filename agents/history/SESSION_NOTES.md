@@ -212,6 +212,1873 @@ Date: 2026-09-09
   Next step is a separately controlled production maintenance operation;
   see `../plans/security/PYPDF_UPDATE_20261013.md`.
 
+### 2026-10-12 - Reference enabled; first scheduled import verified
+
+- Accepted 64-key read-only activation preflight; reference flag switched true
+  at 19:03:13 Prague with protected external .env backup. Earlier null backup
+  File.Replace attempts changed nothing; helper corrected and tested. No secrets printed.
+- API four-process Windows venv tree identified. First restart succeeded but
+  Ctrl+C on parent waiting shell ended the new API. Restored API in persistent
+  exec session 57787, now /health/live=ok and listener PID 13792. Do not send
+  Ctrl+C to that session; check longevity. Dashboard/Caddy listeners retained.
+- Scheduler-only start verified 19:11:22 Prague, PID 19308 and fresh heartbeat;
+  proof artifacts/mereni/gis_scheduler_start_20261012_171122_965.json.
+  Old scheduler stop evidence invalid. Next quarter job 19:16.
+- First scheduled cycle at 19:16 Prague completed successfully: water import
+  19:16:24, quarter-hour job 19:16:38. Independent read-only proof
+  `artifacts/mereni/vodomery_reference_first_live_cycle_verified_20261012.json`
+  passed all seven checks: reference sync revision 2, 64 accepted keys,
+  five live FK contracts, 2,612,100 measurement rows (not lower than baseline),
+  both jobs successful after start. At 19:16 API live=ok; scheduler running;
+  API/dashboard/Caddy listeners 13792/6140/12180 retained. The qgis schema
+  remains in place and its retirement is separate work.
+
+### 2026-10-12 - Scheduler-only start authorized; Windows cancelled elevation
+
+- User requested controlled scheduler start twice after FK migration. Existing
+  scheduler-only helper was invoked; Windows cancelled UAC before helper start.
+  No new start artifact, no new heartbeat; retained latest start proof is historical.
+  Native session 87715 completed with failure before process action; no retry pending.
+- Reference activation inspected safely and remains false. User was informed
+  start uses current configuration; this instruction does not activate new sync.
+  Approval to start persists. Await OS-dialog visibility clarification before retry;
+  do not bypass elevated complete process-identity checks or claim stale metrics healthy.
+- After successful start prove one process tree, fresh heartbeat and unchanged
+  API/dashboard/Caddy listeners. Old stop evidence becomes invalid after start.
+  Source activation/API deployment and actual reference-aware import remain pending.
+
+### 2026-10-12 - Water reference FK migration complete; final readonly proof passed
+
+- Last approved old FK removal (alert-rules) committed 16:41:21 Europe/Prague.
+  Final readonly postflight 16:43:53 passed: new FKs 5/5 valid, old 0/5,
+  no FK anywhere targets qgis water registry, no orphans in five consumers.
+- Counts/types/nullability/collation unchanged; reference 64 keys/revision 1,
+  owner, columns and grants/PUBLIC revoke verified. qgis registry 59 rows retained.
+  Evidence views and 29 configured map sources readable (LIMIT 0 checks);
+  water view reads 64 rows. No new geometry/browser validation claimed.
+- Evidence: artifacts/mereni/vodomery_reference_drop_old_fk_alert_rules_approved_20261012.json
+  and vodomery_reference_final_postflight_20261012.json. Earlier expanded final
+  proof failed solely on mistaken evidence-view count threshold; corrected
+  readonly helper/proofs preserve earlier artifact, no production repeat.
+- Activation remains false; scheduler/API/dashboard/Caddy not started/restarted.
+  Next prepare concrete env activation and separate process restart/start steps
+  for approvals, then prove actual import/checkpoints. No schema qgis deletion.
+
+### 2026-10-12 - Fourth approved old water FK removal verified
+
+- Approved expected-zero old FK removal committed 16:39:37 Europe/Prague.
+  Readonly postflight 16:39:47 passed; only old alert-rules FK remains,
+  all five new FKs valid, exact target/actions maintained.
+- All consumer counts unchanged, expected-zero 5; qgis registry retained with
+  59 rows. Reference 64 keys/revision 1/one sync row. Activation false, no restart.
+  Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_drop_old_fk_expected_zero_approved_20261012.json
+  and vodomery_reference_fourth_drop_readonly_verified_20261012.json.
+- Next separate approval: DROP vodomery_alert_rules_identifikace_fkey on
+  monitoring.vodomery_alert_rules, retain validated new FK. ACCESS EXCLUSIVE
+  can block reads/writes/API; lock 2s, statement 20s, precommit process check.
+  Final comprehensive readonly postflight follows; activation/restart still separate.
+
+### 2026-10-12 - Third approved old water FK removal verified
+
+- Approved events old FK removal committed 16:37:17 Europe/Prague after OS UAC.
+  Readonly postflight 16:37:26 passed; old measurement/profiles/events FKs absent,
+  remaining two originals intact, all five new FKs valid.
+- All consumer counts unchanged, events 200596; qgis registry retained with
+  59 rows. Reference 64 keys/revision 1/one sync row. Activation false, no restart.
+  Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_drop_old_fk_events_approved_20261012.json
+  and vodomery_reference_third_drop_readonly_verified_20261012.json.
+- Next separate approval: DROP vodomery_expected_zero_identifikace_fkey on
+  monitoring.vodomery_expected_zero, retain validated new FK. ACCESS EXCLUSIVE
+  can block reads/writes/API; lock 2s, statement 20s, precommit process check.
+
+### 2026-10-12 - Second approved old water FK removal verified
+
+- Waiting elevated invocation completed after OS UAC confirmation, without
+  duplicate execution: profiles old FK removed, committed 16:34:11 Europe/Prague.
+  Readonly postflight 16:35:02 passed; old measurement/profiles FKs absent,
+  remaining three originals intact, all five new FKs valid.
+- All consumer counts unchanged, profiles 189000; qgis registry retained with
+  59 rows. Reference 64 keys/revision 1/one sync row. Activation false, no restart.
+  Pinned runner/candidate hashes unchanged. Session 82850 completed successfully;
+  earlier UAC-pending entry below is historical.
+- Evidence under artifacts/mereni: vodomery_reference_drop_old_fk_profiles_approved_20261012.json
+  and vodomery_reference_second_drop_readonly_verified_20261012.json.
+- Next separate approval: DROP vodomery_anomaly_events_identifikace_fkey on
+  monitoring.vodomery_anomaly_events, retain validated new FK. ACCESS EXCLUSIVE
+  can block reads/writes/API; lock 2s, statement 20s, precommit process check.
+
+### 2026-10-12 - Second old FK removal approved; waiting for Windows UAC
+
+- User approved DROP vodomery_anomaly_profiles_identifikace_fkey on
+  monitoring.vodomery_anomaly_profiles. Elevated launcher started; Windows UAC
+  remains pending, consent process present, no phase journal/result yet.
+- Native exec session 82850 is still awaiting completion. Resume/poll this
+  invocation before any retry; do not launch a duplicate. Output expected under
+  artifacts/mereni/vodomery_reference_drop_old_fk_profiles_approved_20261012.json.
+- Last verified DB state: all five new FKs valid, four old FKs remain,
+  all counts unchanged, activation false, no restart. Authorization persists;
+  unreadable process identities must not be bypassed. Independent postflight
+  after commit must expect removed old tables measurement + profiles.
+
+### 2026-10-12 - First approved old water FK removal verified
+
+- Approved DROP of Mereni_vodomery_vse_identifikace_fkey on measurement table
+  committed 15:44:57 Europe/Prague. Readonly postflight 15:45:49 passed;
+  old measurement FK absent, other four originals intact, all five new FKs valid.
+- All consumer counts unchanged, measurements 2610286; qgis water registry
+  retained with 59 rows. Reference 64 keys/revision 1/one sync row.
+  Activation false, no restart; pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_drop_old_fk_mereni_approved_20261012.json
+  and vodomery_reference_first_drop_readonly_verified_20261012.json.
+- Next separate approval: DROP vodomery_anomaly_profiles_identifikace_fkey
+  on monitoring.vodomery_anomaly_profiles. Validated new RESTRICT/RESTRICT FK
+  remains. ACCESS EXCLUSIVE can block reads/writes/API; lock 2s, statement 20s,
+  precommit scheduler check extends transaction. Verifier supports --removed-old-table.
+
+### 2026-10-12 - All five water reference FK validations complete
+
+- Approved VALIDATE on monitoring.vodomery_alert_rules committed 15:42:42
+  Europe/Prague after OS UAC confirmation. Readonly postflight 15:42:58 passed;
+  all five new FKs convalidated=true, exact target/actions maintained.
+- New FKs 5/5, validated 5/5, old FKs 5/5. All consumer counts unchanged,
+  alert-rules 7; reference 64 keys/revision 1/one sync row. Activation false,
+  no restart. Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_validate_fk_alert_rules_approved_20261012.json
+  and vodomery_reference_fifth_validation_readonly_verified_20261012.json.
+- Next separate approval: DROP only Mereni_vodomery_vse_identifikace_fkey on
+  monitoring.Mereni_vodomery_vse. Validated reference FK remains RESTRICT/RESTRICT;
+  qgis table/data preserved. ACCESS EXCLUSIVE can briefly block reads/writes/API;
+  lock timeout 2s, statement timeout 20s; precommit process check extends lock time.
+
+### 2026-10-12 - Fourth approved water reference FK validation verified
+
+- Approved VALIDATE on monitoring.vodomery_expected_zero committed 15:38:18
+  Europe/Prague after OS UAC confirmation. Readonly postflight 15:38:31 passed;
+  four new FKs convalidated=true, only alert-rules still NOT VALID.
+- New FKs 5/5, validated 4/5, old FKs 5/5. All consumer counts unchanged,
+  expected-zero 5; reference 64 keys/revision 1/one sync row. Activation false,
+  no restart. Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_validate_fk_expected_zero_approved_20261012.json
+  and vodomery_reference_fourth_validation_readonly_verified_20261012.json.
+- Next separate approval: VALIDATE fk_vodomery_alert_rules_ident_reference on
+  monitoring.vodomery_alert_rules (7 rows), retaining old FK. Ordinary DML
+  compatible with validation locks; lock timeout 2s, statement timeout 20s.
+
+### 2026-10-12 - Third approved water reference FK validation verified
+
+- Approved VALIDATE on monitoring.vodomery_anomaly_events committed 15:34:18
+  Europe/Prague. Readonly postflight 15:34:30 passed; measurements, profiles and
+  events convalidated=true, exact target/actions maintained.
+- New FKs 5/5, validated 3/5, old FKs 5/5. All consumer counts unchanged,
+  events 200596; reference 64 keys/revision 1/one sync row. Activation false,
+  no restart. Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_validate_fk_events_approved_20261012.json
+  and vodomery_reference_third_validation_readonly_verified_20261012.json.
+- Next separate approval: VALIDATE fk_vodomery_expected_zero_ident_reference on
+  monitoring.vodomery_expected_zero (5 rows), retaining old FK. Ordinary DML
+  compatible with validation locks; lock timeout 2s, statement timeout 20s.
+
+### 2026-10-12 - Second approved water reference FK validation verified
+
+- Approved VALIDATE on monitoring.vodomery_anomaly_profiles committed 15:32:22
+  Europe/Prague. Readonly postflight 15:32:34 passed; measurements and profiles
+  convalidated=true, exact target/actions maintained.
+- New FKs 5/5, validated 2/5, old FKs 5/5. All consumer counts unchanged,
+  profiles 189000; reference 64 keys/revision 1/one sync row. Activation false,
+  no restart. Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_validate_fk_profiles_approved_20261012.json
+  and vodomery_reference_second_validation_readonly_verified_20261012.json.
+- Next separate approval: VALIDATE fk_vodomery_events_ident_reference on
+  monitoring.vodomery_anomaly_events (200596 rows), retaining old FK. Ordinary
+  DML compatible with validation locks; lock timeout 2s, statement timeout 20s.
+
+### 2026-10-12 - First approved water reference FK validation verified
+
+- Approved VALIDATE on monitoring.Mereni_vodomery_vse committed 15:29:12
+  Europe/Prague. Readonly postflight 15:29:37 passed, convalidated=true for
+  fk_vodomery_mereni_ident_reference, exact target/actions maintained.
+- New FKs 5/5, validated 1/5, old FKs 5/5. All consumer counts unchanged,
+  measurements 2610286; reference 64 keys/revision 1/one sync row.
+  Activation false, no restart. Pinned runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_validate_fk_mereni_approved_20261012.json
+  and vodomery_reference_first_validation_readonly_verified_20261012.json.
+- Next separate approval: VALIDATE fk_vodomery_profiles_ident_reference on
+  monitoring.vodomery_anomaly_profiles (189000 rows), retain old FK. SHARE
+  UPDATE EXCLUSIVE consumer/ROW SHARE reference, ordinary DML compatible;
+  lock 2s, statement 20s. Verifier now accepts explicit --validated-table set.
+
+### 2026-10-12 - Fifth approved water reference FK verified; ADD phase complete
+
+- Approved ADD on monitoring.vodomery_alert_rules committed at 15:27:11
+  Europe/Prague; fk_vodomery_alert_rules_ident_reference targets evidence reference,
+  RESTRICT/RESTRICT, NOT DEFERRABLE, NOT VALID. Readonly postflight 15:27:24 passed.
+- New FKs 5/5, validated 0/5, old FKs 5/5. All consumer counts unchanged,
+  alert-rules 7; reference 64 keys/revision 1/one sync row. Activation false,
+  no scheduler restart. Runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_add_fk_alert_rules_approved_20261012.json
+  and vodomery_reference_fifth_fk_readonly_verified_20261012.json.
+- Next separate approval: VALIDATE fk_vodomery_mereni_ident_reference on
+  monitoring.Mereni_vodomery_vse (2610286 rows), retaining old FK. SHARE UPDATE
+  EXCLUSIVE on consumer, ROW SHARE on reference, ordinary DML compatible;
+  lock timeout 2s, statement timeout 20s. Timeout rolls back this phase only.
+
+### 2026-10-12 - Fourth approved water reference FK committed and verified
+
+- Approved ADD on monitoring.vodomery_expected_zero committed at 15:25:05
+  Europe/Prague; fk_vodomery_expected_zero_ident_reference targets evidence reference,
+  RESTRICT/RESTRICT, NOT DEFERRABLE, NOT VALID. Readonly postflight 15:25:16 passed.
+- New FKs 4/5, validated 0/5, old FKs 5/5. All consumer counts unchanged,
+  expected-zero 5; reference 64 keys/revision 1/one sync row. Activation false,
+  no scheduler restart. Runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_add_fk_expected_zero_approved_20261012.json
+  and vodomery_reference_fourth_fk_readonly_verified_20261012.json.
+- Next separate approval: ADD NOT VALID fk_vodomery_alert_rules_ident_reference
+  on monitoring.vodomery_alert_rules, retaining old FK and nullable identifikace.
+  SHARE ROW EXCLUSIVE on consumer/reference; lock timeout 2s, statement timeout
+  20s. All five ADD batches precede VALIDATE batches.
+
+### 2026-10-12 - Third approved water reference FK committed and verified
+
+- Approved ADD on monitoring.vodomery_anomaly_events committed at 15:22:50
+  Europe/Prague; fk_vodomery_events_ident_reference targets evidence reference,
+  RESTRICT/RESTRICT, NOT DEFERRABLE, NOT VALID. Readonly postflight 15:23:05 passed.
+- New FKs 3/5, validated 0/5, old FKs 5/5. All consumer counts unchanged,
+  events 200596; reference 64 keys/revision 1/one sync row. Activation false,
+  no scheduler restart. Runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_add_fk_events_approved_20261012.json
+  and vodomery_reference_third_fk_readonly_verified_20261012.json.
+- Next separate approval: ADD NOT VALID fk_vodomery_expected_zero_ident_reference
+  on monitoring.vodomery_expected_zero, retaining old FK. SHARE ROW EXCLUSIVE
+  on consumer/reference; lock timeout 2s, statement timeout 20s. All five ADD
+  batches precede VALIDATE batches.
+
+### 2026-10-12 - Second approved water reference FK committed and verified
+
+- Approved ADD on monitoring.vodomery_anomaly_profiles committed at 15:18:51
+  Europe/Prague; fk_vodomery_profiles_ident_reference targets evidence reference,
+  RESTRICT/RESTRICT, NOT DEFERRABLE, NOT VALID. Readonly postflight 15:19:19 passed.
+- New FKs 2/5, validated 0/5, old FKs 5/5. All consumer counts unchanged,
+  profiles 189000; reference 64 keys/revision 1/one sync row. Activation false,
+  no scheduler restart. Runner/candidate hashes unchanged.
+- Evidence under artifacts/mereni: vodomery_reference_add_fk_profiles_approved_20261012.json
+  and vodomery_reference_second_fk_readonly_verified_20261012.json.
+- Next separate approval: ADD NOT VALID fk_vodomery_events_ident_reference
+  on monitoring.vodomery_anomaly_events, retaining old FK. SHARE ROW EXCLUSIVE
+  on consumer/reference; lock timeout 2s, statement timeout 20s. All five ADD
+  batches precede VALIDATE batches. Verifier accepts explicit --added-table set.
+
+### 2026-10-12 - First approved water reference FK committed and verified
+
+- Explicitly approved ADD on monitoring.Mereni_vodomery_vse committed at
+  15:08:37 Europe/Prague: fk_vodomery_mereni_ident_reference, evidence reference,
+  RESTRICT/RESTRICT, NOT DEFERRABLE, NOT VALID. Readonly postflight 15:12:23 passed.
+- All five old FKs intact; consumer counts unchanged (measurements 2610286).
+  Reference 64 keys/revision 1/one state row. New FKs 1/5, validated 0/5.
+  Activation false, scheduler not restarted. No qgis removal.
+- Evidence under artifacts/mereni: vodomery_reference_add_fk_mereni_approved_20261012.json
+  and vodomery_reference_first_fk_readonly_verified_20261012.json.
+- Next separate approval: ADD NOT VALID fk_vodomery_profiles_ident_reference
+  on monitoring.vodomery_anomaly_profiles, same reference/actions, retaining old FK.
+  Automatic SHARE ROW EXCLUSIVE on consumer/reference; lock 2s, statement 20s.
+  Prepared gated elevated launcher: scripts/database/invoke_water_reference_phase.ps1.
+  Validate only after all five ADD operations; pinned runner/candidate unchanged.
+
+### 2026-10-12 - Approved water-meter create-fill committed and independently verified
+
+- User confirmed continuing under existing create-fill approval; new OS UAC
+  accepted. Both production reference tables created at 15:04:03 Europe/Prague,
+  64 keys, one sync row, revision 1; scheduler absence and fresh backup gates
+  retained. No restart/activation. Prior cancelled attempt performed no DB write.
+- Independent readonly postflight at 15:04:19 passed: exact keys/hash/columns,
+  original owner/effective runtime grants and PUBLIC revoke verified. Consumer
+  counts unchanged and all five old FKs intact; no new FK exists yet.
+- Evidence: artifacts/mereni/vodomery_reference_create_fill_approved_20261012.json
+  and vodomery_reference_create_fill_readonly_verified_20261012.json in same directory.
+- Next separate operation approval: add NOT VALID RESTRICT/RESTRICT FK
+  fk_vodomery_mereni_ident_reference on monitoring.Mereni_vodomery_vse.
+  Explain automatic SHARE ROW EXCLUSIVE on consumer/reference, lock timeout 2s,
+  statement timeout 20s. Validation/removal remain later independent operations.
+- Owner=runtime privilege qualification remains accepted; no strict owner-role
+  isolation claimed. Earlier elevation-blocked entries are history.
+
+### 2026-10-12 - Create-fill approved; OS elevation prevented execution
+
+- User explicitly approved create-fill of both reference tables/64 keys/state
+  row and reviewed owner/grants. Elevated launcher was cancelled by Windows UAC
+  before the migration Python process/journal. Readonly check proved both
+  target tables still absent.
+- Normal-session fallback preserved all gates and refused unreadable process
+  identities (scheduler_reappeared_or_identity_unreadable, not_started) before
+  DB connection/write. No create-fill journal/output exists. Authorization
+  persists; actual execution needs OS-elevated identity validation, no guard bypass.
+- Added prepared approved-batch launcher and independent read-only create-fill
+  postflight helper. Awaiting clarification whether user can see UAC dialog;
+  no renewed operation approval required. Do not proceed to FK batches yet.
+
+### 2026-10-12 - Approved scheduler stop scope and fresh production backup completed
+
+- User approved scheduler-only stop and fresh backup. Stop helper refused stale
+  heartbeat before process action; elevated inspection found scheduler already
+  absent. Double fresh identity/listener verification at 14:37:54 Europe/Prague
+  proved absence and retained API/dashboard/Caddy. No kill performed; prior exit
+  cause unestablished. DB readonly check: seven idle connections, zero open txns.
+- Fresh full backup verified at 14:40:09: 343023403 bytes, SHA-256
+  3a73bcb43dea86f26bc6bba134b666d1d866df81d8bcce0905eda6df738dc4c6,
+  full archive decode and ownership/ACL/comments/sequences retained. Private
+  manifest in LOCALAPPDATA recovery/gis_recovery_final_20261009/
+  production_before_gis_20261012_123935.manifest.json.
+- Evidence: artifacts/mereni/water_scheduler_already_absent_20261012_123754_725.json,
+  water_reference_backup_20261012_123934_782.jsonl and
+  vodomery_reference_preflight_after_backup_20261012.json in same directory.
+- New after-backup preflight ready; production reference tables/FKs unchanged,
+  activation false, scheduler not restarted. Next approval: create-fill two
+  local tables/64 keys/state row, original owner and grant policy in runbook.
+  Runtime owner privileges are not restricted by column grants.
+
+### 2026-10-12 - Water-meter reference step 5 prepared; operational approval pending
+
+- Added gated one-operation migration helper and production runbook, with plan/
+  runner/candidate hashes, connection identity, fresh stop and full verified
+  backup gates. Per-table add/validate/drop and restore/remove-new rollback
+  phases; no activation, process control, automatic resume or CASCADE.
+- 68 local tests passed. Synthetic approved-copy rehearsal tested phase logic,
+  ownership/grants and complete five-table forward/return roundtrip; entire
+  transaction rolled back. Evidence: artifacts/mereni/vodomery_reference_production_runner_rehearsal_20261012.json.
+- Fresh readonly preflight at 12:27:29 UTC ready: 64 source/59 legacy keys,
+  all references covered, old FKs valid, new targets absent, activation false.
+  Owner matches runtime; column grants do not remove implicit owner rights.
+  Ownership/ACL policy needs concrete create-fill review.
+- Backup tooling preflight passed; no new backup or production apply yet.
+  Scheduler remains running. Next is separately approved scheduler-only stop,
+  then fresh backup. Old GIS stop proof invalid after scheduler restoration.
+- Runbook: ../plans/database/VODOMERY_LOCAL_REFERENCE_PRODUCTION_RUNBOOK.md.
+  Preflight: artifacts/mereni/vodomery_reference_production_preflight_verified_20261012.json.
+
+### 2026-10-12 - Water-meter reference step 4 source integration candidate verified
+
+- Added disabled-by-default VODOMERY_REFERENCE_ENABLED runtime integration,
+  full direct MSSQL source adapter, synchronization before import, pre-filter
+  identifier guards, manual expected-zero/rule preparation and derived profile/
+  event/outlier guards. ORM targets updated; old map relationship is viewonly
+  with no measurement delete-orphan. Latent subscription model is not a sixth
+  production FK migration. API inventory/authorization regression updated.
+- 446 water-meter/API regression tests passed. Read-only audit at 11:55:14 UTC
+  proved direct MSSQL/foreign source same 64 valid keys, activation false,
+  reference/state absent, non-superuser role with required existing consumer
+  CRUD/owner-role availability. New target ownership/grants remain step-5 gates.
+- Evidence: artifacts/mereni/vodomery_reference_integration_tests_20261012.xml,
+  vodomery_reference_integration_privileges_20261012.json and 15-file
+  vodomery_reference_integration_candidate_manifest_20261012.json in that directory.
+- Step 4 source preparation complete, not deployed/activated. No .env change,
+  production DDL/DML, process restart or new runtime import executed. Next step 5:
+  concrete migration/fill/ACL/preflight/backup/lock review and per-operation approval.
+  Plan: ../plans/database/VODOMERY_LOCAL_REFERENCE_INTEGRATION.md.
+
+### 2026-10-12 - Water-meter reference step 3 complete; integration next
+
+- Added caller-owned PostgreSQL reference_store adapter: atomic reference/state
+  writes, revision CAS, postwrite verification/savepoint rollback and bounded
+  failed-attempt metadata. No application wiring, own engine, DDL or delivery.
+- Final unit suite: 41 passed. Expanded rollback-only DB rehearsal: 21 checks
+  passed, including repeat/absence/return/outage and failed-apply atomicity.
+- User then approved separate removal of the synthetic test portion of the copy.
+  Actual two-client proof in gis_rehearsal_20261008/new concurrency schema passed:
+  stale writer rejected, winner revision/content verified; both test tables and
+  schema removed without CASCADE, cleanup verified read-only. Production unchanged.
+- Evidence: artifacts/mereni/vodomery_reference_store_final_unit_tests_20261012.xml,
+  vodomery_reference_store_pg_rehearsal_20261012.json and
+  vodomery_reference_concurrency_pg_rehearsal_20261012.json in the same directory.
+- Step 3 local helpers/isolated evidence closed. Next step 4: complete writer/API/
+  manual/ORM/source-adapter integration and actual privileges. SQL candidates
+  still require production fill/ACL/backup/apply gates in step 5.
+
+### 2026-10-12 - Approved isolated water-meter FK rehearsal passed
+
+- User explicitly approved the proposed synthetic test in gis_rehearsal_20261008.
+  Executed the gated runner: all 13 checks passed (five validated RESTRICT FKs,
+  unknown keys, delete/update rejection, timestamp/whitespace checks, absent-source
+  historical backfill, nullable rule and restoration of original FKs).
+- Entire test transaction rolled back; separate read-only verification confirmed
+  vodomery_reference_test_20261012 does not exist. No production writes, existing
+  rehearsal-table changes, process control or delivery. Evidence:
+  artifacts/mereni/vodomery_reference_pg_rehearsal_20261012.json.
+- Step 3 FK/retention/backfill/rollback item complete. Full step 3 remains open:
+  actual sync-state DB adapter and two-client concurrency proof still pending.
+  Earlier pending-target bullets describe the prior proposal state.
+
+### 2026-10-12 - Water-meter reference step 3 local preparation verified
+
+- Added pure reference planner, file-only dry-run, guarded six-stage SQL
+  candidates and explicitly gated rollback-only synthetic PostgreSQL rehearsal
+  runner. No application wiring, .env mutation, production connection/write,
+  process action or delivery. Unit tests and synthetic CLI review/accept smoke
+  passed (34 tests); artifacts/mereni/vodomery_reference_unit_tests_verified_20261012.xml.
+- Step 3 remains open: proposed isolated DB gis_rehearsal_20261008 and new
+  synthetic schema vodomery_reference_test_20261012 await explicit target
+  confirmation. Rehearsal runner has not been executed against any DB.
+  Actual PostgreSQL FK/rollback and multi-client synchronization proof pending.
+- Details/limits: ../plans/database/VODOMERY_LOCAL_REFERENCE_REHEARSAL.md.
+  SQL candidates are not a completed production apply/ACL/fill runner.
+
+### 2026-10-12 - Water-meter reference step 2 closed after explicit action approval
+
+- User explicitly confirmed all five proposed ON DELETE RESTRICT / ON UPDATE
+  RESTRICT FKs, no consumption-point identifier change on device exchange,
+  and a separate controlled migration for renaming. Recorded DEC-180 and
+  closed design step 2 in the partial plan and version-1 contract.
+- Next: step 3 local helper/dry-run/test preparation. Full runtime-writer,
+  ORM and actual privilege verification remains step 4. No code/DB/runtime
+  mutation in this approval-recording turn; production apply remains separate.
+- The preceding pending-action entries are historical proposal status.
+
+### 2026-10-12 - Water-meter reference step 2 contract prepared for review
+
+- Saved ../plans/database/VODOMERY_LOCAL_REFERENCE_CONTRACT.md version 1:
+  four-column local reference, separate sync state/revision, validated full
+  snapshots, review of every disappeared key, historical-key retention,
+  minimal runtime rights and writer ordering. No DB/runtime/source-code changes.
+- Proposed all five FKs ON DELETE RESTRICT / ON UPDATE RESTRICT; user decision
+  pending, step 2 remains open. This would replace four delete cascades and
+  the measurement update cascade. DEC-179 accepted direction remains unchanged.
+- Source inspection found MAX(source_recid) import progress and silent unknown
+  key filtering; contract requires rejecting the import before commit on any
+  unknown candidate key, preventing later recids from skipping that row.
+- Next: confirm concrete FK actions, then local helper/test preparation in
+  step 3. Full writer/ORM/relationship review remains step 4; production apply
+  is separately approved step 5. Scheduler remains running.
+
+### 2026-10-12 - Local water-meter reference direction accepted; first step complete
+
+- User selected the local PostgreSQL reference-table direction and requested
+  a staged partial plan. Saved VODOMERY-REFERENCE-001 at
+  ../plans/database/VODOMERY_LOCAL_REFERENCE_PLAN.md and recorded DEC-179.
+- identifikace progressively denotes a consumption point with physical devices
+  assigned over time. Parent meter-replacement plan now explicitly qualifies
+  its earlier exchange-date suffix proposal; no current identifiers changed.
+- Read-only preflight at 10:15:34 Europe/Prague: proposed table absent, source
+  has 64 distinct identifiers with no null, blank, whitespace or duplicate
+  keys; all seven reviewed identifier columns use varchar(250) with compatible
+  default collation. Evidence:
+  artifacts/mereni/vodomery_reference_preflight_20261012.json.
+- Next is step 2: settle table/synchronization/FK-action contract, then review
+  all runtime writers before implementation. No DB/FK/runtime changes; scheduler
+  remains running. Production migration and qgis removal need separate approval.
+
+### 2026-10-12 - MSSQL water-meter FK candidate assessed read-only
+
+- User requested evaluating mssql.Zarizeni_vodomery as replacement FK target.
+  09:44:16 read-only proof: PostgreSQL foreign table via ogr_fdw, no local
+  PK/UNIQUE/index; direct PostgreSQL FK target unsupported. Data coverage passes:
+  64 unique/non-null identifiers, all 59 qgis keys covered, zero missing keys
+  or rows in all five monitoring FK tables. Evidence:
+  artifacts/mereni/qgis_fk_mssql_candidate_20261012.json.
+- Possible next design: local reference-key table supplied from MSSQL,
+  coordinated with import order, outage behavior and historical-key retention.
+  Proposal only; no schema/sync/FK change approved or executed. Audit addendum:
+  ../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md.
+
+### 2026-10-12 - Current water-meter view confirmed; legacy qgis FKs remain
+
+- User confirms current water-meter logic uses evidence."v_VODOMĚRY".
+  Read-only 09:21:24 proof: view depends on evidence.vodovodni_uzly,
+  mssql.Zarizeni_vodomery and monitoring.posledni_mereni_vodomery, not qgis.
+  View has 64 unique/non-null identifiers, covers all 59 qgis registry keys
+  plus five additional keys. All five monitoring FK tables have zero current
+  non-null identifiers missing from this view.
+- Five physical FKs still target qgis.vodoměry; view usage does not remove
+  them. Next scope is legacy-FK integrity policy and registry disposition,
+  not automatically moving qgis registry into evidence or changing the view.
+  No FK/view/data/runtime mutation. Coverage evidence:
+  artifacts/mereni/qgis_vodomery_view_coverage_20261012.json; audit addendum:
+  ../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md.
+
+### 2026-10-12 - Dashboard maps confirmed; qgis retirement read-only audit
+
+- User confirmed dashboard maps now display correctly after GIS restoration.
+  Detailed filter-combination visual validation was not separately reported.
+  Scheduler remains restored; this audit did not change runtime or DB objects.
+- Fresh read-only audit confirms five validated monitoring FKs still target
+  qgis."vodoměry", covering 2999246 non-null referencing rows (snapshot).
+  Database-level search_path still includes qgis; seven unqualified table
+  names resolve there. Current 29 map sources and reviewed views/functions
+  have no discovered qgis dependency. Recursive catalog review confirms
+  external dependency objects are the five FKs and their internal RI triggers.
+- qgis has 32 tables / 1918 rows, 26 sequences, 37 indexes. Fifteen of 25
+  same-name evidence comparisons differ in common nonspatial projections;
+  seven qgis tables lack same-name evidence counterparts. No deletion approved
+  or executed. Coordinate registry preservation and FK policy with the
+  runtime drop_legacy_identifikace_fk helper before any schema move.
+- Authoritative report: ../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md.
+  Source helper: scripts/database/audit_qgis_dependencies.py; sanitized
+  artifacts qgis_dependency_audit_2026_10_12_v2.json and
+  qgis_dependency_supplement_2026_10_12.json under artifacts/mereni.
+  External QGIS/client usage and arbitrary dynamic SQL remain evidence gaps.
+
+### 2026-10-12 - Scheduler restored after completed GIS recovery
+
+- User explicitly approved scheduler-only start. Elevated existing helper
+  verified startup at 08:42:44 Europe/Prague: started=true, fresh_heartbeat=true,
+  status=verified, one scheduler tree (PID 23288), retained_listeners_verified=true.
+  New heartbeat 08:42:43.639898; next quarter_hour_job 08:46:00.
+  Evidence: artifacts/mereni/gis_scheduler_start_20261012_064244_682.json.
+- API/dashboard/Caddy retained; no workstation or HOST restart. GIS restoration
+  remains complete: geometry 66/66, indexes 9/9, triggers 4/4, views 20/20.
+  Read-only all-object/ACL/data and 29 map-source GeoJSON checks passed before
+  startup. Browser map/filter visual validation remains unconfirmed; schema
+  migration/qgis retirement remains separate work.
+- Scheduler stop evidence from 07:18:03 is now invalid for further applies.
+  Backup production_before_gis_20261012_051912.manifest.json remains historical
+  pre-recovery evidence. A future intervention needs newly reviewed runtime
+  state, separate stop approval and fresh backup.
+
+### 2026-10-12 - Production GIS database restoration complete; scheduler stopped
+
+- Last separately approved revize.v_mapa_terminy_zarizeni committed and verified
+  at 08:39:21 Europe/Prague, including owner/effective ACL. Geometry 66/66,
+  GiST indexes 9/9, missing triggers 4/4 and views 20/20 now restored.
+  Evidence: artifacts/mereni/gis_apply_view_mapa_terminy_20261012_approved.jsonl.
+- Independent ordinary-account read-only verification at 08:40:13 passed:
+  all 4620 geometry rows exact, nonspatial data matches source, all reviewed
+  object definitions/states/owners match, all 20 view ACLs match and SELECT
+  access passes. Evidence: artifacts/mereni/gis_final_readonly_verified_20261012.json.
+- Full SELECT count checks on 20 views and normalization/transformation/GeoJSON
+  checks on all 29 configured map sources passed at 08:41:03 (1303 drawable
+  geometries). Evidence: artifacts/mereni/gis_views_maps_readonly_verified_20261012.json.
+  Browser dashboard map/filter visual validation remains unconfirmed.
+- Scheduler remains stopped since approved 07:18:03 stop; API/dashboard/Caddy
+  were retained. Scheduler start requires separate explicit approval. HOST
+  remained running; no connection gate/client termination/database swap.
+  Fresh verified private backup production_before_gis_20261012_051912.manifest.json
+  retained. Schema migration/qgis retirement remains separate pending work.
+
+### 2026-10-12 - Nineteenth GIS view committed and verified
+
+- Separately approved evidence.v_MANOMETRY restored at 08:38:25 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_manometry_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 19/20.
+  Last proposed revize.v_mapa_terminy_zarizeni in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Eighteenth GIS view committed and verified
+
+- Separately approved monitoring.posledni_mereni_manometry restored at
+  08:37:32 Europe/Prague: object_verified, committed=true; definition, owner
+  and effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_posledni_mereni_manometry_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 18/20.
+  Next proposed evidence.v_MANOMETRY in verified dependency order; separate
+  apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Seventeenth GIS view committed and verified
+
+- Separately approved evidence."v_ZÁVORY" restored at 08:36:32 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_zavory_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 17/20.
+  Next proposed monitoring.posledni_mereni_manometry in verified dependency
+  order; separate apply approval pending. Scheduler stopped; backup retained.
+
+### 2026-10-12 - Sixteenth GIS view committed and verified
+
+- Separately approved evidence."v_ZDVIHACÍ PLOŠINY" restored at 08:35:43
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_zdvihaci_plosiny_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 16/20.
+  Next proposed evidence."v_ZÁVORY" in verified dependency order; separate
+  apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Fifteenth GIS view committed and verified
+
+- Separately approved evidence."v_VÝTAHY" restored at 08:34:50 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_vytahy_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 15/20.
+  Next proposed evidence."v_ZDVIHACÍ PLOŠINY" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Fourteenth GIS view committed and verified
+
+- Separately approved evidence.v_VZT restored at 08:34:00 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_vzt_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 14/20.
+  Next proposed evidence."v_VÝTAHY" in verified dependency order; separate
+  apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Thirteenth GIS view committed and verified
+
+- Separately approved evidence."v_VODOMĚRY" restored at 08:33:05
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_vodomery_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 13/20.
+  Next proposed evidence.v_VZT in verified dependency order; separate apply
+  approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Twelfth GIS view committed and verified
+
+- Separately approved evidence."v_TLAKOVÉ NÁDOBY" restored at 08:32:07
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_tlakove_nadoby_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 12/20.
+  Next proposed evidence."v_VODOMĚRY" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Eleventh GIS view committed and verified
+
+- Separately approved evidence."v_SPALINOVÉ CESTY" restored at 08:31:05
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_spalinove_cesty_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 11/20.
+  Next proposed evidence."v_TLAKOVÉ NÁDOBY" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Tenth GIS view committed and verified
+
+- Separately approved evidence."v_SEKČNÍ VRATA" restored at 08:30:04
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_sekcni_vrata_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 10/20.
+  Next proposed evidence."v_SPALINOVÉ CESTY" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Ninth GIS view committed and verified
+
+- Separately approved evidence."v_RYCHLOBĚŽNÉ ROLETY" restored at 08:29:06
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_rychlobezne_rolety_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 9/20.
+  Next proposed evidence."v_SEKČNÍ VRATA" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Eighth GIS view committed and verified
+
+- Separately approved evidence."v_PLYNOVÁ ZAŘÍZENÍ" restored at 08:28:17
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_plynova_zarizeni_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 8/20.
+  Next proposed evidence."v_RYCHLOBĚŽNÉ ROLETY" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Seventh GIS view committed and verified
+
+- Separately approved evidence."v_PLYNOMĚRY" restored at 08:27:28
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_plynomery_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 7/20.
+  Next proposed evidence."v_PLYNOVÁ ZAŘÍZENÍ" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Sixth GIS view committed and verified
+
+- Separately approved evidence.v_PATRA_GEOMETRY restored at 08:26:38
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_patra_geometry_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 6/20.
+  Next proposed evidence."v_PLYNOMĚRY" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Fifth GIS view committed and verified
+
+- Separately approved evidence.v_KLIMATIZACE restored at 08:25:43 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_klimatizace_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 5/20.
+  Next proposed evidence.v_PATRA_GEOMETRY in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - Fourth GIS view committed and verified
+
+- Separately approved evidence.v_KALORIMETRY restored at 08:24:23 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_kalorimetry_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 4/20.
+  Next proposed evidence.v_KLIMATIZACE in verified dependency order; separate
+  apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Third GIS view committed and verified
+
+- Separately approved evidence.v_HYDRANTY restored at 08:23:32 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_hydranty_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 3/20.
+  Next proposed evidence.v_KALORIMETRY in verified dependency order; separate
+  apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Second GIS view committed and verified
+
+- Separately approved evidence."v_HASÍCÍ PŘÍSTROJE" restored at 08:22:42
+  Europe/Prague: object_verified, committed=true; definition, owner and
+  effective ACL verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_hasici_pristroje_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 2/20.
+  Next proposed evidence.v_HYDRANTY in verified dependency order; separate
+  apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - First GIS view committed and verified
+
+- Separately approved evidence."v_DVEŘE" restored at 08:21:38 Europe/Prague:
+  object_verified, committed=true; definition, owner and effective ACL verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_view_dvere_20261012_approved.jsonl.
+- Geometry complete 66/66, indexes 9/9, triggers 4/4; views complete 1/20.
+  Next proposed evidence."v_HASÍCÍ PŘÍSTROJE" in verified dependency order;
+  separate apply approval pending. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - All four missing GIS triggers restored
+
+- Separately approved trg_recompute_network_potrubi on
+  evidence.vodovodni_potrubi restored at 08:20:33 Europe/Prague:
+  object_verified, committed=true; definition and enabled state verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_trigger_recompute_network_20261012_approved.jsonl.
+- Geometry complete 66/66; indexes complete 9/9; missing triggers complete
+  4/4. Twenty views remain. First proposed evidence."v_DVEŘE" in verified
+  dependency order; separate apply approval pending. Restore preserves source
+  owner and effective ACL. Scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Third missing GIS trigger committed and verified
+
+- Separately approved trg_recompute_topeni_from_topeni_potrubi on
+  evidence.topeni_potrubi restored at 08:18:37 Europe/Prague: object_verified,
+  committed=true; definition and enabled state verified after commit.
+  All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_trigger_recompute_topeni_20261012_approved.jsonl.
+- Geometry complete 66/66; indexes complete 9/9. One trigger and twenty
+  views remain. Last proposed trigger trg_recompute_network_potrubi on
+  evidence.vodovodni_potrubi; separate apply approval pending. Scheduler
+  remains stopped; fresh verified backup retained.
+
+### 2026-10-12 - Second missing GIS trigger committed and verified
+
+- Separately approved trg_fill_topeni_potrubi on evidence.topeni_potrubi
+  restored at 08:17:33 Europe/Prague: object_verified, committed=true;
+  definition and enabled state verified after commit. All geometry values
+  checked before apply.
+  Evidence: artifacts/mereni/gis_apply_trigger_fill_topeni_20261012_approved.jsonl.
+- Geometry complete 66/66; indexes complete 9/9. Two triggers and twenty
+  views remain. Next proposed trg_recompute_topeni_from_topeni_potrubi on
+  evidence.topeni_potrubi; separate apply approval pending. Scheduler remains
+  stopped; fresh verified backup retained.
+
+### 2026-10-12 - First missing GIS trigger committed and verified
+
+- Separately approved set_nodes_plynovodni_potrubi_trg on
+  evidence.plynovodni_potrubi restored at 08:16:40 Europe/Prague:
+  object_verified, committed=true; definition and enabled state verified
+  after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_trigger_set_nodes_plyn_20261012_approved.jsonl.
+- Geometry complete 66/66; indexes complete 9/9. Three triggers and twenty
+  views remain. Next proposed trg_fill_topeni_potrubi on evidence.topeni_potrubi;
+  separate apply approval pending. Scheduler remains stopped; backup retained.
+
+### 2026-10-12 - All nine GIS dependency indexes restored
+
+- Separately approved qgis."idx_vodoměry_geom" on qgis."vodoměry" restored
+  at 08:15:28 Europe/Prague: object_verified, committed=true; definition
+  verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_qgis_vodomery_20261012_approved.jsonl.
+- Geometry complete 66/66; indexes complete 9/9. Four missing triggers and
+  twenty views remain. First proposed trigger set_nodes_plynovodni_potrubi_trg
+  on evidence.plynovodni_potrubi; separate apply approval pending. Scheduler
+  remains stopped; fresh verified backup retained.
+
+### 2026-10-12 - Eighth GIS dependency index committed and verified
+
+- Separately approved qgis."idx_plynoměry_geom" on qgis."plynoměry" restored
+  at 08:14:34 Europe/Prague: object_verified, committed=true; definition
+  verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_qgis_plynomery_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: one index,
+  four triggers, twenty views. Last proposed index qgis."idx_vodoměry_geom"
+  on qgis."vodoměry"; separate apply approval pending. Scheduler remains
+  stopped; fresh verified backup retained.
+
+### 2026-10-12 - Seventh GIS dependency index committed and verified
+
+- Separately approved qgis.idx_manometry_geom on qgis.manometry restored
+  at 08:13:45 Europe/Prague: object_verified, committed=true; definition
+  verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_qgis_manometry_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: two indexes,
+  four triggers, twenty views. Next proposed qgis."idx_plynoměry_geom" on
+  qgis."plynoměry"; separate apply approval pending. Scheduler remains stopped;
+  fresh verified backup retained.
+
+### 2026-10-12 - Sixth GIS dependency index committed and verified
+
+- Separately approved qgis.idx_kalorimetry_geom on qgis.kalorimetry restored
+  at 08:12:57 Europe/Prague: object_verified, committed=true; definition
+  verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_qgis_kalorimetry_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: three indexes,
+  four triggers, twenty views. Next proposed qgis.idx_manometry_geom on
+  qgis.manometry; separate apply approval pending. Scheduler remains stopped;
+  fresh verified backup retained.
+
+### 2026-10-12 - Fifth GIS dependency index committed and verified
+
+- Separately approved evidence.vodovodni_uzly_geom_idx on
+  evidence.vodovodni_uzly restored at 08:12:07 Europe/Prague:
+  object_verified, committed=true; definition verified after commit.
+  All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_vodovodni_uzly_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: four indexes,
+  four triggers, twenty views. Next proposed qgis.idx_kalorimetry_geom on
+  qgis.kalorimetry; separate apply approval pending. Scheduler remains stopped;
+  fresh verified backup retained.
+
+### 2026-10-12 - Fourth GIS dependency index committed and verified
+
+- Separately approved evidence.vodovodni_potrubi_geom_idx on
+  evidence.vodovodni_potrubi restored at 08:11:19 Europe/Prague:
+  object_verified, committed=true; definition verified after commit.
+  All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_vodovodni_potrubi_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: five indexes,
+  four triggers, twenty views. Next proposed evidence.vodovodni_uzly_geom_idx
+  on evidence.vodovodni_uzly; separate apply approval pending. Scheduler
+  remains stopped; fresh verified backup retained.
+
+### 2026-10-12 - Third GIS dependency index committed and verified
+
+- Separately approved evidence.topeni_potrubi_geom_gix on
+  evidence.topeni_potrubi restored at 08:09:21 Europe/Prague:
+  object_verified, committed=true; definition verified after commit.
+  All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_topeni_potrubi_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: six indexes,
+  four triggers, twenty views. Next proposed evidence.vodovodni_potrubi_geom_idx
+  on evidence.vodovodni_potrubi; separate apply approval pending. Scheduler
+  remains stopped; fresh verified backup retained.
+
+### 2026-10-12 - Second GIS dependency index committed and verified
+
+- Separately approved evidence.plynovodni_potrubi_geom_idx on
+  evidence.plynovodni_potrubi restored at 08:07:25 Europe/Prague:
+  object_verified, committed=true; definition verified after commit.
+  All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_plynovodni_potrubi_20261012_approved.jsonl.
+- Geometry phase complete 66/66. Dependencies remaining: seven indexes,
+  four triggers, twenty views. Next proposed evidence.topeni_potrubi_geom_gix
+  on evidence.topeni_potrubi; separate apply approval pending. Scheduler
+  remains stopped; fresh verified backup retained.
+
+### 2026-10-12 - First GIS dependency index committed and verified
+
+- Separately approved evidence.radiatory_geom_gix on evidence."RADIÁTORY"
+  restored at 08:06:29 Europe/Prague: object_verified, committed=true;
+  definition verified after commit. All geometry values checked before apply.
+  Evidence: artifacts/mereni/gis_apply_index_radiatory_20261012_approved.jsonl.
+- Geometry phase remains complete 66/66. Dependencies remaining: eight indexes,
+  four triggers, twenty views. Next proposed index:
+  evidence.plynovodni_potrubi_geom_idx on evidence.plynovodni_potrubi;
+  separate apply approval pending. Scheduler remains stopped; fresh verified
+  production_before_gis_20261012_051912.manifest.json retained.
+
+### 2026-10-12 - Geometry phase complete; dependency restoration pending
+
+- Separately approved evidence.vodovodni_potrubi apply completed at 08:04:21
+  Europe/Prague: 253 rows, table_verified, committed=true. trg_set_nodes
+  restored to exact prior state before commit; geometry, nonspatial data and
+  retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_vodovodni_potrubi_20261012_approved.jsonl.
+- Independent read-only preflight of all 66 tables completed at 08:05:26:
+  every table already_restored=true, all 4620 geometry rows match source,
+  nonspatial data and schema checks passed.
+  Evidence: artifacts/mereni/gis_all_geometry_verified_20261012.json.
+- Dependency preflight passed at 08:04:34: missing_geometry_columns=0;
+  remaining indexes=9, triggers=4, views=20. No dependency apply yet.
+  First proposed object: evidence.radiatory_geom_gix on evidence."RADIÁTORY";
+  CREATE INDEX GiST uses automatic SHARE lock (reads allowed, writes blocked).
+  Separate object approval pending; scheduler remains stopped; fresh backup
+  production_before_gis_20261012_051912.manifest.json retained.
+
+### 2026-10-12 - Sixty-fifth geometry batch committed and verified
+
+- Separately approved evidence.plynovodni_uzly apply completed at 08:03:27
+  Europe/Prague: 73 rows, table_verified, committed=true. Temporarily disabled
+  trg_recompute_network_plyn_uzly and trg_recompute_plynova_zarizeni_from_uzly
+  restored to exact prior states before commit; geometry, nonspatial data and
+  retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_plynovodni_uzly_20261012_approved.jsonl.
+- Geometry progress 65/66. Last evidence.vodovodni_potrubi read-only
+  preflight passed at 08:03:33: 253 rows, already_restored=false. Requires
+  temporary disable/exact restore of trg_set_nodes in the same transaction.
+  Specific apply unapproved; scheduler remains stopped; fresh backup retained.
+
+### 2026-10-12 - Sixty-fourth geometry batch committed and verified
+
+- Separately approved evidence.plynovodni_potrubi apply completed at 08:02:28
+  Europe/Prague: 47 rows, table_verified, committed=true. Temporarily disabled
+  trg_recompute_network_plyn_potrubi restored to its exact prior state before
+  commit; geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_plynovodni_potrubi_20261012_approved.jsonl.
+- Geometry progress 64/66. Next evidence.plynovodni_uzly read-only preflight
+  passed at 08:02:39: 73 rows, already_restored=false. Requires temporary
+  disable/exact restore of trg_recompute_network_plyn_uzly and
+  trg_recompute_plynova_zarizeni_from_uzly within the same transaction.
+  Specific apply unapproved; scheduler stopped; fresh verified backup retained.
+
+### 2026-10-12 - Sixty-third geometry batch committed and verified
+
+- Separately approved qgis."vodovodní uzávěry" apply completed at 08:01:33
+  Europe/Prague: 101 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_vodovodni_uzavery_20261012_approved.jsonl.
+- Geometry progress 63/66. Next evidence.plynovodni_potrubi read-only
+  preflight passed at 08:01:40: 47 rows, already_restored=false. Requires
+  temporarily disabling trg_recompute_network_plyn_potrubi and restoring
+  its exact state within the same transaction, under the earlier approved
+  four-trigger scope. This specific apply remains unapproved. Scheduler
+  remains stopped; production_before_gis_20261012_051912.manifest.json retained.
+
+### 2026-10-12 - Sixty-second geometry batch committed and verified
+
+- Separately approved qgis."vodovod SČVK" apply completed at 08:00:36
+  Europe/Prague: 1052 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_vodovod_scvk_20261012_approved.jsonl.
+- Geometry progress 62/66. Next qgis."vodovodní uzávěry" read-only preflight
+  passed at 08:00:44: 101 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Sixty-first geometry batch committed and verified
+
+- Separately approved qgis.vodovod apply completed at 07:59:48 Europe/Prague:
+  123 rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_vodovod_20261012_approved.jsonl.
+- Geometry progress 61/66. Next qgis."vodovod SČVK" read-only preflight
+  passed at 07:59:53: 1052 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Sixtieth geometry batch committed and verified
+
+- Separately approved qgis."vodoměry" apply completed at 07:58:36
+  Europe/Prague: 59 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_vodomery_20261012_approved.jsonl.
+- Geometry progress 60/66. Next qgis.vodovod read-only preflight passed at
+  07:58:43: 123 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-ninth geometry batch committed and verified
+
+- Separately approved qgis."plynovod GASNET" apply completed at 07:57:45
+  Europe/Prague: 79 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_plynovod_gasnet_20261012_approved.jsonl.
+- Geometry progress 59/66. Next qgis."vodoměry" read-only preflight passed
+  at 07:57:51: 59 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-eighth geometry batch committed and verified
+
+- Separately approved qgis.plynovod apply completed at 07:55:32 Europe/Prague:
+  12 rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_plynovod_20261012_approved.jsonl.
+- Geometry progress 58/66. Next qgis."plynovod GASNET" read-only preflight
+  passed at 07:55:37: 79 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-seventh geometry batch committed and verified
+
+- Separately approved qgis."plynoměry" apply completed at 07:54:57
+  Europe/Prague: 28 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_plynomery_20261012_approved.jsonl.
+- Geometry progress 57/66. Next qgis.plynovod read-only preflight passed at
+  07:55:01: 12 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-sixth geometry batch committed and verified
+
+- Separately approved qgis.manometry apply completed at 07:54:06 Europe/Prague:
+  three rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_manometry_20261012_approved.jsonl.
+- Geometry progress 56/66. Next qgis."plynoměry" read-only preflight passed
+  at 07:54:10: 28 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-fifth geometry batch committed and verified
+
+- Separately approved qgis.kalorimetry apply completed at 07:53:29
+  Europe/Prague: 14 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_kalorimetry_20261012_approved.jsonl.
+- Geometry progress 55/66. Next qgis.manometry read-only preflight passed at
+  07:53:34: three rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-fourth geometry batch committed and verified
+
+- Separately approved qgis."ZÁVORY" apply completed at 07:52:46 Europe/Prague:
+  five rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_zavory_20261012_approved.jsonl.
+- Geometry progress 54/66. Next qgis.kalorimetry read-only preflight passed
+  at 07:52:50: 14 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-third geometry batch committed and verified
+
+- Separately approved qgis."VÝTAHY" apply completed at 07:52:11 Europe/Prague:
+  two rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_vytahy_20261012_approved.jsonl.
+- Geometry progress 53/66. Next qgis."ZÁVORY" read-only preflight passed at
+  07:52:15: five rows, already_restored=false, no trigger to disable. Next apply
+  unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-second geometry batch committed and verified
+
+- Separately approved qgis.VZT apply completed at 07:51:34 Europe/Prague:
+  one row, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_vzt_20261012_approved.jsonl.
+- Geometry progress 52/66. Next qgis."VÝTAHY" read-only preflight passed at
+  07:51:39: two rows, already_restored=false, no trigger to disable. Next apply
+  unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fifty-first geometry batch committed and verified
+
+- Separately approved qgis.SWITCHE apply completed at 07:51:00 Europe/Prague:
+  empty table geometry column restored, table_verified, committed=true, no
+  trigger disabled. Column, nonspatial data and retained catalog verified
+  after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_switche_20261012_approved.jsonl.
+- Geometry progress 51/66. Next qgis.VZT read-only preflight passed at
+  07:51:04: one row, already_restored=false, no trigger to disable. Next apply
+  unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fiftieth geometry batch committed and verified
+
+- Separately approved qgis."SPALINOVÉ CESTY" apply completed at 07:48:15
+  Europe/Prague: four rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_spalinove_cesty_20261012_approved.jsonl.
+- Geometry progress 50/66. Next qgis.SWITCHE read-only preflight passed at
+  07:48:21: empty table, already_restored=false, no trigger to disable. Next
+  column-only apply unapproved; scheduler remains stopped and fresh verified
+  production_before_gis_20261012_051912.manifest.json remains backup baseline.
+
+### 2026-10-12 - Forty-ninth geometry batch committed and verified
+
+- Separately approved qgis."SEKČNÍ VRATA" apply completed at 07:47:32
+  Europe/Prague: two rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_sekcni_vrata_20261012_approved.jsonl.
+- Geometry progress 49/66. Next qgis."SPALINOVÉ CESTY" read-only preflight
+  passed at 07:47:36: four rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-eighth geometry batch committed and verified
+
+- Separately approved qgis."RYCHLOBĚŽNÉ ROLETY" apply completed at 07:46:49
+  Europe/Prague: two rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_rychlobezne_rolety_20261012_approved.jsonl.
+- Geometry progress 48/66. Next qgis."SEKČNÍ VRATA" read-only preflight
+  passed at 07:46:54: two rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-seventh geometry batch committed and verified
+
+- Separately approved qgis."ROZVODOVÉ SKŘÍNĚ" apply completed at 07:46:14
+  Europe/Prague: four rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_rozvodove_skrine_20261012_approved.jsonl.
+- Geometry progress 47/66. Next qgis."RYCHLOBĚŽNÉ ROLETY" read-only preflight
+  passed at 07:46:18: two rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-sixth geometry batch committed and verified
+
+- Separately approved qgis."RADIÁTORY" apply completed at 07:45:29
+  Europe/Prague: 39 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_radiatory_20261012_approved.jsonl.
+- Geometry progress 46/66. Next qgis."ROZVODOVÉ SKŘÍNĚ" read-only preflight
+  passed at 07:45:33: four rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-fifth geometry batch committed and verified
+
+- Separately approved qgis.RACKY apply completed at 07:44:47 Europe/Prague:
+  three rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_racky_20261012_approved.jsonl.
+- Geometry progress 45/66. Next qgis."RADIÁTORY" read-only preflight passed
+  at 07:44:52: 39 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-fourth geometry batch committed and verified
+
+- Separately approved qgis."PRONÁJEM" apply completed at 07:44:10
+  Europe/Prague: 113 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_pronajem_20261012_approved.jsonl.
+- Geometry progress 44/66. Next qgis.RACKY read-only preflight passed at
+  07:44:15: three rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-third geometry batch committed and verified
+
+- Separately approved qgis."PLYNOVÁ ZAŘÍZENÍ" apply completed at 07:43:18
+  Europe/Prague: six rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_plynova_zarizeni_20261012_approved.jsonl.
+- Geometry progress 43/66. Next qgis."PRONÁJEM" read-only preflight passed
+  at 07:43:22: 113 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-second geometry batch committed and verified
+
+- Separately approved qgis."OPTICKÉ VANY" apply completed at 07:42:42
+  Europe/Prague: five rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_opticke_vany_20261012_approved.jsonl.
+- Geometry progress 42/66. Next qgis."PLYNOVÁ ZAŘÍZENÍ" read-only preflight
+  passed at 07:42:46: six rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Forty-first geometry batch committed and verified
+
+- Separately approved qgis."MÍSTNOSTI" apply completed at 07:41:41
+  Europe/Prague: 113 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_mistnosti_20261012_approved.jsonl.
+- Geometry progress 41/66. Next qgis."OPTICKÉ VANY" read-only preflight
+  passed at 07:41:45: five rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Fortieth geometry batch committed and verified
+
+- Separately approved qgis."MAR SKŘÍNĚ" apply completed at 07:40:45
+  Europe/Prague: two rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_mar_skrine_20261012_approved.jsonl.
+- Geometry progress 40/66. Next qgis."MÍSTNOSTI" read-only preflight passed
+  at 07:40:49: 113 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-ninth geometry batch committed and verified
+
+- Separately approved qgis."MAR CPU a převodníky" apply completed at
+  07:40:01 Europe/Prague: empty table geometry column restored, table_verified,
+  committed=true, no trigger disabled. Column, nonspatial data and retained
+  catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_mar_cpu_20261012_approved.jsonl.
+- Geometry progress 39/66. Next qgis."MAR SKŘÍNĚ" read-only preflight passed
+  at 07:40:05: two rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-eighth geometry batch committed and verified
+
+- Separately approved qgis.KLIMATIZACE apply completed at 07:39:20
+  Europe/Prague: two rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_klimatizace_20261012_approved.jsonl.
+- Geometry progress 38/66. Next qgis."MAR CPU a převodníky" read-only
+  preflight passed at 07:39:24: empty table, already_restored=false, no trigger
+  to disable. Next apply adds the missing geometry column only and is unapproved.
+  Scheduler remains stopped; fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-seventh geometry batch committed and verified
+
+- Separately approved qgis.KAMERY apply completed at 07:38:46 Europe/Prague:
+  45 rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_kamery_20261012_approved.jsonl.
+- Geometry progress 37/66. Next qgis.KLIMATIZACE read-only preflight passed
+  at 07:38:50: two rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-sixth geometry batch committed and verified
+
+- Separately approved qgis.HYDRANTY apply completed at 07:38:06 Europe/Prague:
+  ten rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_hydranty_20261012_approved.jsonl.
+- Geometry progress 36/66. Next qgis.KAMERY read-only preflight passed at
+  07:38:12: 45 rows, already_restored=false, no trigger to disable. Next apply
+  unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-fifth geometry batch committed and verified
+
+- Separately approved qgis."HRANICE PBŘ" apply completed at 07:37:26
+  Europe/Prague: five rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_hranice_pbr_20261012_approved.jsonl.
+- Geometry progress 35/66. Next qgis.HYDRANTY read-only preflight passed at
+  07:37:30: ten rows, already_restored=false, no trigger to disable. Next apply
+  unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-fourth geometry batch committed and verified
+
+- Separately approved qgis."HASÍCÍ PŘÍSTROJE" apply completed at 07:36:46
+  Europe/Prague: 52 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_hasici_pristroje_20261012_approved.jsonl.
+- Geometry progress 34/66. Next qgis."HRANICE PBŘ" read-only preflight
+  passed at 07:36:50: five rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-third geometry batch committed and verified
+
+- Separately approved qgis."DVEŘE" apply completed at 07:34:50 Europe/Prague:
+  one row, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_dvere_20261012_approved.jsonl.
+- Geometry progress 33/66. Next qgis."HASÍCÍ PŘÍSTROJE" read-only preflight
+  passed at 07:34:54: 52 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-second geometry batch committed and verified
+
+- Separately approved qgis.BUDOVY apply completed at 07:34:00 Europe/Prague:
+  31 rows, table_verified, committed=true, no trigger disabled. Geometry,
+  nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_qgis_budovy_20261012_approved.jsonl.
+- Geometry progress 32/66. Next qgis."DVEŘE" read-only preflight passed at
+  07:34:05: one row, already_restored=false, no trigger to disable. Next apply
+  unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirty-first geometry batch committed and verified
+
+- Separately approved evidence.vodovodni_uzly apply completed at 07:33:21
+  Europe/Prague: 307 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_vodovodni_uzly_20261012_approved.jsonl.
+- Geometry progress 31/66. Next qgis.BUDOVY read-only preflight passed at
+  07:33:25: 31 rows, already_restored=false, no trigger to disable. This is
+  recovery of existing qgis data before later retirement, not a new dependency.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Thirtieth geometry batch committed and verified
+
+- Separately approved evidence."vodovod SČVK" apply completed at 07:32:36
+  Europe/Prague: 1052 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_vodovod_scvk_20261012_approved.jsonl.
+- Geometry progress 30/66. Next evidence.vodovodni_uzly read-only preflight
+  passed at 07:32:41: 307 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Twenty-ninth geometry batch committed and verified
+
+- Separately approved evidence.topeni_uzly apply completed at 07:28:15
+  Europe/Prague: 232 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_topeni_uzly_20261012_approved.jsonl.
+- Geometry progress 29/66. Next evidence."vodovod SČVK" read-only preflight
+  passed at 07:28:18: 1052 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Twenty-eighth geometry batch committed and verified
+
+- Separately approved evidence.topeni_potrubi apply completed at 07:27:32
+  Europe/Prague: 230 rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_topeni_potrubi_20261012_approved.jsonl.
+- Geometry progress 28/66. Next evidence.topeni_uzly read-only preflight
+  passed at 07:27:37: 232 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Twenty-seventh geometry batch committed and verified
+
+- Separately approved evidence."plynovod GASNET" apply completed at
+  07:26:49 Europe/Prague: 79 rows, table_verified, committed=true, no trigger
+  disabled. Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_plynovod_gasnet_20261012_approved.jsonl.
+- Geometry progress 27/66. Next evidence.topeni_potrubi read-only preflight
+  passed at 07:26:53: 230 rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Twenty-sixth geometry batch committed and verified
+
+- Separately approved evidence.plynovod apply completed at 07:26:11
+  Europe/Prague: seventeen rows, table_verified, committed=true, no trigger
+  disabled. Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_plynovod_20261012_approved.jsonl.
+- Geometry progress 26/66. Next evidence."plynovod GASNET" read-only
+  preflight passed at 07:26:16: seventy-nine rows, already_restored=false,
+  no trigger to disable. Next apply unapproved; scheduler remains stopped and
+  fresh verified production_before_gis_20261012_051912.manifest.json retained.
+
+### 2026-10-12 - Twenty-fifth geometry batch committed and verified
+
+- Separately approved evidence."ZÁVORY" apply completed at 07:25:23
+  Europe/Prague: five rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_zavory_20261012_approved.jsonl.
+- Geometry progress 25/66. Next evidence.plynovod read-only preflight passed
+  at 07:25:27: seventeen rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Twenty-fourth geometry batch committed and verified
+
+- Separately approved evidence."ZDVIHACÍ PLOŠINY" apply completed at
+  07:24:35 Europe/Prague: one row, table_verified, committed=true, no trigger
+  disabled. Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_zdvihaci_plosiny_20261012_approved.jsonl.
+- Geometry progress 24/66. Next evidence."ZÁVORY" read-only preflight passed
+  at 07:24:39: five rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified backup
+  production_before_gis_20261012_051912.manifest.json remains available.
+
+### 2026-10-12 - Twenty-third geometry batch committed and verified
+
+- Separately approved evidence."VÝTAHY" apply completed at 07:23:36
+  Europe/Prague: two rows, table_verified, committed=true, no trigger disabled.
+  Geometry, nonspatial data and retained catalog verified after commit.
+  Evidence: artifacts/mereni/gis_apply_vytahy_20261012_approved.jsonl.
+- Geometry progress 23/66. Next evidence."ZDVIHACÍ PLOŠINY" read-only
+  preflight passed at 07:23:40: one row, already_restored=false, no trigger
+  to disable. Next apply unapproved; scheduler remains stopped and the fresh
+  verified production_before_gis_20261012_051912.manifest.json is retained.
+
+### 2026-10-12 - Twenty-second geometry batch committed and verified
+
+- Separately approved evidence.VZT apply completed at 07:22:16 Europe/Prague:
+  one row, table_verified, committed=true, no trigger disabled. The helper
+  verified geometry, nonspatial data and retained catalog after commit.
+  Evidence: artifacts/mereni/gis_apply_vzt_20261012_approved.jsonl.
+- Geometry progress 22/66. Next evidence."VÝTAHY" read-only preflight passed
+  at 07:22:23: two rows, already_restored=false, no trigger to disable.
+  Next apply unapproved; scheduler remains stopped and fresh verified
+  production_before_gis_20261012_051912.manifest.json remains backup baseline.
+
+### 2026-10-12 - Fresh GIS backup verified after scheduler stop
+
+- User separately approved the fresh production backup. Elevated helper used
+  ordinary DB credentials; completed at 07:19:47 Europe/Prague. Archive size
+  342444593 bytes; owners/ACL/comments/sequences retained and full archive
+  decode passed. Independent file-size/SHA-256 check matched the manifest.
+  Private manifest: %LOCALAPPDATA%/monitorovaci_platforma/recovery/
+  gis_recovery_final_20261009/production_before_gis_20261012_051912.manifest.json.
+  Sanitized result: artifacts/mereni/gis_backup_result_20261012_approved.jsonl.
+- evidence.VZT preflight repeated at 07:19:56: table_verified, one row,
+  already_restored=false, no trigger to disable, committed=false. Geometry
+  progress remains 21/66; VZT apply awaits separate approval including
+  automatic ADD COLUMN/UPDATE locks. Scheduler remains stopped; no restore
+  has been executed in this session.
+
+### 2026-10-12 - GIS recovery resumed; scheduler stopped
+
+- User explicitly approved scheduler-only stop and continuation of GIS recovery.
+  Elevated helper completed at 07:18:03 Europe/Prague: stopped=true,
+  restarted=false, scheduler tree 7508/18180 stopped; API 4316,
+  dashboard 6140 and Caddy 12180 listener owners retained.
+  Evidence: artifacts/mereni/gis_scheduler_only_stop_20261012_051803_191.json.
+- Geometry progress remains 21/66. Fresh read-only evidence.VZT preflight
+  passed at 07:14:30: one row, already_restored=false, no trigger to disable.
+- Backup preflight passed after stop: ordinary-account read access, private
+  directory ACL and PostgreSQL clients verified. Fresh backup not yet taken;
+  separate backup approval and per-table apply approval pending. HOST remains
+  running; no production DB writes, client termination or connection gate.
+
+### 2026-10-09 - GIS recovery scope superseded by user
+
+- USER PAUSED RECOVERY after 21/66 verified committed geometry tables.
+  On explicit request, scheduler-only start succeeded through Windows UAC
+  at 12:57:54 Europe/Prague; fresh heartbeat, one scheduler tree, retained
+  API/dashboard/Caddy verified. No host/station restart. Start evidence:
+  artifacts/mereni/gis_scheduler_start_20261009_105754_353.json.
+  Next table evidence.VZT is preflight-only, apply unapproved. Before resuming:
+  fresh audit, newly approved scheduler stop/evidence and fresh backup; old stop
+  evidence is invalid after runtime start. Concise authoritative handoff:
+  ../plans/database/GIS_RECOVERY_HANDOFF_2026-10-09.md.
+
+- Twenty-first approved geometry batch completed: evidence."TLAKOVÉ NÁDOBY"
+  at 12:55:28 Europe/Prague, 2 rows, table_verified, committed=true,
+  no trigger disabled. Geometry progress: 21/66 tables. Next read-only preflight
+  evidence.VZT passed at 12:55:43 (1 geometry, existing trigger needs no disable);
+  twenty-second apply unapproved.
+
+- Twentieth approved geometry batch completed: evidence.SWITCHE at 12:54:43
+  Europe/Prague, empty table geom restored, table_verified, committed=true,
+  no trigger disabled. Geometry progress: 20/66 tables. Next read-only preflight
+  evidence."TLAKOVÉ NÁDOBY" passed at 12:54:56 (2 geometries, no triggers);
+  twenty-first apply unapproved.
+
+- Nineteenth approved geometry batch completed: evidence."SPALINOVÉ CESTY"
+  at 12:53:55 Europe/Prague, 7 rows, table_verified, committed=true,
+  no trigger disabled. Geometry progress: 19/66 tables. Next read-only preflight
+  evidence.SWITCHE passed at 12:54:10 (empty table, existing trigger needs
+  no disable); twentieth apply unapproved.
+
+- Eighteenth approved geometry batch completed: evidence."SEKČNÍ VRATA"
+  at 12:53:14 Europe/Prague, 2 rows, table_verified, committed=true,
+  no trigger disabled. Geometry progress: 18/66 tables. Next read-only preflight
+  evidence."SPALINOVÉ CESTY" passed at 12:53:28 (7 CurvePolygon geometries,
+  SRID 3857, no triggers); nineteenth apply unapproved.
+
+- Seventeenth approved geometry batch completed: evidence."RYCHLOBĚŽNÉ ROLETY"
+  at 12:52:29 Europe/Prague, 2 rows, table_verified, committed=true,
+  no trigger disabled. Geometry progress: 17/66 tables. Next read-only preflight
+  evidence."SEKČNÍ VRATA" passed at 12:52:44 (2 geometries, no triggers);
+  eighteenth apply unapproved.
+
+- Sixteenth approved geometry batch completed: evidence."ROZVODOVÉ SKŘÍNĚ"
+  at 12:51:42 Europe/Prague, 6 rows, table_verified, committed=true,
+  no trigger disabled. Direct agent apply refused before DB access because
+  Windows identity inspection remains non-elevated despite unrestricted tool
+  access; user completed elevated apply. Geometry progress: 16/66 tables.
+  Next read-only preflight evidence."RYCHLOBĚŽNÉ ROLETY" passed at 12:51:57
+  (2 geometries, no triggers); seventeenth apply unapproved.
+
+- Fifteenth approved geometry batch completed: evidence."RADIÁTORY" at 12:49:03
+  Europe/Prague, 40 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 15/66 tables. Next read-only preflight
+  evidence."ROZVODOVÉ SKŘÍNĚ" passed at 12:49:21 (6 geometries, no triggers);
+  sixteenth apply unapproved.
+
+- Fourteenth approved geometry batch completed: evidence.RACKY at 12:48:15
+  Europe/Prague, 25 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 14/66 tables. Next read-only preflight evidence."RADIÁTORY"
+  passed at 12:48:30 (40 geometries, two existing triggers, none to disable);
+  fifteenth apply unapproved.
+
+- Thirteenth approved geometry batch completed: evidence."PLYNOVÁ ZAŘÍZENÍ"
+  at 12:47:12 Europe/Prague, 9 rows, table_verified, committed=true,
+  no trigger disabled. Geometry progress: 13/66 tables. Next read-only preflight
+  evidence.RACKY passed at 12:47:38 (25 geometries, three existing triggers,
+  none to disable); fourteenth apply unapproved.
+
+- Twelfth approved geometry batch completed: evidence."OPTICKÉ VANY" at 12:46:13
+  Europe/Prague, 5 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 12/66 tables. Next read-only preflight
+  evidence."PLYNOVÁ ZAŘÍZENÍ" passed at 12:46:32 (9 geometries, two existing
+  triggers, none to disable); thirteenth apply unapproved.
+
+- Eleventh approved geometry batch completed: evidence."MÍSTNOSTI" at 12:45:19
+  Europe/Prague, 114 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 11/66 tables. Next read-only preflight evidence."OPTICKÉ VANY"
+  passed at 12:45:35 (5 geometries, existing trigger needs no disable);
+  twelfth apply unapproved.
+
+- Tenth approved geometry batch completed: evidence."MAR SKŘÍNĚ" at 12:44:28
+  Europe/Prague, 2 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 10/66 tables. Next read-only preflight evidence."MÍSTNOSTI"
+  passed at 12:44:44 (114 geometries, no triggers); eleventh apply unapproved.
+
+- Ninth approved geometry batch completed: evidence."MAR CPU a převodníky"
+  at 12:43:13 Europe/Prague, empty table geom restored, table_verified,
+  committed=true, no trigger disabled. Geometry progress: 9/66 tables.
+  Next read-only preflight evidence."MAR SKŘÍNĚ" passed at 12:43:27
+  (2 geometries, no triggers); tenth apply unapproved.
+
+- Eighth approved geometry batch completed: evidence.KLIMATIZACE at 12:42:19
+  Europe/Prague, 2 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 8/66 tables. Next read-only preflight
+  evidence."MAR CPU a převodníky" passed at 12:42:33 (empty table, existing
+  trigger needs no disable); ninth apply unapproved.
+
+- Seventh approved geometry batch completed: evidence.KAMERY at 12:41:27
+  Europe/Prague, 48 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 7/66 tables. Next read-only preflight evidence.KLIMATIZACE
+  passed at 12:41:42 (2 geometries, no triggers); eighth apply unapproved.
+
+- Sixth approved geometry batch completed: evidence.HYDRANTY at 12:40:32
+  Europe/Prague, 10 rows, table_verified, committed=true, no trigger disabled.
+  Geometry progress: 6/66 tables. Next read-only preflight evidence.KAMERY
+  passed at 12:40:52 (48 geometries, no triggers); seventh apply unapproved.
+
+- Fifth approved geometry batch: user supplied truncated committed=true result
+  at 12:39:35 Europe/Prague. Independent read-only check at 12:39:53 confirmed
+  evidence."HRANICE PBŘ" already_restored=true, table_verified, 5 rows.
+  Geometry progress: 5/66 tables. Next preflight evidence.HYDRANTY passed
+  (10 geometries, one existing trigger, none to disable). Sixth apply unapproved.
+
+- Fourth approved geometry batch completed: evidence."HASÍCÍ PŘÍSTROJE"
+  at 12:38:39 Europe/Prague, 53 rows, committed=true, table_verified,
+  no trigger disabled. Geometry progress: 4/66 tables. Next read-only preflight
+  evidence."HRANICE PBŘ" passed at 12:38:54 (5 geometries, no triggers);
+  fifth apply remains unapproved.
+
+- Third approved production geometry batch completed: evidence."ELEKTRICKÉ KOTLE"
+  at 12:37:36 Europe/Prague, empty table geom column restored, committed=true,
+  table_verified, no trigger disabled. Geometry progress: 3/66 tables.
+  Next read-only preflight evidence."HASÍCÍ PŘÍSTROJE" passed at 12:37:52
+  (53 geometries, no triggers); fourth apply remains unapproved.
+
+- Second approved production geometry batch completed: user apply
+  evidence."DVEŘE" at 12:36:27 Europe/Prague, 41 rows, committed=true and
+  table_verified, no trigger disabled. Geometry progress: 2/66 tables.
+  Next read-only preflight evidence."ELEKTRICKÉ KOTLE" passed at 12:36:47:
+  empty unkeyed table, restore column only; existing trigger needs no disable.
+  Next apply remains unapproved.
+
+- First separately approved production geometry batch completed: user apply
+  evidence.BUDOVY at 12:35:13 Europe/Prague, 30 rows, committed=true and verified,
+  no trigger disabled. Initial attempt refused before DB access because provided
+  uppercase plan hash was compared with lowercase digest; corrected CLI argument.
+  Next read-only preflight evidence.DVERE (actual name DVEŘE), 41 rows, passed
+  at 12:35:32; next apply remains unapproved. Geometry progress: 1/66 tables.
+
+- User approved and executed fresh ordinary-account production backup after
+  scheduler stop. Verified at 12:31:52 Europe/Prague: full archive decode,
+  retained owners/ACL/sequences, size 337552666 bytes. Agent independently checked
+  manifest, file size and SHA-256 match. Private manifest is
+  %LOCALAPPDATA%/monitorovaci_platforma/recovery/gis_recovery_final_20261009/production_before_gis_20261009_103118.manifest.json.
+  First-batch read-only preflight at 12:32:38 passed evidence.BUDOVY (30 rows,
+  no triggers to disable). No geometry apply performed; batch approval pending.
+
+- Elevated verification at 12:29:36 Europe/Prague confirmed scheduler absent,
+  retained listeners unchanged and no station reboot since stop attempt.
+  Valid stop evidence: artifacts/mereni/gis_scheduler_only_stop_verified_20261009_102936_373.json
+  (stopped=true, restarted=false). Scheduler-only stop is complete; fresh backup
+  and production apply remain unperformed and require separate approval.
+
+- User explicitly approved scheduler-only stop. Elevated attempt at 12:27:18
+  stopped wrapper 1372 but failed at a Get-Process/Wait-Process exit race;
+  evidence truthfully remains stopped=false. Read-only 12:27:55 check found
+  both 1372/4352 absent and retained listener PIDs 4316/6140/12180 unchanged.
+  Full Python identity inspection needs elevation. Fixed the wait race and
+  prepared verify_gis_scheduler_stop.ps1 to confirm absence/listeners/no reboot
+  and write new evidence without any process control; syntax checks passed.
+  Do not use failed evidence for backup. Elevated verification still pending.
+
+- Scheduler-only dry-run rejected a normal heartbeat age: prepared guard used
+  120 seconds although runtime sleeps 300 seconds. Guard now reads the source
+  interval and allows 30 seconds jitter (currently 330 seconds), failing closed
+  if the source interval is unreadable or exceeds 300 seconds. PowerShell syntax
+  and eight synthetic freshness/active-job/next-run checks passed. Latest observed
+  station boot was 12:06:12; a fresh elevated dry-run is still required. No stop
+  or production DB write performed for this correction.
+
+- Explicit approval obtained for local backup/dependency scripts and tests only.
+  Prepared backup_gis_production.py (default preflight, private full-owner/ACL
+  dump and verified manifest after separately approved scheduler stop) and
+  restore_in_place_gis_objects.py (one object, no overwrite, all geom prerequisite).
+  Geometry helper now shares stop/backup guards and binds backup to hashed
+  HOST/PGPORT/PGDATABASE. 21 tests and both live read-only preflights passed.
+- Synthetic rollback-only rehearsal schema proved GiST/trigger/view creation,
+  effective view ACL and unchanged rows; original catalog preserved. Evidence:
+  artifacts/mereni/gis_in_place_objects_integration_20261009_095024.json.
+  No new production dump or production writes/stop performed.
+- User elevated scheduler-only dry-run succeeded at 11:22:49 Europe/Prague
+  (2148/876 scheduler tree, retained listeners). Subsequent OS boot at 11:25:27
+  invalidated those PIDs; 11:51 read-only check found running idle scheduler
+  and new listener PIDs. Repeat elevated dry-run before stop; do not reuse PIDs.
+
+- User subsequently approved temporary disable/restore of exactly four reviewed
+  triggers during table filling; scheduler stop and production apply still need
+  separate approval. No production trigger disabled in preparation.
+- Prepared restore_in_place_geometry.py (one-table geom apply, default read-only,
+  reviewed-plan hash + fresh verified backup + scheduler-stop evidence gates).
+  All 66 table preflights passed, including empty unkeyed ELEKTRICKE KOTLE.
+  13 local guard tests passed. Synthetic temp-only rehearsal test proved exact
+  geom/nonspatial output and trigger restore, plus rollback after failure just
+  before trigger enable; original rehearsal catalog preserved. Evidence:
+  artifacts/mereni/gis_in_place_temporary_integration_20261009_091457.json and
+  gis_in_place_executor_preflight_2026_10_09.json.
+- New stop_gis_scheduler.ps1 defaults to dry-run and retains API/dashboard/Caddy.
+  Syntax/non-elevated/missing-confirmation rejection verified; user elevated
+  identity dry-run subsequently passed, but requires repeat after station boot.
+  No production stop/apply performed. Fresh backup and individual batch approvals
+  still required before the prepared apply commands can run.
+
+- Subsequent production MSSQL script executed by user; app-account verification
+  at 10:53 Europe/Prague passed ogr_fdw/mssql, original definitions/owners/server
+  options and all five foreign reads (110/14/3/30/64 rows), with no blockers.
+- New read-only batch planner scripts/database/plan_in_place_gis_recovery.py
+  passed live 66-table preflight at 10:57. Aggregate evidence:
+  artifacts/mereni/gis_in_place_batches_2026_10_09.json. No geometry/PK values saved.
+  63 tables have no existing user trigger fired by geom-only UPDATE; three
+  sensitive tables have four triggers: gas pipes/nodes and water pipes.
+  Water set_nodes rewrites start/end node IDs; gas triggers recompute networks.
+  Selective transactional trigger disable/restore was subsequently approved;
+  production execution remains pending separate batch approval.
+  Execution helper and isolated proofs subsequently prepared; actual stop/apply pending.
+
+- User approved saving revised plan: restore in place into original PGDATABASE.
+  HOST stays running; no host process stop, explicit protection locks,
+  connection gate, client termination or database replacement.
+- Only application scheduler may stop after separate explicit approval;
+  user states it is the sole writer. API/dashboard/Caddy remain running.
+  Ask before each operational intervention, including production writes/restart.
+- Necessary automatic DDL/DML locks require explanation and agreement before
+  migration; literally lock-free ADD COLUMN is impossible. No stop/restore now.
+- Controlling plan: ../plans/database/GIS_IN_PLACE_RECOVERY_PLAN_2026-10-09.md.
+  Previous production runbook/stop plan are historical; do not run their helpers.
+- Historical disclosure: 2026-10-08 sequence repairs used temporary table writer
+  locks released at transaction end. GIS gate/client termination was prepared
+  only; superuser bootstrap targeted final candidate, not production.
+- Read-only check 2026-10-09 09:31:58 Europe/Prague: no other DB locks or blocked
+  sessions, connections enabled, connection limit -1. This is a point-in-time check.
+
+### 2026-10-09 - Controlled production GIS recovery preparation
+
+- User authorized controlled recovery; dashboard map/filter validation deferred
+  until production restoration. No further approval gate inferred for preparation.
+- Current SELECT-only preflight: app role owns evidence/qgis and remaining
+  app relations/functions, not production DB or mssql/postgis schemas; no
+  superuser/DB-owner membership. Windows Python command lines inaccessible,
+  so stop targets cannot safely be inferred from the 12 raw Python PIDs.
+- Prepared empty gis_recovery_final_20261009 with matching locale/search_path,
+  PUBLIC CONNECT revoked. Production writers still running; no final dump,
+  freeze, restore or cutover performed. Protected bootstrap SQL under local
+  external recovery/gis_recovery_final_20261009; superuser execution pending.
+- Helper: scripts/database/prepare_gis_final_database.py. Runbook:
+  ../plans/database/GIS_PRODUCTION_RECOVERY_RUNBOOK_2026-10-09.md.
+  Preserve full final ownership/ACL and repaired/current sequences; keep old
+  production DB as rollback. Superuser DB and elevated Windows steps required.
+- User clarification 2026-10-09: final DB must retain original PGDATABASE
+  name and integrations; process startup is Windows boot, recovery restart
+  must use full station reboot rather than individual manual launchers.
+  Prior stop is not proof of current Windows process visibility/permissions.
+- PGSUPUSER/PGSUPUSERPSW now supplied in private .env for necessary admin
+  steps only; keep USER/PASSWORD for ordinary application/migration work.
+  READ ONLY admin login test rejected password_authentication_failed;
+  no privileged DB mutations, process stop or reboot performed. Ordinary
+  final-candidate connection works; bootstrap remains pending corrected access.
+- Subsequent corrected superuser login verified; authorized bootstrap completed
+  2026-10-09 only in gis_recovery_final_20261009. PostGIS 3.6.1/postgis and
+  ogr_fdw 1.1/mssql plus ordinary-role permissions/type resolution passed.
+  Candidate still has no app relations, no final frozen snapshot captured.
+  Evidence: artifacts/mereni/gis_final_bootstrap_20261009_062039.json.
+  Production/processes untouched. Next: concrete stop/freeze and final
+  owner/ACL-preserving dump/restore/cutover preparation before downtime.
+- 2026-10-09 stop preparation only: API_dashboard_caddy Ready/enabled with
+  one BootTrigger/last result 0; no matching runtime Windows service or
+  second startup launcher. Fresh scheduler idle, 11 source clients idle,
+  zero write locks/subscriptions/prepared transactions; manual QGIS/pgAdmin
+  connections still present. Tool and IDE terminal both lack elevation.
+  Prepared inspect_gis_shutdown.ps1 and stop_gis_application.ps1 (default
+  dry-run, elevated identity checks, no restart). Syntax and non-elevated
+  refusal verified; elevated dry-run pending. Caddy intentionally retained.
+  Private freeze/revert SQL uses connection limit 0 plus targeted idle-client
+  termination after app stop; superuser/background-worker exceptions require
+  separate checks. No task/process/DB parameter changed. Plan:
+  ../plans/database/GIS_PRODUCTION_STOP_PLAN_2026-10-09.md.
+
+### 2026-10-08 - Production sequence repair before GIS recovery
+
+- User prioritized production recovery. Repaired 40 sequence discrepancies
+  across monitoring, SCVK source, and web-search results under table writer
+  locks, advancing sequences only. All 57 audited sequences then passed.
+- Repair changed no application rows or GIS objects. Scheduler remains
+  running; the regular quarter-hour job completed successfully on 2026-10-08
+  at 15:16:32 Europe/Prague. Post-cycle audit again passed all 57 sequences.
+- Details and evidence: `archive/2026-10-08_production_sequence_repair.md`.
+- Helper: `scripts/database/repair_monitoring_sequences.py`; default audit,
+  explicit `--apply`. Production verification is complete; GIS recovery can
+  resume separately, preserving the current production sequence state.
+
+### 2026-10-08 - Live/PGREPAIRDB GIS comparison and proposed recovery
+
+- Subsequent authorized copy preparation: portable PG 18.2 clients verified,
+  protected 335958052-byte custom dump/TOC/hash prepared outside repository,
+  gis_rehearsal_20261008 created with PUBLIC CONNECT revoked. User completed
+  admin PostGIS bootstrap; dump restored and verified. All 71 evidence/qgis/
+  revize table contents match current source. Helper search_path quoting fixed
+  in target; catalog matches apart from reviewed CHECK deparser formatting.
+  Sources and production sessions unchanged. GIS restoration subsequently
+  completed in rehearsal only; production recovery remains pending.
+- Copy runbook: `../plans/database/GIS_REHEARSAL_COPY_RUNBOOK_2026-10-08.md`;
+  guarded admin script: scripts/database/gis_rehearsal_postgis_bootstrap.sql.
+  Rehearsal ownership/ACL simplified; not a production-ready replacement.
+  User completed ogr_fdw/MSSQL foreign-object restoration in rehearsal.
+- 2026-10-08: complete admin MSSQL foreign-object SQL executed by user.
+  Generator: scripts/database/prepare_rehearsal_mssql_foreign_tables.py.
+  Private recovery file restore_mssql_foreign_tables.sql contains original
+  server options plus exact five pg_dump table definitions; no user mappings
+  in source. Guarded transactional extension/server/table setup assigns
+  rehearsal DB owner. App-account SELECT proof passed for all five tables;
+  counts electric 110, heat 14, pressure 3, gas 30, water 64. ogr_fdw 1.1
+  namespace mssql verified. Evidence: artifacts/mereni/
+  gis_rehearsal_mssql_verify_2026_10_08.json.
+- 2026-10-08: scripts/database/rehearse_gis_recovery.py preflight, complete
+  rollback proof, atomic apply and independent read-only verify passed.
+  Restored 66 geometry columns / 4620 exact EWKB values, 9 GiST indexes,
+  4 triggers, 20 readable views. All affected nonspatial data, existing
+  trigger states, constraints and sequence owners preserved. All 29 map
+  sources exist and convert to GeoJSON. Browser map/filter proof pending.
+  Result: ../plans/database/GIS_REHEARSAL_RECOVERY_RESULT_2026-10-08.md.
+  No source DB/app/.env change or production cutover. Fresh final copy and
+  production ownership/ACL/service-window plan required before promotion.
+- 2026-10-09: user confirmed correct rendering of restored geometry in QGIS.
+  QGIS visual proof complete; dashboard map/filter proof remains separate.
+  Next: reviewed fresh-state production recovery procedure, retaining the
+  production sequence repairs recorded above. No deployment performed.
+- User confirmed rehearsal on a current-DB copy, then stopping writes and
+  applying the trained procedure to a fresh final state. Do not promote the
+  older rehearsal snapshot over meanwhile-created production data.
+- Copy preflight: CREATEDB true, superuser false, source directly owned by
+  another role, 8 other connections left intact; proposed rehearsal name
+  unused during initial preflight. Initial lack of native client tools and
+  PostGIS admin bootstrap is resolved by the subsequent copy preparation.
+- User added PGREPAIRDB as restored pre-incident source with shared credentials.
+  Both DB identities verified; SELECT-only catalog/data/geometry checks passed.
+- Reviewed report: `../plans/database/GIS_RECOVERY_COMPARISON_AND_PLAN_2026-10-08.md`.
+  Artifacts: comparison suffix 110947, large-data and additional checks under
+  artifacts/mereni. Initial comparison without suffix has deparser noise.
+- Current ordinary nonspatial data/keys match repair for all evidence, qgis,
+  revize tables. Missing: 34 evidence geom columns (3857), 32 qgis geometry
+  columns (5514), 9 GiST indexes, 4 triggers, 20 app views and 5 foreign tables.
+- Original FDW is ogr_fdw 1.1 over MSSQL; package available but current DB has
+  no extension/server/foreign tables. Extension installation requires admin.
+- Current data differs from backup also in dbo, web_search and dashboard;
+  do not infer these writes happened after incident. Monitoring includes
+  updates/replaced IDs, not only appends, and six newer outlier-review columns.
+- Recommendation: preserve current DB/data/PostGIS service schema and repair
+  lost objects from source, revising earlier provisional full-restore preference.
+  No DB/app/.env changes; concrete migration and production apply pending.
+
+### 2026-10-07 - GIS recovery structure baseline
+
+- User is downloading the pre-public-removal backup and proposes restoring
+  only geom into current evidence tables. Audit performed no DB writes.
+- Single REPEATABLE READ / READ ONLY PG snapshot completed without errors:
+  evidence has 37 tables / 1 view / 395 surviving columns / 36 PK / 80 btree
+  indexes / 23 triggers. No spatial column remains in any surveyed schema.
+- Report/table inventory: `../plans/database/GIS_RECOVERY_BASELINE_2026-10-07.md`;
+  metadata: `artifacts/mereni/gis_recovery_baseline_2026_10_07.json`.
+- Dropped slots: evidence 106 across 35 tables; qgis 36 across all 32 tables.
+  These positions cannot identify original names or time of deletion.
+  Compare all schemas to backup; do not assume only evidence was affected.
+- Four evidence functions still mention geom; one surviving trigger directly
+  uses such a function. Compare views, indexes and trigger behavior before
+  accepting geom-only recovery. PATRA/ZDROJE_TEPLA have no dropped slots.
+- Confirmed postgis PUBLIC USAGE without PUBLIC CREATE, function/type lookup.
+  Actual DB and session search_path still include qgis; user's pasted SQL
+  has an internal semicolon. No correction executed.
+
+### 2026-10-07 - Project schema policy and qgis retirement audit
+
+- User confirmed seven application-data schemas: dashboard, dbo, evidence,
+  monitoring, mssql, revize, web_search; qgis is pending retirement (DEC-177).
+- Read-only project-wide audit: 153 PG relations / 68 FK / 9 view links,
+  31 MSSQL relations / 30 expression links, 486 source candidates. Report:
+  `../plans/database/PROJECT_SCHEMA_AUDIT_2026-10-07.md`.
+- Five monitoring FKs still target qgis; effective search_path contains qgis.
+  Stored map sources use evidence/revize, but dynamic source validation has
+  no schema allowlist and 16 configured map sources are absent. Dashboard
+  schema presence check omits mssql and does not verify dependencies.
+- Current catalog now confirms PostGIS 3.6.1 in postgis with available types
+  and functions, unlike the 2026-10-06 snapshot. Spatial columns still absent
+  in qgis/evidence/revize. New finding supersedes the earlier current-state
+  PostGIS conclusion. User then explained that removing public during DB
+  cleanup also removed its original PostGIS installation and, according to
+  their report, GIS data across schemas. They are restoring data and have
+  reinstalled PostGIS in postgis. Exact removal command/full impact unverified.
+- Recheck spatial contracts after the user's recovery, before schema
+  migration/qgis removal; current audit is a post-loss snapshot.
+- MSSQL resolved links use dbo; one PosledniMereni/Mista_Elektro dependency
+  remains unresolved. No identified cross-database/server dependencies.
+- No application, database or .env changes. Resolve all 32 qgis table data
+  dispositions, FK/helper policy, dynamic validation and search_path before
+  migration and eventual removal.
+
+### 2026-10-06 - Production evidence schema dependency audit
+
+- User designated attached root `.env` as the production DB audit target.
+  Direct-config READ ONLY checks completed without errors: 70 relation
+  objects, 221 constraints, 113 indexes, sequence ownership, 23 triggers,
+  28 functions and 25 duplicate-table comparisons; 15 pairs differ.
+- Concrete migration review is in
+  `../plans/mereni/POSTGRES_EVIDENCE_DEPENDENCY_AUDIT_2026-10-06.md`.
+- Five water-meter FKs target `qgis.vodoměry`. Moving the same relation to
+  `evidence` requires coordinated helper behavior: current runtime helpers
+  would newly match and drop these FKs after the move.
+- The audited DB lacks PostGIS, geometry types/columns and configured map
+  views. Namespace changes alone cannot restore spatial/evidence contracts.
+- Corrected earlier text-search finding: QGIS in `trg_fill_topeni_potrubi`
+  is only a comment, not a schema dependency. No DB or application changes.
+
+### 2026-10-06 - Read-only meter identity/database audit
+
+- Source dependency map and MSSQL/PostgreSQL catalog/aggregate checks are in
+  `../plans/mereni/METER_IDENTITY_AUDIT_2026-10-06.md`; plan checklists updated.
+- All four MSSQL device registries already have unique, populated BIGINT
+  IDENTITY `fid`, unmapped by current ORM. Stable/global identity design
+  must evaluate this key before adding another surrogate.
+- Checked PG registries are in `qgis`, while ORM expects `evidence`; gas
+  registry serials disagree for 11 shared labels. Historical serials and
+  incomplete/incorrect node mappings prevent blind identity backfill.
+- No DB writes or application changes. Full audit remains open for historical
+  physical identity, SČVK linkage and place semantics; aggregate local
+  artifacts are under `artifacts/mereni/`.
+- User follow-up approved evaluating/use of existing `fid`, confirmed PG
+  evidence ownership under `evidence`, individual historical-serial review,
+  and incomplete `node_id` as a conscious transitional state.
+- Connection-origin review proved audit uses root `.env` without DB-key
+  environment overrides. Direct catalog checks confirmed five water-meter
+  FKs to `qgis` and absent configured evidence meter tables/map views in
+  this DB. Running-process DB identity is not yet proven; see
+  `../plans/mereni/METER_EVIDENCE_SCHEMA_REVIEW_2026-10-06.md`.
+
+### 2026-10-06 - Meter identity and replacement implementation plan
+
+- Recorded the user-approved design direction in
+  `../plans/mereni/METER_IDENTITY_AND_REPLACEMENT_PLAN.md`: stable physical
+  meter identities, gradual migration away from `identifikace` PKs, and one
+  shared `monitoring.vymeny_meridel` table for four media.
+- The plan separates device identity, measurement-place history, replacement
+  audit, and SCVK branch membership, with ordered completion checklists.
+- Next step is a read-only dependency audit. No application code or database
+  was changed; concrete DDL and cross-database workflow remain to be designed.
+- Linked the plan from backlog item `METER-REPLACEMENT-001`.
+
 ### 2026-10-02 - Evidence map empty-geometry rendering fix
 
 - `Mapa - evidence` / `Vodovodni potrubi` failed to draw later pipe segments

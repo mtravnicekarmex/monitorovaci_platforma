@@ -3,7 +3,7 @@
 Purpose: maintained inventory of live FastAPI endpoints for dashboard and future
 frontend integrations.
 
-Last reviewed: 2026-09-29
+Last reviewed: 2026-10-12
 
 Source of truth:
 
@@ -19,6 +19,18 @@ Maintenance rule:
   `tests/test_api_authorization_regression.py`.
 - Do not document secrets, bearer tokens, cookies, raw SQL, raw operational
   payloads, or private filesystem paths.
+
+## Water-meter reference (activated 2026-10-12)
+
+With the separately authorized activation of VODOMERY_REFERENCE_ENABLED,
+PUT /api/v1/vodomery/expected-zero and POST/PATCH /api/v1/vodomery/alert-rules
+validate exact identifiers against the local reference. Unknown identifiers,
+invalid surrounding whitespace or rejected source synchronization return
+HTTP 400 with a bounded error code before the consumer write. Historical
+reference keys remain usable; NULL global alert rules remain allowed.
+Admin authorization and response shapes are unchanged. The source default is
+disabled, but the production flag was enabled on 2026-10-12 after all five FKs
+were migrated and validated. The first scheduled reference-aware import passed.
 
 ## Public Shape
 
@@ -61,12 +73,12 @@ Expected failures:
 | --- | --- | --- | --- | --- | --- |
 | GET | `/health/live` | Public | None | `{status}` | Basic process liveness. Returns `ok` when FastAPI is running. |
 | GET | `/health/ready` | Public | None | `{status}` | Readiness flag for accepting traffic. Returns `ready` or `503` with `unavailable`. |
-| GET | `/health/scheduler` | Admin | None | `SchedulerHealthResponse` | Admin scheduler overview: running state, job/internal-step metrics, next scheduled runs. |
+| GET | `/health/scheduler` | Admin | None | `SchedulerHealthResponse` | Admin scheduler overview: running state, job/internal-step metrics, next scheduled runs. Each job includes `is_current` from the current scheduler registry; historical metrics remain available, but overall status aggregates only current metrics. |
 | GET | `/health/scheduler/log` | Admin | Query: `lines` 1-2000, optional `since` datetime | `SchedulerLogResponse` | Tail or timestamp-bounded scheduler log excerpt for admin diagnostics. |
 | POST | `/health/scheduler/jobs/{job_id}/run` | Admin | Path: `job_id` | `SchedulerJobRunResponse` | Triggers an approved scheduler job or internal step once in the background. |
 | GET | `/health/system/runtime` | Admin | None | `SystemRuntimeHealthResponse` | Safe post-restart runtime summary: boot time, startup task, listeners, temporary ports. |
 | GET | `/health/system/proxy` | Admin | None | `SystemProxyHealthResponse` | Safe Caddy/proxy routing and selected security-header status. |
-| GET | `/health/system/scheduler` | Admin | None | `SystemSchedulerHealthResponse` | Safe scheduler heartbeat/job aggregate without raw logs or process command lines. |
+| GET | `/health/system/scheduler` | Admin | None | `SystemSchedulerHealthResponse` | Safe scheduler heartbeat/job aggregate without raw logs or process command lines. Success/failure totals include current scheduler metric IDs only; unfinished-run and repeated-skip checks remain enforced for scheduled jobs. |
 | GET | `/health/system/database` | Admin | None | `SystemDatabaseHealthResponse` | Safe PostgreSQL availability/read-only/schema summary without DSNs or raw data. |
 | GET | `/health/system/smartfuelpass` | Admin | None | `SystemSmartFuelPassHealthResponse` | Safe SmartFuelPass sync/report-period aggregate without raw portal data or tokens. |
 
@@ -97,7 +109,7 @@ Expected failures:
 | POST | `/api/v1/admin/map-layers` | Admin | Body: `AdminMapLayerCreateRequest` | `AdminMapLayerRecord` | Creates a configurable map layer. |
 | PATCH | `/api/v1/admin/map-layers/{layer_id}` | Admin | Path: `layer_id`; body: `AdminMapLayerUpdateRequest` | `AdminMapLayerRecord` | Updates map-layer metadata, filters, styling, labels, documents, and visibility flags. |
 | DELETE | `/api/v1/admin/map-layers/{layer_id}` | Admin | Path: `layer_id` | `204` | Deletes only map-layer configuration; source data remains unchanged. |
-| GET | `/api/v1/admin/monitoring-agents` | Admin | None | `AdminMonitoringAgentsResponse` | Shows safe status/evidence overview for remote and local monitoring agents. |
+| GET | `/api/v1/admin/monitoring-agents` | Admin | None | `AdminMonitoringAgentsResponse` | Shows safe status/evidence overview for remote and local monitoring agents. Explanations describe recorded conditions and subsequent successful runs; existing `summary.recommended_action` now contains reporting context, without repair or delivery instructions. Local scheduler-agent state and remote audit capture freshness use 20 minutes for the 15-minute schedule, separately from the scheduler's 300-second heartbeat limit. Remote summary includes `poll_align_quarter_hour` when supplied by audit configuration. |
 | POST | `/api/v1/admin/monitoring-agents/remote-audit` | Admin | Body: `AdminMonitoringAgentAuditUpdateRequest` | `AdminMonitoringAgentAuditUpdateResponse` | Stores a sanitized remote audit-v8 object for dashboard display. Does not control the remote agent. |
 | POST | `/api/v1/admin/revize` | Admin | Body: `AdminRevizeMutationRequest` | `AdminRevizeMutationResponse` | Creates a revision record and device links. |
 | PATCH | `/api/v1/admin/revize/{revize_id}` | Admin | Path: `revize_id`; body: `AdminRevizeMutationRequest` | `AdminRevizeMutationResponse` | Updates a revision record and its device links. |
@@ -135,13 +147,13 @@ command lines, or mutable control actions.
 | GET | `/api/v1/monitoring/health/live` | MonitoringAgent | None | `{status}` | Liveness for the monitoring facade. |
 | GET | `/api/v1/monitoring/health/ready` | MonitoringAgent | None | `{status}` | Readiness projection for the monitoring facade. |
 | GET | `/api/v1/monitoring/health/system/scheduler` | MonitoringAgent | None | `MonitoringSystemSchedulerHealthResponse` | Safe scheduler health projection. |
-| GET | `/api/v1/monitoring/health/scheduler` | MonitoringAgent | None | `MonitoringSchedulerHealthResponse` | Detailed safe scheduler projection for the remote observer. |
+| GET | `/api/v1/monitoring/health/scheduler` | MonitoringAgent | None | `MonitoringSchedulerHealthResponse` | Detailed safe scheduler projection for the remote observer. The projected overall status uses current scheduler metrics; the safe projection fields are unchanged. |
 | GET | `/api/v1/monitoring/health/system/runtime` | MonitoringAgent | None | `MonitoringSystemRuntimeHealthResponse` | Safe runtime projection. |
 | GET | `/api/v1/monitoring/health/system/database` | MonitoringAgent | None | `MonitoringSystemDatabaseHealthResponse` | Safe database projection. |
 | GET | `/api/v1/monitoring/health/system/proxy` | MonitoringAgent | None | `MonitoringSystemProxyHealthResponse` | Safe proxy projection. |
 | GET | `/api/v1/monitoring/health/system/smartfuelpass` | MonitoringAgent | None | `MonitoringSystemSmartFuelPassHealthResponse` | Safe SmartFuelPass projection. |
 | GET | `/api/v1/monitoring/health/local-agents/database-availability` | MonitoringAgent | None | `MonitoringDatabaseAvailabilityLocalAgentResponse` | Safe aggregate from the local database-availability agent. |
-| GET | `/api/v1/monitoring/health/local-agents/scheduler-metrics` | MonitoringAgent | None | `MonitoringSchedulerMetricsLocalAgentResponse` | Safe aggregate from the local scheduler-metrics agent. |
+| GET | `/api/v1/monitoring/health/local-agents/scheduler-metrics` | MonitoringAgent | None | `MonitoringSchedulerMetricsLocalAgentResponse` | Safe aggregate from the local scheduler-metrics agent. Timestamp inputs use the shared Prague/UTC, heartbeat, unfinished-run and rolling 24-hour semantics. Counts are recomputed from event timestamps; count-only legacy input remains supported with an evidence gap. Agent rule thresholds and all-job scope remain independent. |
 
 ## Vodomery
 

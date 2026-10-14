@@ -1,4 +1,5 @@
 import datetime
+from io import BytesIO
 import sys
 from pathlib import Path
 
@@ -8,8 +9,46 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from moduly.mereni.vodomery.SCVK.fakturace_pdf import (
     apply_invoice_consumption_to_payload,
     apply_price_intervals_to_payload,
+    parse_scvk_invoice_pdf,
     parse_scvk_invoice_text,
 )
+
+
+def test_parse_scvk_invoice_pdf_extracts_text_from_uploaded_bytes():
+    content = (
+        b"BT /F1 12 Tf 40 750 Td "
+        b"(Fakturovane obdobi 01.03.2026 - 31.03.2026) Tj "
+        b"0 -20 Td (Celkova spotreba 18,5 m3) Tj ET"
+    )
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"\nendstream",
+    ]
+    output = BytesIO()
+    output.write(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, body in enumerate(objects, start=1):
+        offsets.append(output.tell())
+        output.write(f"{number} 0 obj\n".encode() + body + b"\nendobj\n")
+    xref_offset = output.tell()
+    output.write(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
+    for offset in offsets[1:]:
+        output.write(f"{offset:010d} 00000 n \n".encode())
+    output.write(
+        f"trailer\n<< /Root 1 0 R /Size {len(offsets)} >>\n"
+        f"startxref\n{xref_offset}\n%%EOF\n".encode()
+    )
+
+    parsed = parse_scvk_invoice_pdf(output.getvalue())
+
+    assert parsed.period_start == datetime.date(2026, 3, 1)
+    assert parsed.period_end == datetime.date(2026, 3, 31)
+    assert parsed.total_consumption_m3 == 18.5
+    assert parsed.notes == ()
 
 
 def test_parse_scvk_invoice_text_extracts_period_consumption_and_branch():

@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from scripts.run_local_monitoring_agents import main
+from local_monitoring_agents.schedule import local_agent_schedule
 
 
 BASE_TIME = datetime(2026, 8, 17, 8, 0, tzinfo=timezone.utc)
@@ -106,6 +107,36 @@ def test_local_monitoring_agents_task_registration_is_bounded():
     assert "Unregister-ScheduledTask" not in source
     assert "ExecutionPolicy" not in source
     assert ".env" not in source
+    assert "[int]$IntervalMinutes = 15" in source
+    assert "$runner --print-schedule" in source
+    assert "$trigger.StartBoundary = $agentSchedule.start_at" in source
+
+
+def test_local_agent_schedule_precedes_each_quarter_hour_and_wraps_midnight():
+    schedule = local_agent_schedule(now=datetime(2026, 10, 8, 21, 59, 30, tzinfo=timezone.utc))
+    assert schedule["interval_minutes"] == 15
+    assert schedule["lead_seconds"] == 60
+    assert schedule["run_minutes"] == [0, 15, 30, 45]
+    assert schedule["start_at"] == "2026-10-09T00:00:00+02:00"
+
+
+def test_local_agent_schedule_skips_slot_already_started():
+    schedule = local_agent_schedule(now=datetime(2026, 10, 8, 10, 0, 1, tzinfo=timezone.utc))
+    assert schedule["start_at"] == "2026-10-08T12:15:00+02:00"
+
+
+def test_local_agent_schedule_preserves_dst_transition_slots():
+    autumn = local_agent_schedule(now=datetime(2026, 10, 25, 0, 59, 30, tzinfo=timezone.utc))
+    spring = local_agent_schedule(now=datetime(2027, 3, 28, 0, 59, 30, tzinfo=timezone.utc))
+    assert autumn["start_at"] == "2026-10-25T02:00:00+01:00"
+    assert spring["start_at"] == "2027-03-28T03:00:00+02:00"
+
+
+def test_print_schedule_does_not_collect_agent_state(monkeypatch, capsys):
+    from scripts import run_local_monitoring_agents as runner
+    monkeypatch.setattr(runner, "_agent_specs", lambda: (_ for _ in ()).throw(AssertionError("No state collection")))
+    assert main(["--print-schedule"]) == 0
+    assert json.loads(capsys.readouterr().out)["run_minutes"] == [0, 15, 30, 45]
 
 
 def _write_database_availability_store(db_file):

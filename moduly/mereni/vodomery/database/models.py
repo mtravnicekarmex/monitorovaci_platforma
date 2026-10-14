@@ -11,6 +11,15 @@ class Base(DeclarativeBase):
     pass
 
 
+class VodomeryIdentifikace(Base):
+    __tablename__ = 'vodomery_identifikace'
+    __table_args__ = {'schema': 'evidence'}
+    identifikace: Mapped[str] = mapped_column(String(250), primary_key=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_present: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
 
 # SČVK vodoměry dbo na PG
 class Vodomer_SCVK_Zarizeni(Base):
@@ -169,7 +178,9 @@ class Vodomer_areal_Zarizeni_QGIS(Base):
     foto: Mapped[str] = mapped_column(String(550), nullable=True)
 
     # Relationships
-    mereni: Mapped[List["Mereni_vodomery"]] = relationship("Mereni_vodomery", back_populates="zarizeni", cascade="all, delete-orphan")
+    mereni: Mapped[List["Mereni_vodomery"]] = relationship(
+        "Mereni_vodomery", viewonly=True,
+        primaryjoin="Vodomer_areal_Zarizeni_QGIS.identifikace==foreign(Mereni_vodomery.identifikace)")
 
     def __repr__(self) -> str:
         return f"{self.identifikace} - {self.seriove_cislo} - {self.MBUS} - {self.platnost_cejchu}"
@@ -196,7 +207,7 @@ class Mereni_vodomery(Base):
     # původní recid z MS (pro inkrementální sync)
     source_recid: Mapped[int] = mapped_column(BigInteger, index=True, nullable=True)
 
-    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey('evidence.vodoměry.identifikace', ondelete="RESTRICT", onupdate="CASCADE"), nullable=False)
+    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey('evidence.vodomery_identifikace.identifikace', ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_mereni_ident_reference"), nullable=False)
     seriove_cislo: Mapped[str] = mapped_column(String(250), nullable=False)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
     source_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
@@ -220,7 +231,10 @@ class Mereni_vodomery(Base):
     reset_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Relationship
-    zarizeni: Mapped["Vodomer_areal_Zarizeni_QGIS"] = relationship("Vodomer_areal_Zarizeni_QGIS", back_populates="mereni")
+    zarizeni: Mapped["Vodomer_areal_Zarizeni_QGIS"] = relationship(
+        "Vodomer_areal_Zarizeni_QGIS", viewonly=True,
+        primaryjoin="foreign(Mereni_vodomery.identifikace)==Vodomer_areal_Zarizeni_QGIS.identifikace")
+    odberne_misto: Mapped["VodomeryIdentifikace"] = relationship("VodomeryIdentifikace", viewonly=True)
 
 
     def __repr__(self) -> str:
@@ -240,7 +254,7 @@ class VodomeryProfilesAnomaly(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey('evidence.vodoměry.identifikace', ondelete="CASCADE"), nullable=False)
+    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey('evidence.vodomery_identifikace.identifikace', ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_profiles_ident_reference"), nullable=False)
     interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False)
     slot: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -404,7 +418,7 @@ class VodomeryExpectedZero(Base):
 
     identifikace: Mapped[str] = mapped_column(
         String(250),
-        ForeignKey("evidence.vodoměry.identifikace", ondelete="CASCADE"),
+        ForeignKey("evidence.vodomery_identifikace.identifikace", ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_expected_zero_ident_reference"),
         primary_key=True,
     )
     updated_by: Mapped[str | None] = mapped_column(String(150), nullable=True)
@@ -572,7 +586,7 @@ class VodomeryAnomalyEvent(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey("evidence.vodoměry.identifikace", ondelete="CASCADE"), nullable=False)
+    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey("evidence.vodomery_identifikace.identifikace", ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_events_ident_reference"), nullable=False)
     event_type: Mapped[str] = mapped_column(String(30), nullable=False)
     model_version: Mapped[int] = mapped_column(Integer, nullable=False)
     start_time: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
@@ -621,7 +635,7 @@ class VodomeryAlertRule(Base):
     rule_name: Mapped[str] = mapped_column(String(150), nullable=False)
     identifikace: Mapped[str | None] = mapped_column(
         String(250),
-        ForeignKey("evidence.vodoměry.identifikace", ondelete="CASCADE"),
+        ForeignKey("evidence.vodomery_identifikace.identifikace", ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_alert_rules_ident_reference"),
         nullable=True,
     )
     event_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
@@ -767,7 +781,7 @@ class VodomeryAlertSubscription(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     identifikace: Mapped[str | None] = mapped_column(
         String(250),
-        ForeignKey("evidence.vodoměry.identifikace", ondelete="CASCADE"),
+        ForeignKey("evidence.vodomery_identifikace.identifikace", ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_subscriptions_ident_reference"),
         nullable=True,
     )
     event_type: Mapped[str | None] = mapped_column(String(30), nullable=True)

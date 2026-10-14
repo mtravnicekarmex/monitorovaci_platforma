@@ -182,6 +182,7 @@ class AdminDeviceUpdateRequest(AdminDeviceMutationRequest):
 
 class SchedulerJobHealth(BaseModel):
     id: str
+    is_current: bool = False
     label: str | None = None
     description: str | None = None
     is_scheduled: bool = False

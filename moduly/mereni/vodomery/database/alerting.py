@@ -5,6 +5,9 @@ from sqlalchemy import inspect, text
 from core.db.connect import ENGINE_PG, get_session_pg
 from moduly.mereni.vodomery.database.models import Mereni_vodomery, VodomeryAlertDelivery, VodomeryAlertRule
 from moduly.mereni.vodomery.database.runtime_schema import drop_legacy_identifikace_fk
+from moduly.mereni.vodomery.reference_runtime import (
+    guard_identifiers, prepare_manual_identifiers, require_initialized_reference,
+)
 
 
 EVENT_TYPE_OPTIONS = (
@@ -23,6 +26,8 @@ SEND_ON_OPTIONS = ("ACTIVE", "RESOLVED", "BOTH")
 
 
 def ensure_vodomery_alerting_tables() -> None:
+    if not inspect(ENGINE_PG).has_table(VodomeryAlertRule.__tablename__, schema="monitoring"):
+        require_initialized_reference(ENGINE_PG)
     with ENGINE_PG.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS monitoring"))
         VodomeryAlertRule.__table__.create(bind=conn, checkfirst=True)
@@ -109,9 +114,11 @@ def upsert_alert_rule(
     actor: str | None = None,
     rule_id: int | None = None,
 ) -> int:
+    prepare_manual_identifiers([identifikace] if identifikace is not None else [])
     ensure_vodomery_alerting_tables()
     session = get_session_pg()
     try:
+        guard_identifiers(session, [identifikace] if identifikace is not None else [])
         if rule_id is None:
             row = VodomeryAlertRule(
                 rule_name=rule_name,

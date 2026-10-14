@@ -2275,6 +2275,13 @@ def get_manual_run_specs() -> dict[str, ManualRunnableSpec]:
     return _get_manual_run_specs()
 
 
+def get_current_scheduler_metric_ids() -> set[str]:
+    # This automatic step intentionally has no standalone manual-run entry.
+    return set(get_manual_run_specs()) | {
+        "process_vodomery_branch_limit_prediction_alerts",
+    } | {spec.id for spec in get_scheduler_job_specs()}
+
+
 def _run_manual_job(manual_spec: ManualRunnableSpec, *, requested_at: datetime) -> None:
     metrics = get_metrics_store()
     started_at = datetime.now().astimezone()

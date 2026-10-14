@@ -31,7 +31,7 @@ REMOTE_AGENT_AUDIT_FILE = (
 REMOTE_AGENT_AUDIT_IMPORT_DIR = (
     PROJECT_ROOT / "data" / "monitoring_agents" / "incoming"
 )
-REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS = 900.0
+REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS = 1200.0
 REMOTE_AGENT_AUDIT_CONTRACT_VERSION = 8
 
 
@@ -273,6 +273,7 @@ def _remote_observer_agent(
         "endpoint_count": endpoint_count,
         "endpoint_set_version": configuration.get("endpoint_set_version"),
         "poll_interval_seconds": configuration.get("poll_interval_seconds"),
+        "poll_align_quarter_hour": configuration.get("poll_align_quarter_hour", False),
         "poll_jitter_seconds": configuration.get("poll_jitter_seconds"),
         "complete_cycle_count": observations.get("complete_cycle_count"),
         "latest_heartbeat_status": heartbeat_status,
@@ -499,7 +500,7 @@ def _scheduler_metrics_agent() -> AdminMonitoringAgentRecord:
         checked_at=snapshot.checked_at,
         state_updated_at=snapshot.state_updated_at,
         state_age_seconds=snapshot.state_age_seconds,
-        stale_after_seconds=snapshot.heartbeat_ttl_seconds,
+        stale_after_seconds=snapshot.stale_after_seconds,
         activity="Cte lokalni JSON metriky scheduleru a publikuje agregaty jobu.",
         summary={
             "contract_version": snapshot.contract_version,
@@ -571,22 +572,22 @@ def _remote_recommended_action(
         evidence_gaps: list[str],
 ) -> str:
     if "remote_agent_audit_file_missing" in evidence_gaps:
-        return "Na dohledove stanici over Scheduled Task exportu a sdilenou slozku incoming."
+        return "Neni k dispozici audit z exportni ulohy dohledove stanice."
     if "remote_agent_audit_file_invalid" in evidence_gaps:
-        return "Vygeneruj audit znovu prikazem --audit-state a zkontroluj verzi kontraktu 8."
+        return "Byl zaznamenan audit, ktery neodpovida kontraktu verze 8."
     if "remote_agent_audit_auto_import_failed" in evidence_gaps:
-        return "Zkontroluj prava zapisu do data/monitoring_agents a validitu souboru v incoming."
+        return "Bylo zaznamenano selhani importu; zobrazeny audit muze byt starsi."
     if state_age_seconds is None:
-        return "Zkontroluj, ze exportni skript pridava captured_at."
+        return "Audit neobsahuje pouzitelny cas porizeni captured_at."
     if state_age_seconds > REMOTE_AGENT_AUDIT_STALE_AFTER_SECONDS:
-        return "Over, ze Scheduled Task MonitoringAgentAuditExport bezi kazdych 5 minut a konci kodem 0."
+        return "Posledni dostupny audit prekrocil povoleny limit stari."
     if heartbeat_status != "healthy" or transport_failure_count not in (0, None):
-        return "Na dohledove stanici spust --audit-state a z detailniho stavu urci selhavajici endpoint."
+        return "V poslednim auditu byl zaznamenan problem cyklu nebo HTTP kontroly."
     if active_state_count not in (0, None):
-        return "Otevri incident state na dohledove stanici a oprav sluzbu uvedenou v aktivnim incidentu."
+        return "Byl zaznamenan aktivni incident; podrobnosti jsou v incident state dohledove stanice."
     if outbox_pending_count not in (0, None):
-        return "Zkontroluj test delivery konfiguraci a outbox; pending polozku bud doruc, nebo operator-skipni."
-    return "Bez zasahu; pokracuj v beznem dohledu."
+        return "Byly zaznamenany cekajici polozky testovaciho outboxu."
+    return "Posledni dostupny audit neobsahuje problem vyzadujici pozornost."
 
 
 def _database_status_explanation(snapshot: object) -> str:
@@ -605,39 +606,50 @@ def _database_status_explanation(snapshot: object) -> str:
 
 def _database_recommended_action(snapshot: object) -> str:
     if snapshot.status in {"unavailable", "error"}:
-        return "Over lokalni SQLite store dostupnosti databazi a stav scheduleru, ktery ho plni."
+        return "Neni k dispozici platny lokalni zaznam dostupnosti databazi."
     if snapshot.unavailable_service_count:
-        return "Zkontroluj pripojeni k nedostupne databazi a navazujici scheduler alert."
+        return "Byla zaznamenana nedostupnost databaze pri posledni kontrole."
     if snapshot.stale_service_count:
-        return "Over, ze scheduler stale zapisuje kontroly dostupnosti databazi."
+        return "Posledni zaznamenana kontrola dostupnosti prekrocila limit stari."
     if snapshot.pending_event_count:
-        return "Zkontroluj frontu udalosti dostupnosti a duvod nedoruceni."
-    return "Bez zasahu."
+        return "Byly zaznamenany udalosti dostupnosti cekajici na doruceni."
+    return "Posledni zaznamenane kontroly databazi jsou v poradku."
 
 
 def _scheduler_status_explanation(snapshot: object) -> str:
     if snapshot.status == "unavailable":
         return "Lokalni agent nenasel scheduler metrics JSON."
-    if snapshot.status == "error":
+    if "source_metrics_missing" in snapshot.evidence_gaps:
+        return "Lokalni agent zaznamenal chybejici scheduler metrics JSON."
+    if any(gap.startswith("source_metrics_") for gap in snapshot.evidence_gaps):
         return "Lokalni agent nedokazal scheduler metrics JSON bezpecne nacist."
     if not snapshot.scheduler_running:
         return "Scheduler heartbeat neni aktivni."
     if snapshot.error_job_count:
-        return "Jeden nebo vice scheduler jobu je v chybovem stavu."
+        return "Agent zaznamenal chybovy stav jednoho nebo vice scheduler kroku."
+    failed_jobs = [job for job in getattr(snapshot, "jobs", ()) if job.failure_count_24h > 0]
+    if failed_jobs and all(job.last_status_class == "success" for job in failed_jobs):
+        if all(job.job_id == "check_database_availability" for job in failed_jobs):
+            return "Za poslednich 24 hodin bylo zaznamenano selhani kontroly dostupnosti databazi; posledni kontrola je uspesna."
+        return "Za poslednich 24 hodin byla zaznamenana selhani scheduler kroku; jejich posledni behy jsou uspesne."
     if snapshot.degraded_job_count:
-        return "Jeden nebo vice scheduler jobu ma varovny stav."
+        return "Agent zaznamenal varovny stav jednoho nebo vice scheduler kroku."
     if snapshot.failure_count_24h:
-        return "Za poslednich 24 hodin jsou evidovana selhani jobu."
+        return "Za poslednich 24 hodin byla zaznamenana selhani scheduler kroku."
     return "Scheduler metriky jsou podle lokalniho agenta v poradku."
 
 
 def _scheduler_recommended_action(snapshot: object) -> str:
-    if snapshot.status in {"unavailable", "error"}:
-        return "Over existenci a format scheduler_metrics.json a zapis heartbeat."
+    if snapshot.status == "unavailable" or any(
+        gap.startswith("source_metrics_") for gap in snapshot.evidence_gaps
+    ):
+        return "Byla zaznamenana nedostupnost nebo chyba vstupnich dat agenta."
     if not snapshot.scheduler_running:
-        return "Zkontroluj proces scheduleru a spusteni hlavni sluzby."
-    if snapshot.error_job_count or snapshot.failure_count_24h:
-        return "Otevri detail Scheduler Health a oprav konkretni chybujici job."
+        return "Neni k dispozici aktualni heartbeat scheduleru."
+    if snapshot.error_job_count:
+        return "Byl zaznamenan chybovy stav kroku, opakovane preskoceni nebo nedokonceny beh."
+    if snapshot.failure_count_24h:
+        return "Zaznamenana selhani zustavaji v souhrnu poslednich 24 hodin i po uspesnem naslednem behu."
     if snapshot.degraded_job_count:
-        return "Zkontroluj joby ve varovnem stavu v detailu scheduleru."
-    return "Bez zasahu."
+        return "Byly zaznamenany varovne metriky; agent pouziva vlastni vyhodnocovaci pravidla."
+    return "Posledni zaznamenane metriky scheduleru jsou v poradku."

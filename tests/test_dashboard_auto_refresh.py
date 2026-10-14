@@ -18,22 +18,22 @@ def test_normalize_refresh_minutes_sorts_and_deduplicates():
 
 
 def test_build_post_write_refresh_minutes_offsets_scheduler_write_slots():
-    assert SENSOR_DB_WRITE_MINUTES == (5, 16, 35, 47)
-    assert build_post_write_refresh_minutes(SENSOR_DB_WRITE_MINUTES, buffer_minutes=1) == (6, 17, 36, 48)
-    assert SENSOR_REFRESH_MINUTES == (6, 17, 36, 48)
+    assert SENSOR_DB_WRITE_MINUTES == (1, 16, 31, 46)
+    assert build_post_write_refresh_minutes(SENSOR_DB_WRITE_MINUTES, buffer_minutes=1) == (2, 17, 32, 47)
+    assert SENSOR_REFRESH_MINUTES == (2, 17, 32, 47)
 
 
 def test_get_scheduler_job_anchor_minute_reads_quarter_hour_job_from_scheduler_specs():
-    assert get_scheduler_job_anchor_minute("quarter_hour_job") == 5
+    assert get_scheduler_job_anchor_minute("quarter_hour_job") == 1
 
 
 def test_get_scheduler_job_run_minutes_reads_all_quarter_hour_job_slots():
-    assert get_scheduler_job_run_minutes("quarter_hour_job") == (5, 16, 35, 47)
+    assert get_scheduler_job_run_minutes("quarter_hour_job") == (1, 16, 31, 46)
 
 
 def test_build_interval_refresh_minutes_creates_regular_quarter_hour_slots_after_job_anchor():
     assert build_interval_refresh_minutes(5, interval_minutes=15, buffer_minutes=1) == (6, 21, 36, 51)
-    assert QUARTER_HOUR_PAGE_REFRESH_MINUTES == (6, 17, 36, 48)
+    assert QUARTER_HOUR_PAGE_REFRESH_MINUTES == (2, 17, 32, 47)
 
 
 def test_normalize_refresh_minutes_rejects_invalid_values():
@@ -50,15 +50,15 @@ def test_get_next_scheduled_refresh_returns_next_slot_in_same_hour():
 
     next_refresh = get_next_scheduled_refresh(now, SENSOR_REFRESH_MINUTES)
 
-    assert next_refresh == datetime.datetime(2026, 4, 8, 10, 36)
+    assert next_refresh == datetime.datetime(2026, 4, 8, 10, 32)
 
 
 def test_get_next_scheduled_refresh_skips_current_exact_slot():
-    now = datetime.datetime(2026, 4, 8, 10, 36, 0)
+    now = datetime.datetime(2026, 4, 8, 10, 32, 0)
 
     next_refresh = get_next_scheduled_refresh(now, SENSOR_REFRESH_MINUTES)
 
-    assert next_refresh == datetime.datetime(2026, 4, 8, 10, 48)
+    assert next_refresh == datetime.datetime(2026, 4, 8, 10, 47)
 
 
 def test_get_next_scheduled_refresh_wraps_to_next_hour():
@@ -66,4 +66,4 @@ def test_get_next_scheduled_refresh_wraps_to_next_hour():
 
     next_refresh = get_next_scheduled_refresh(now, SENSOR_REFRESH_MINUTES)
 
-    assert next_refresh == datetime.datetime(2026, 4, 9, 0, 6)
+    assert next_refresh == datetime.datetime(2026, 4, 9, 0, 2)

@@ -5500,3 +5500,116 @@ Consequences:
   first load, including rows whose branch value is `NULL`.
 - Source rows with empty geometry remain database data-quality findings, not
   dashboard-rendered map features.
+
+## DEC-177: Project data schemas and qgis retirement
+
+Date: 2026-10-07
+
+Status: Accepted (target policy; enforcement and migration pending)
+
+Decision:
+
+- Application data for project control and the dashboard uses only
+  `dashboard`, `dbo`, `evidence`, `monitoring`, `mssql`, `revize`, and
+  `web_search`. The user's `evodence` spelling is understood as `evidence`
+  consistently with the preceding explicit evidence-schema instruction.
+- `qgis` is designated for retirement. Do not add new project dependencies
+  there; resolve existing dependencies and preserve required data before
+  removal. This decision does not execute or authorize an immediate DROP.
+- System catalogs and installed extension infrastructure are distinct from
+  application-data schemas. PostGIS 3.6.1 is currently installed in `postgis`
+  and must remain available for the spatial contract.
+- Enforcement must include actual DB dependencies, effective name resolution
+  and stored/dynamic source configuration, not only literal ORM schemas.
+
+Consequences:
+
+- Five monitoring FKs to `qgis.vodoměry`, `qgis` in effective `search_path`,
+  and unconstrained dynamic map-source schemas require coordinated work.
+- Meter identity decisions (`fid`, historical serials and transitional
+  `node_id`) remain separate from schema ownership; namespace migration
+  cannot establish historical physical identity.
+- The reviewed read-only baseline and sequential completion gates are in
+  `../plans/database/PROJECT_SCHEMA_AUDIT_2026-10-07.md`.
+
+## DEC-178: GIS recovery in place with uninterrupted database host
+
+Date: 2026-10-09
+
+Status: Accepted (user-approved plan; execution requires separate approval)
+
+Decision:
+
+- Restore GIS directly into original PGDATABASE, preserving its identity,
+  current application data, sequences, ownership and ACL. This supersedes
+  the prepared database replacement/rename and connection-gate recovery plan.
+- HOST and PostgreSQL remain running. No host process stop, explicit protection
+  locks, connection restrictions, client termination or query cancellation.
+- User identifies the application scheduler as the sole writer. Stop only
+  that scheduler after explicit approval; retain API, dashboard and Caddy.
+- Ask before each operational intervention. Automatic DDL/DML locks must be
+  explained and agreed before the corresponding production step. Saving the
+  plan does not authorize migration or restart.
+
+Consequences:
+
+- Do not use the prepared application-wide stop or freeze/revert SQL helpers.
+- Use reviewed short recovery batches and per-batch verification; do not
+  promise a global rollback after committed batches or lock-free ADD COLUMN.
+- Controlling plan: `../plans/database/GIS_IN_PLACE_RECOVERY_PLAN_2026-10-09.md`.
+- Existing Windows-boot restart policy remains subject to a separate decision
+  about application-station restart; it never authorizes HOST restart.
+
+## DEC-179: Local water-meter reference keys and consumption-point identity
+
+Date: 2026-10-12
+
+Status: Accepted (design direction; implementation and production migration pending)
+
+Decision:
+
+- Replace the five legacy water-meter FK dependencies on qgis through a small
+  local PostgreSQL reference table populated from mssql.Zarizeni_vodomery.
+  The proposed name is evidence.vodomery_identifikace; the detailed contract
+  remains the next review step. Retain evidence."v_VODOMĚRY" for current reads.
+- Retain historical reference keys when they disappear from a verified source
+  snapshot. Source presence is distinct from physical device activity.
+- identifikace progressively denotes a consumption point. Individual physical
+  devices will be assigned to that point over time through a separate future
+  identity and replacement model. Current identifier values remain unchanged.
+- This clarification supersedes the 2026-10-06 proposal to automatically rename
+  a consumption-point identifier with an exchange-date suffix. It does not
+  establish historical device identities from current identifiers or node_id.
+- Approval of this direction and its documentation does not approve production
+  DDL, FK delete/update actions, synchronization deployment or qgis removal.
+
+Consequences:
+
+- Complete the staged contract, synchronization and runtime-writer review
+  before the separately approved migration; preserve reference integrity,
+  import checkpoints and historical records during source outages.
+- Partial plan: ../plans/database/VODOMERY_LOCAL_REFERENCE_PLAN.md.
+- Future identity model: ../plans/mereni/METER_IDENTITY_AND_REPLACEMENT_PLAN.md.
+
+## DEC-180: Water-meter local reference actions and controlled renaming
+
+Date: 2026-10-12
+
+Status: Accepted (design contract; production migration not authorized)
+
+Decision:
+
+- User explicitly confirmed ON DELETE RESTRICT and ON UPDATE RESTRICT for all
+  five replacement monitoring FKs to evidence.vodomery_identifikace.
+- Physical device exchange does not change consumption-point identifikace.
+  Any identifier correction requires a separate controlled migration with
+  historical mapping; no automatic cascade rename or deletion of history.
+- This closes the pending FK-action choice from DEC-179 and design step 2.
+  Approval applies to the proposed contract, not production DDL/DML, runtime
+  deployment/restart or qgis removal.
+
+Consequences:
+
+- Proceed to local helper/test preparation in step 3; validate actual writer,
+  ORM and privilege compatibility in step 4 before production step 5.
+- Contract: ../plans/database/VODOMERY_LOCAL_REFERENCE_CONTRACT.md.

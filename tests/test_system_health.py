@@ -616,6 +616,25 @@ def test_collect_system_scheduler_health_reports_failure_metrics(monkeypatch):
     assert "failures" in jobs_by_id["daily_job"].detail
 
 
+def test_system_scheduler_totals_exclude_retired_steps_but_keep_current_steps(monkeypatch):
+    reference_time = datetime.now()
+    jobs = _fake_scheduler_jobs(reference_time=reference_time)
+    jobs["elektromery_db_import"] = JobMetrics(last_status="error", failure_count_24h=8)
+    store = SimpleNamespace(
+        jobs=jobs, last_heartbeat=reference_time,
+        is_scheduler_running=lambda: True,
+    )
+    monkeypatch.setattr(system_health, "get_metrics_store", lambda **kwargs: store)
+    response = system_health.collect_system_scheduler_health()
+    assert response.status == "ok"
+    assert response.total_failure_count_24h == 0
+
+    jobs["SOFTLINK_save_to_database_all"] = JobMetrics(last_status="error", failure_count_24h=1)
+    response = system_health.collect_system_scheduler_health()
+    assert response.status == "degraded"
+    assert response.total_failure_count_24h == 1
+
+
 def test_collect_system_scheduler_health_reports_repeated_max_instances_as_error(monkeypatch):
     reference_time = datetime.now()
     jobs = _fake_scheduler_jobs(reference_time=reference_time)

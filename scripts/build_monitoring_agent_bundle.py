@@ -29,6 +29,7 @@ BUNDLE_FILE_SOURCES = (
     "monitoring_agent/incidents.py",
     "monitoring_agent/interpretation.py",
     "monitoring_agent/observer.py",
+    "monitoring_agent/poll_schedule.py",
     "monitoring_agent/orchestrator.py",
     "monitoring_agent/orchestrator_cli.py",
     "monitoring_agent/orchestrator_export_cli.py",

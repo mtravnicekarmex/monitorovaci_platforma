@@ -40,7 +40,7 @@ SCHEDULER_JOB_SPECS: tuple[SchedulerJobSpec, ...] = (
             "Import SCVK vodomeru, konsolidace vodomeru, plynomeru, "
             "kalorimetru a manometru, scoring, eventy a alerting."
         ),
-        trigger_kwargs={"minute": "5,16,35,47", "second": 5},
+        trigger_kwargs={"minute": "1,16,31,46", "second": 0},
     ),
     SchedulerJobSpec(
         id="daily_seven_and_two_job",

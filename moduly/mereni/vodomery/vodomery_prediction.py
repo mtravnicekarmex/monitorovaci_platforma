@@ -48,6 +48,7 @@ from moduly.mereni.vodomery.database.models import (
     VodomeryModelValidationRun,
 )
 from moduly.mereni.vodomery.database.runtime_schema import drop_legacy_identifikace_fk
+from moduly.mereni.vodomery.reference_runtime import guard_measurement_coverage, guard_identifiers
 
 
 MODEL_VERSION_BASELINE = 1
@@ -848,6 +849,7 @@ def _rebuild_candidate_model(
     definition: CandidateModelDefinition,
     windows: RebuildWindows,
 ) -> ModelPerformanceSummary:
+    guard_measurement_coverage(session)
     plugin = _get_candidate_model_plugin(definition.model_version)
     if plugin is not None:
         return plugin.rebuild_candidate(session, windows=windows)
@@ -3330,6 +3332,8 @@ def _insert_profiles_for_strategy(
 ) -> None:
     if not identifiers:
         return
+
+    guard_identifiers(session, identifiers)
 
     if strategy_key == STRATEGY_DOW_SLOT_MEAN:
         statement = text(

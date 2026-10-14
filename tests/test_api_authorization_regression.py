@@ -20,6 +20,32 @@ from services.api.core.dependencies import (
 )
 from services.api.core.monitoring_auth import require_monitoring_agent
 from services.api.main import app
+from moduly.mereni.vodomery.reference_plan import ReferenceError
+
+
+@pytest.mark.parametrize('route_name,backend_name,kind', [
+    ('update_vodomery_expected_zero', 'replace_expected_zero_devices_admin', 'zero'),
+    ('create_vodomery_alert_rule', 'create_alert_rule_admin', 'rule'),
+    ('update_vodomery_alert_rule', 'update_alert_rule_admin', 'rule_update'),
+])
+def test_vodomery_reference_rejection_uses_bounded_400(monkeypatch, route_name, backend_name, kind):
+    from services.api.routes import vodomery as routes
+
+    def refused(*args, **kwargs):
+        raise ReferenceError('unknown_measurement_identifier')
+
+    monkeypatch.setattr(routes, backend_name, refused)
+    payload = SimpleNamespace(identifikace_list=['UNKNOWN'], rule_name='test',
+                              recipient_email='test@example.invalid', identifikace='UNKNOWN',
+                              event_type=None, severity_min='HIGH', min_duration_minutes=0,
+                              send_on='BOTH', enabled=True, note=None)
+    kwargs = dict(payload=payload, current_user=SimpleNamespace(username='test'))
+    if kind == 'rule_update':
+        kwargs['rule_id'] = 1
+    with pytest.raises(HTTPException) as error:
+        getattr(routes, route_name)(**kwargs)
+    assert error.value.status_code == 400
+    assert error.value.detail == 'unknown_measurement_identifier'
 from services.api.routes import manometry as manometry_routes
 from services.api.routes import kalorimetry as kalorimetry_routes
 from services.api.routes import plynomery as plynomery_routes
@@ -91,6 +117,16 @@ EXPECTED_ADMIN_OPERATIONS = {
     ("PATCH", "/api/v1/vodomery/alert-rules/{rule_id}"),
     ("DELETE", "/api/v1/vodomery/alert-rules/{rule_id}"),
 }
+
+def test_admin_scheduler_health_declares_current_metric_classification():
+    from services.api.schemas.admin import SchedulerHealthResponse
+
+    schema = SchedulerHealthResponse.model_json_schema()
+    assert schema["$defs"]["SchedulerJobHealth"]["properties"]["is_current"]["type"] == "boolean"
+    assert ("GET", "/health/scheduler") in _operations_with_dependency(get_current_admin_user)
+    assert ("GET", "/health/system/scheduler") in _operations_with_dependency(get_current_admin_user)
+    assert ("GET", "/api/v1/admin/monitoring-agents") in _operations_with_dependency(get_current_admin_user)
+
 
 EXPECTED_SCOPED_OPERATIONS = {
     get_current_kalorimetry_user: {

@@ -17,6 +17,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from core.db.connect import get_session_pg
 from core.scheduler.job_schedule import get_scheduler_job_specs
+from core.scheduler.metric_semantics import scheduler_run_unfinished, scheduler_timestamp_age
+from core.scheduler.scheduler import get_current_scheduler_metric_ids
 from core.scheduler.metrics import (
     JobMetrics,
     SCHEDULER_HEARTBEAT_TTL_SECONDS,
@@ -793,13 +795,9 @@ def _build_scheduler_job_status(
         status = "error"
         details.append("Job has been skipped repeatedly because a prior run is still active.")
 
-    running_age_seconds = _seconds_since(now, metrics.last_started)
+    running_age_seconds = scheduler_timestamp_age(now, metrics.last_started)
     if (
-        metrics.last_started is not None
-        and (
-            metrics.last_completed is None
-            or metrics.last_completed < metrics.last_started
-        )
+        scheduler_run_unfinished(metrics.last_started, metrics.last_completed)
         and running_age_seconds is not None
         and running_age_seconds > SCHEDULER_JOB_STUCK_AFTER_SECONDS
     ):
@@ -807,7 +805,7 @@ def _build_scheduler_job_status(
         details.append("Job has a recorded start without a matching completion and is overdue.")
 
     if job_id == SCHEDULER_CORE_JOB_ID:
-        last_run_age_seconds = _seconds_since(now, metrics.last_run)
+        last_run_age_seconds = scheduler_timestamp_age(now, metrics.last_run)
         if metrics.last_run is None:
             status = "degraded"
             details.append("Core quarter-hour job has not recorded a run.")
@@ -846,8 +844,10 @@ def collect_system_scheduler_health() -> SystemSchedulerHealthResponse:
         )
         for job_spec in get_scheduler_job_specs()
     ]
-    total_success_count_24h = sum(max(0, int(job.success_count_24h)) for job in metrics.jobs.values())
-    total_failure_count_24h = sum(max(0, int(job.failure_count_24h)) for job in metrics.jobs.values())
+    current_ids = get_current_scheduler_metric_ids()
+    current_metrics = [job for job_id, job in metrics.jobs.items() if job_id in current_ids]
+    total_success_count_24h = sum(max(0, int(job.success_count_24h)) for job in current_metrics)
+    total_failure_count_24h = sum(max(0, int(job.failure_count_24h)) for job in current_metrics)
 
     if not scheduler_running:
         status = "error"
@@ -864,7 +864,7 @@ def collect_system_scheduler_health() -> SystemSchedulerHealthResponse:
         checked_at=checked_at,
         scheduler_running=scheduler_running,
         last_heartbeat=metrics.last_heartbeat,
-        heartbeat_age_seconds=_seconds_since(checked_at, metrics.last_heartbeat),
+        heartbeat_age_seconds=scheduler_timestamp_age(checked_at, metrics.last_heartbeat),
         heartbeat_ttl_seconds=SCHEDULER_HEARTBEAT_TTL_SECONDS,
         total_success_count_24h=total_success_count_24h,
         total_failure_count_24h=total_failure_count_24h,

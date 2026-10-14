@@ -7,12 +7,17 @@ import os
 from pathlib import Path
 import tempfile
 
-from core.scheduler.job_schedule import SCHEDULER_TIMEZONE
+from core.scheduler.metric_semantics import (
+    scheduler_run_unfinished,
+    scheduler_timestamp_in_window,
+    scheduler_timestamp_utc,
+)
 from core.scheduler.metrics import (
     SCHEDULER_HEARTBEAT_TTL_SECONDS,
     SCHEDULER_METRICS_PATH,
 )
 from monitoring_agent.store import StateWriterLock
+from local_monitoring_agents.schedule import LOCAL_AGENT_STATE_STALE_AFTER_SECONDS
 
 
 SCHEDULER_METRICS_LOCAL_AGENT_CONTRACT_VERSION = 1
@@ -361,6 +366,7 @@ class SchedulerMetricsLocalAgentFacadeSnapshot:
     contract_version: int = SCHEDULER_METRICS_LOCAL_AGENT_CONTRACT_VERSION
     agent_key: str = SCHEDULER_METRICS_LOCAL_AGENT_KEY
     mode: str = LOCAL_AGENT_MODE
+    stale_after_seconds: int = LOCAL_AGENT_STATE_STALE_AFTER_SECONDS
 
 
 class SchedulerMetricsLocalAgentStateStore:
@@ -485,12 +491,20 @@ def collect_scheduler_metrics_local_agent_snapshot(
             )
         scheduler_running_raw = bool(payload.get("scheduler_running", False))
         heartbeat_at = _parse_source_datetime_or_none(payload.get("last_heartbeat"))
+        success_events = payload.get("job_success_timestamps")
+        failure_events = payload.get("job_failure_timestamps")
+        if success_events is not None:
+            success_events = _require_object(success_events, context="job_success_timestamps")
+        if failure_events is not None:
+            failure_events = _require_object(failure_events, context="job_failure_timestamps")
         jobs = tuple(
             _job_payload_to_aggregate(
                 job_id=str(job_id),
                 raw_job=raw_job,
                 checked_at=resolved_checked_at,
                 job_stuck_after_seconds=job_stuck_after_seconds,
+                success_count=_recent_event_count(success_events, str(job_id), resolved_checked_at),
+                failure_count=_recent_event_count(failure_events, str(job_id), resolved_checked_at),
             )
             for job_id, raw_job in sorted(jobs_payload.items())
         )
@@ -511,7 +525,9 @@ def collect_scheduler_metrics_local_agent_snapshot(
     scheduler_running = (
         scheduler_running_raw
         and heartbeat_age_seconds is not None
-        and heartbeat_age_seconds <= heartbeat_ttl_seconds
+        and scheduler_timestamp_in_window(
+            heartbeat_at, checked_at=resolved_checked_at, seconds=heartbeat_ttl_seconds,
+        )
     )
     success_count = sum(job.success_count_24h for job in jobs)
     failure_count = sum(job.failure_count_24h for job in jobs)
@@ -520,10 +536,14 @@ def collect_scheduler_metrics_local_agent_snapshot(
     evidence_gaps: list[str] = []
     if heartbeat_at is None:
         evidence_gaps.append("missing_scheduler_heartbeat")
+    elif heartbeat_at > resolved_checked_at:
+        evidence_gaps.append("future_scheduler_heartbeat")
     elif heartbeat_age_seconds is not None and heartbeat_age_seconds > heartbeat_ttl_seconds:
         evidence_gaps.append("stale_scheduler_heartbeat")
     if not jobs:
         evidence_gaps.append("no_scheduler_jobs")
+    if success_events is None or failure_events is None:
+        evidence_gaps.append("source_event_timestamps_missing")
     if any(
         _job_payload_has_repeated_max_instances(raw_job)
         for raw_job in jobs_payload.values()
@@ -608,7 +628,7 @@ def load_scheduler_metrics_local_agent_facade_snapshot(
     state_age_seconds = _age_seconds(snapshot.checked_at, now)
     evidence_gaps = list(snapshot.evidence_gaps)
     status = snapshot.status
-    if state_age_seconds > snapshot.heartbeat_ttl_seconds:
+    if state_age_seconds > LOCAL_AGENT_STATE_STALE_AFTER_SECONDS:
         status = STATUS_DEGRADED if status == STATUS_OK else status
         evidence_gaps.append("local_agent_state_stale")
     return SchedulerMetricsLocalAgentFacadeSnapshot(
@@ -656,12 +676,16 @@ def _job_payload_to_aggregate(
     raw_job: object,
     checked_at: datetime,
     job_stuck_after_seconds: int,
+    success_count: int | None = None,
+    failure_count: int | None = None,
 ) -> SchedulerMetricsJobAggregate:
     if not job_id.strip():
         raise SchedulerMetricsLocalAgentError("job_id is required")
     job = _require_object(raw_job, context="job")
-    success_count = _coerce_non_negative_int(job.get("success_count_24h"))
-    failure_count = _coerce_non_negative_int(job.get("failure_count_24h"))
+    if success_count is None:
+        success_count = _coerce_non_negative_int(job.get("success_count_24h"))
+    if failure_count is None:
+        failure_count = _coerce_non_negative_int(job.get("failure_count_24h"))
     total_count = success_count + failure_count
     failure_rate = round(failure_count / total_count, 4) if total_count else 0.0
     last_run_at = _parse_source_datetime_or_none(job.get("last_run"))
@@ -689,6 +713,23 @@ def _job_payload_to_aggregate(
     )
 
 
+def _recent_event_count(
+    events: dict[str, object] | None, job_id: str, checked_at: datetime,
+) -> int | None:
+    if events is None:
+        return None  # Compatibility with older count-only source files.
+    timestamps = events.get(job_id, [])
+    if not isinstance(timestamps, list):
+        raise SchedulerMetricsLocalAgentError("Event timestamps must be a list")
+    count = 0
+    for value in timestamps:
+        parsed = _parse_source_datetime_or_none(value)
+        if parsed is None:
+            raise SchedulerMetricsLocalAgentError("Event timestamp is required")
+        count += scheduler_timestamp_in_window(parsed, checked_at=checked_at, seconds=86400)
+    return count
+
+
 def _job_payload_has_repeated_max_instances(raw_job: object) -> bool:
     job = _require_object(raw_job, context="job")
     last_status = str(job.get("last_status") or "").strip().lower()
@@ -712,7 +753,7 @@ def _job_payload_has_stuck_run(
     if last_started is None:
         return False
     last_completed = _parse_source_datetime_or_none(job.get("last_completed"))
-    if last_completed is not None and last_completed >= last_started:
+    if not scheduler_run_unfinished(last_started, last_completed):
         return False
     return _age_seconds(last_started, checked_at) > job_stuck_after_seconds
 
@@ -836,9 +877,7 @@ def _parse_source_datetime_or_none(value: object) -> datetime | None:
     if value is None or value == "":
         return None
     parsed = _parse_datetime(value, context="source datetime")
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        parsed = parsed.replace(tzinfo=SCHEDULER_TIMEZONE)
-    return parsed.astimezone(timezone.utc)
+    return scheduler_timestamp_utc(parsed)
 
 
 def _parse_datetime(value: object, *, context: str) -> datetime:

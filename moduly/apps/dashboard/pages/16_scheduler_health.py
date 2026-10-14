@@ -25,6 +25,7 @@ from moduly.apps.dashboard.scheduler_health_view import (
     manual_run_confirmation_text,
     manual_run_impact_label,
     manual_run_requires_confirmation,
+    split_scheduler_health_rows,
 )
 from moduly.apps.dashboard.scheduler_log_view import (
     extract_error_log_blocks,
@@ -602,22 +603,26 @@ def render_page() -> None:
     scheduler_running = bool(payload.get("scheduler_running"))
     checked_at = payload.get("checked_at")
 
+    current_jobs, historical_jobs = split_scheduler_health_rows(jobs)
     error_jobs = [
-        row for row in jobs if str(row.get("last_status") or "").lower().startswith("error")
+        row for row in current_jobs if str(row.get("last_status") or "").lower().startswith("error")
     ]
     skipped_jobs = [
-        row for row in jobs if str(row.get("last_status") or "").lower().startswith("skipped")
+        row for row in current_jobs if str(row.get("last_status") or "").lower().startswith("skipped")
     ]
-    visible_rows = [row for row in jobs if bool(row.get("is_scheduled")) or _has_runtime_activity(row)]
+    visible_rows = [
+        row for row in current_jobs
+        if bool(row.get("is_scheduled")) or _has_runtime_activity(row)
+    ]
     manual_runnable_jobs = [row for row in jobs if bool(row.get("is_manual_runnable"))]
-    scheduled_jobs = [row for row in jobs if row.get("next_run")]
-    internal_steps = [row for row in visible_rows if not row.get("next_run")]
+    scheduled_jobs = [row for row in current_jobs if row.get("is_scheduled")]
+    internal_steps = [row for row in visible_rows if not row.get("is_scheduled")]
 
     status_col, running_col, jobs_col, errors_col = st.columns(4)
     status_col.metric("Celkovy stav", STATUS_LABELS.get(status, status.upper()))
     running_col.metric("Scheduler bezi", "ANO" if scheduler_running else "NE")
-    jobs_col.metric("Evidovane zaznamy", str(len(visible_rows)))
-    errors_col.metric("Chybove zaznamy", str(len(error_jobs)))
+    jobs_col.metric("Aktualni zaznamy", str(len(visible_rows)))
+    errors_col.metric("Aktualni chybove zaznamy", str(len(error_jobs)))
 
     st.caption(f"Posledni kontrola API: {_format_timestamp(checked_at)}")
 
@@ -638,7 +643,7 @@ def render_page() -> None:
             hide_index=True,
         )
     else:
-        st.info("Scheduler zatim neposkytl zadne planovane joby s dalsim terminem behu.")
+        st.info("Scheduler zatim neposkytl zadne aktualni planovane joby.")
 
     st.subheader("Vnitrni kroky scheduleru")
     if internal_steps:
@@ -649,6 +654,18 @@ def render_page() -> None:
         )
     else:
         st.info("Zatim nejsou evidovane zadne vnitrni kroky z safe_call metrik.")
+
+    if historical_jobs:
+        with st.expander(f"Historicke zaznamy ({len(historical_jobs)})"):
+            st.caption(
+                "Tyto zaznamy nejsou v aktualnich definicich jobu a sledovanych kroku. "
+                "Zustavaji zachovane pro diagnostiku, ale neovlivnuji aktualni varovani."
+            )
+            st.dataframe(
+                _build_jobs_dataframe(historical_jobs),
+                width="stretch",
+                hide_index=True,
+            )
 
     st.subheader("Schedule")
     st.caption("Jizdni rad jobu na nasledujicich 24 hodin.")

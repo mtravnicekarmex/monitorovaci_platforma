@@ -894,6 +894,7 @@ def test_state_audit_reports_safe_loss_and_recovery_aggregates(tmp_path):
         "retry_backoff_seconds": 0.5,
         "poll_interval_seconds": 60.0,
         "poll_jitter_seconds": 5.0,
+        "poll_align_quarter_hour": False,
         "configured_timeout_cycle_budget_seconds": 67.5,
     }
     assert audit["observations"] == {

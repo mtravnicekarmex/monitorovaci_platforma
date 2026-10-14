@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from moduly.mereni.vodomery.reference_plan import ReferenceError
 
 from services.api.core.dependencies import get_current_admin_user, get_current_vodomery_user
 from services.api.schemas.vodomery import (
@@ -511,10 +512,13 @@ def update_vodomery_expected_zero(
     payload: VodomeryExpectedZeroUpdateRequest,
     current_user: DashboardUserContext = Depends(get_current_admin_user),
 ) -> VodomeryExpectedZeroListResponse:
-    rows = replace_expected_zero_devices_admin(
-        current_user,
-        identifikace_list=payload.identifikace_list,
-    )
+    try:
+        rows = replace_expected_zero_devices_admin(
+            current_user,
+            identifikace_list=payload.identifikace_list,
+        )
+    except ReferenceError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
     return VodomeryExpectedZeroListResponse(total=len(rows), rows=rows)
 
 
@@ -559,7 +563,7 @@ def create_vodomery_alert_rule(
             enabled=payload.enabled,
             note=payload.note,
         )
-    except VodomeryAdminOperationError as exc:
+    except (VodomeryAdminOperationError, ReferenceError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),

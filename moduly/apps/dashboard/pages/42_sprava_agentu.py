@@ -282,7 +282,7 @@ def _render_agent_detail(agent: dict[str, object]) -> None:
             else:
                 st.error(explanation)
         if action:
-            st.info(f"Doporuceny krok: {action}")
+            st.info(f"Kontext zaznamu: {action}")
 
         summary_dataframe = _summary_rows(agent)
         if not summary_dataframe.empty:

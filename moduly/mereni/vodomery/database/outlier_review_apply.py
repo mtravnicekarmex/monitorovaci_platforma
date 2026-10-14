@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.time_utils import utc_now_naive
+from moduly.mereni.vodomery.reference_runtime import guard_identifiers
 from core.db.connect import ENGINE_PG
 from moduly.mereni.vodomery.database.models import (
     Mereni_vodomery,
@@ -68,6 +69,7 @@ def apply_outlier_review_update(
             raise ValueError("Outlier review zaznam neexistuje.")
 
         previous_status = str(review_row.review_status)
+        guard_identifiers(session, [review_row.identifikace])
         review_row.review_status = resolved_status
         review_row.review_note = resolved_note
         if resolved_status == "PENDING":
@@ -437,6 +439,7 @@ def _rebuild_events_for_ident(
     identifikace: str,
     model_version: int,
 ) -> dict[str, object]:
+    guard_identifiers(session, [identifikace])
     event_ids = session.execute(
         select(VodomeryAnomalyEvent.id).where(
             VodomeryAnomalyEvent.identifikace == identifikace,

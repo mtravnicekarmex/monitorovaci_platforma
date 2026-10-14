@@ -12,6 +12,29 @@ from core.scheduler import scheduler
 from core.scheduler.job_schedule import get_scheduler_job_specs
 
 
+def test_current_metric_registry_covers_automatic_steps():
+    import ast
+
+    tree = ast.parse(Path(scheduler.__file__).read_text(encoding="utf-8-sig"))
+    tracked = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        if node.func.id == "_run_independent_scheduler_steps":
+            tracked.update(arg.id for arg in node.args if isinstance(arg, ast.Name))
+        if node.func.id == "safe_call" and node.args and isinstance(node.args[0], ast.Name):
+            if node.args[0].id == "step":
+                continue  # Dynamic invocation of the independent steps above.
+            explicit_ids = [kw.value.value for kw in node.keywords
+                            if kw.arg == "step_id" and isinstance(kw.value, ast.Constant)]
+            tracked.add(explicit_ids[0] if explicit_ids else node.args[0].id)
+
+    current_ids = scheduler.get_current_scheduler_metric_ids()
+    assert tracked <= current_ids
+    assert "elektromery_db_import" not in current_ids
+    assert "sync_charge_sessions_to_db" not in current_ids
+
+
 class FakeLogger:
     def __init__(self):
         self.records = []
@@ -100,11 +123,25 @@ class FakeMetricsStore:
         self.scheduler_running = False
 
 
+@pytest.fixture(autouse=True)
+def isolated_scheduler_metrics(monkeypatch, tmp_path):
+    from core.scheduler.metrics import SchedulerMetricsStore
+
+    store = SchedulerMetricsStore(metrics_path=tmp_path / "scheduler_metrics.json")
+    monkeypatch.setattr(scheduler, "get_metrics_store", lambda *args, **kwargs: store)
+    return store
+
+
 @pytest.fixture
 def fake_metrics_store(monkeypatch):
     store = FakeMetricsStore()
     monkeypatch.setattr(scheduler, "get_metrics_store", lambda *args, **kwargs: store)
     return store
+
+
+def test_scheduler_tests_use_only_temporary_metrics(isolated_scheduler_metrics, tmp_path):
+    assert scheduler.get_metrics_store() is isolated_scheduler_metrics
+    assert isolated_scheduler_metrics._metrics_path == tmp_path / "scheduler_metrics.json"
 
 
 def test_safe_call_wraps_exception_without_error_logging(monkeypatch, fake_metrics_store):

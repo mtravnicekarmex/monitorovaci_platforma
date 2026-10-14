@@ -30,7 +30,7 @@ def test_scheduler_metrics_local_agent_collects_safe_bounded_aggregate(tmp_path)
     assert snapshot.scheduler_running is True
     assert snapshot.heartbeat_age_seconds == 0.0
     assert snapshot.job_count == 3
-    assert snapshot.success_count_24h == 10
+    assert snapshot.success_count_24h == 1
     assert snapshot.failure_count_24h == 1
     assert snapshot.error_job_count == 1
     assert snapshot.degraded_job_count == 1
@@ -170,6 +170,23 @@ def test_scheduler_metrics_local_agent_writes_and_loads_agent_owned_state(tmp_pa
     assert facade_snapshot.state_age_seconds == 15.0
     assert facade_snapshot.job_count == 3
     assert facade_snapshot.evidence_gaps == ()
+
+
+def test_scheduler_agent_state_freshness_is_separate_from_scheduler_heartbeat(tmp_path):
+    metrics_file = tmp_path / "metrics.json"
+    state_file = tmp_path / "agent.json"
+    _write_scheduler_metrics(metrics_file)
+    run_scheduler_metrics_local_agent_once(metrics_file=metrics_file, state_file=state_file, checked_at=BASE_TIME)
+    fresh = load_scheduler_metrics_local_agent_facade_snapshot(
+        state_file=state_file, checked_at=BASE_TIME + timedelta(minutes=15),
+    )
+    assert "local_agent_state_stale" not in fresh.evidence_gaps
+    assert fresh.stale_after_seconds == 1200
+    assert fresh.heartbeat_ttl_seconds == 300
+    stale = load_scheduler_metrics_local_agent_facade_snapshot(
+        state_file=state_file, checked_at=BASE_TIME + timedelta(minutes=20, seconds=1),
+    )
+    assert "local_agent_state_stale" in stale.evidence_gaps
 
 
 def test_scheduler_metrics_local_agent_missing_source_is_safe_error(tmp_path):

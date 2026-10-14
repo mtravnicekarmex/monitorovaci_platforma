@@ -3,6 +3,20 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 
+def split_scheduler_health_rows(
+    rows: list[dict[str, object]],
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    current = []
+    historical = []
+    for row in rows:
+        # Compatibility with the API before is_current was introduced.
+        is_current = row.get(
+            "is_current", bool(row.get("is_scheduled") or row.get("is_manual_runnable"))
+        )
+        (current if is_current else historical).append(row)
+    return current, historical
+
+
 LOW_IMPACT_MANUAL_JOB_IDS = {
     "check_database_availability",
     "get_runtime_model_version",

@@ -1,7 +1,8 @@
 """Static SQLAlchemy 2.0 mappings of existing postgres evidence tables.
 
-Generated from the read-only 2026-10-20 catalog snapshot. Importing this
-module does not create or alter database objects.
+Initially generated from the read-only 2026-10-20 catalog snapshot, with later
+table additions kept in sync with the live catalog. Importing this module does
+not create or alter database objects.
 """
 
 from __future__ import annotations
@@ -726,4 +727,19 @@ class EvidenceHydranty(Base):
     bez_vody: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
     node_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     geom: Mapped[WKBElement | None] = mapped_column(Geometry(geometry_type='POLYGON', srid=3857, spatial_index=False), nullable=True)
+
+
+class EvidenceHromosvody(Base):
+    __tablename__ = "HROMOSVODY"
+    __table_args__ = {"schema": "evidence"}
+
+    fid: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, nullable=False,
+        server_default=text("nextval('evidence.hromosvody_fid_seq'::regclass)"),
+    )
+    geometry: Mapped[WKBElement | None] = mapped_column(
+        Geometry(geometry_type="MULTILINESTRING", srid=3857, spatial_index=False),
+        nullable=True,
+    )
+    budova: Mapped[str | None] = mapped_column(String, nullable=True)
 

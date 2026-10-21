@@ -22,6 +22,16 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-10-21 - HROMOSVODY fid sekvence
+
+- Nová `evidence."HROMOSVODY"` má po preflightu, rollback rehearsal a čerstvé
+  dvoukopiové záloze default `nextval` přes
+  `evidence.hromosvody_fid_seq`. Nezávislé čtení potvrdilo zachovaný jeden
+  řádek, `max(fid)=1` a nepoužitou sekvenci od 2. `budova` je nullable
+  neomezený `varchar` bez FK stejně jako u blízkých evidenčních tabulek;
+  aktuální hodnota odpovídá `BUDOVY`. Přibylo ORM mapování nové tabulky.
+  Viz `../plans/database/HROMOSVODY_FID_SEQUENCE_2026-10-21.md`.
+
 ### 2026-10-20 - Fire-door fid sequence installed
 
 - `evidence."POŽÁRNÍ ROLETY".fid` retained its `bigint` physical PK and now

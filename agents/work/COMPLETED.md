@@ -3,6 +3,16 @@
 This is a concise index, not a duplicate session log. Detailed evidence remains
 in the relevant plan, decision record, inventory, or session history.
 
+## HROMOSVODY-FID-20261021 - Výchozí sekvence pro fid
+
+- Stav: hotovo 2026-10-21.
+- Výsledek: `evidence."HROMOSVODY".fid` má default přes novou sekvenci od 2;
+  původní řádek i fyzický PK zůstaly. `budova` byla porovnána s dalšími
+  evidenčními tabulkami, bez změny typu nebo vazeb.
+- Ověření: rollback rehearsal, čerstvá dvoukopiová záloha, apply a nezávislá
+  katalogová i datová kontrola. Viz
+  `../plans/database/HROMOSVODY_FID_SEQUENCE_2026-10-21.md`.
+
 ## MSSQL-DEVICE-PK-20261020 - Four device primary keys moved to fid
 
 - Status: done. Completed: 2026-10-20.

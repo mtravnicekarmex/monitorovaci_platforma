@@ -22,6 +22,474 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-10-20 - Fire-door fid sequence installed
+
+- `evidence."POŽÁRNÍ ROLETY".fid` retained its `bigint` physical PK and now
+  has a `nextval` default backed by `evidence.pozarni_rolety_fid_seq`.
+  Preflight, rollback rehearsal, fresh two-copy PGDATABASE backup, guarded
+  apply and independent read-only verification passed. The one existing row
+  remains; the unused sequence starts at 2. The `PozarniRolety` ORM default
+  and database inventory were aligned; API/dashboard health passed. See
+  DEC-231 and `../plans/database/POZARNI_ROLETY_FID_SEQUENCE_2026-10-20.md`.
+
+### 2026-10-20 - Evidence manufacturing serial lengths unified
+
+- The remaining five `evidence` manufacturing-serial columns with 10-, 30-,
+  or 50-character limits now use unbounded `varchar`: electric boilers, fire
+  extinguishers, gas equipment, pressure vessels and lifting platforms.
+  Five separate read-only preflights and rollback rehearsals passed, followed
+  by a fresh `dual_verified` PGDATABASE backup and five guarded transactions.
+  Four evidence views and the shared revize map were preserved. Independent
+  catalog/ORM/view checks show all 11 ordinary evidence serial columns now
+  use unbounded `varchar`. The database inventory was refreshed. See DEC-230
+  and `../plans/database/EVIDENCE_COLUMN_TYPE_HARMONIZATION_2026-10-20.md`.
+
+### 2026-10-20 - Remaining numeric evidence serials changed to varchar
+
+- `evidence."SEKČNÍ VRATA"`, `evidence."VZT"` and `evidence."VÝTAHY"`
+  now store `výrobní_číslo` as unbounded `varchar`. Three separate rollback
+  rehearsals, a fresh dual-verified PGDATABASE backup, three guarded applies,
+  ORM/view reads and the refreshed database map passed. Original row counts
+  were 4, 1 and 2; no data rows were lost. No evidence manufacturing serial
+  remains numeric; differing text length limits remain for future review.
+  See DEC-229 and the evidence type harmonization plan.
+
+### 2026-10-20 - Rapid-door serial number changed to varchar
+
+- After a successful transactional rollback rehearsal and a fresh dual-verified
+  PGDATABASE backup, `evidence."RYCHLOBĚŽNÉ ROLETY"."výrobní_číslo"` changed
+  from `bigint` to `varchar`. Its evidence and map views were recreated in
+  one guarded transaction; five table rows and both views passed post-checks.
+  The rapid-door ORM model now matches; the fire-door model was also corrected
+  to its existing database `varchar`. The PostgreSQL/MSSQL map was refreshed.
+  Broader evidence type harmonization remains a separate review. See DEC-228
+  and `../plans/database/EVIDENCE_COLUMN_TYPE_HARMONIZATION_2026-10-20.md`.
+
+### 2026-10-20 - Database map chosen for future integrity observer
+
+- The operator designated `../inventories/database.md` as the baseline for a
+  future PostgreSQL/MSSQL integrity-monitoring agent. The map is a dated
+  snapshot; future checks must compare fresh read-only observations against a
+  reviewed baseline and keep known exceptions visible. No agent was built or
+  activated. See DEC-227 and `../work/BACKLOG.md`.
+
+### 2026-10-20 - Four MSSQL device PKs moved to fid
+
+- The four remaining device tables with PK on `identifikace` are heat,
+  electricity, gas and water. A live read-only scan confirmed that each
+  `fid` is non-null, distinct and uniquely indexed; the electricity FK
+  references an independent `identifikace` UNIQUE key. The guarded PK SQL
+  passed its read-only branch for all four. The operator explicitly deferred
+  restore proof because no SQL Server administrator access is available.
+  Four guarded, separate transactions then moved the clustered PKs to `fid`.
+  Independent live catalog/model checks confirmed all four PKs, preserved
+  `identifikace` UNIQUE keys and the enabled/trusted electricity FK. Four
+  live ORM sample reads and four focused test groups passed (73 tests); the
+  MSSQL inventory was refreshed. API live/ready and dashboard health were 200.
+  Post-migration backup set 22646 passed independent two-copy/hash/catalog
+  verification. Restore proof remains open. See DEC-225/226 and
+  `../plans/database/MSSQL_DEVICE_PK_MIGRATION_2026-10-20.md`.
+
+### 2026-10-20 - First two-copy MSSQL native backup completed
+
+- The configured MSSQL database's application objects are all in `dbo`. A
+  remote-server `COPY_ONLY`/`CHECKSUM`/compressed disk backup completed as
+  `msdb` backup set 22643 (129,630,720 bytes). Independent checks matched
+  both `DBBACKUP1` and `DBBACKUP2` copies, hashes, manifests and `msdb`.
+- `scripts/database/backup_mssqldatabase.py` and
+  `verify_mssqldatabase_backup.py` provide guarded backup and audit. A
+  separate Sunday 04:30 SYSTEM task was registered by the operator, but its
+  initial process exited 1 after SQL Server completed backup set 22644.
+  The SQL-created UNC archive was reconciled to the local target and both
+  copies, hashes, manifests, and catalog record were independently verified.
+  The operator retried the registered task on 2026-10-20 at 09:47:53; Task
+  Scheduler returned result 0 and independent two-copy/catalog verification
+  passed for new backup set 22645 (129,633,792 bytes). The weekly SYSTEM
+  path is verified. The script records a sanitized failure phase for future
+  errors. The existing PostgreSQL
+  task was not changed. `RESTORE VERIFYONLY` and an actual restore remain
+  untested because the application SQL login lacks restore-verification
+  privilege. See DEC-224 and
+  `../plans/database/MSSQLDATABASE_BACKUP_PLAN_2026-10-20.md`.
+
+### 2026-10-20 - Physical PK added to electric-boiler evidence
+
+- The operator added a physical PK on `evidence."ELEKTRICKÉ KOTLE"(fid)`.
+  Read-only catalog inspection confirmed it; the ORM now declares `fid`
+  primary and no longer uses a mapper-only identity. The PostgreSQL section
+  of `../inventories/database.md` was aligned with the fresh catalog snapshot
+  while preserving its MSSQL section. Nine tables remain without a physical
+  PK across PostgreSQL and MSSQL. See DEC-223.
+
+### 2026-10-20 - Complete ORM table coverage outside PostGIS
+
+- Added static SQLAlchemy 2.0 mappings for the remaining 54 PostgreSQL tables
+  (49 ordinary and 5 foreign) and 6 MSSQL tables in five focused modules.
+  Live read-only verification matched all 60 tables and 718 columns, including
+  types, nullability, primary keys, generated columns, defaults, identities,
+  and PostgreSQL foreign keys. `LIMIT 0`/`TOP 0` selects compiled and executed.
+- The coverage check now finds only `postgis.spatial_ref_sys` without a model,
+  as requested. Eight newly mapped tables have no physical PK; their ORM
+  identities remain explicitly mapper-only. No database DDL or data write was
+  made. See DEC-222.
+
+### 2026-10-20 - Roller-door evidence models aligned after operator DDL
+
+- The operator removed `požární odolnost` from
+  `evidence."RYCHLOBĚŽNÉ ROLETY"`; the separate
+  `evidence."POŽÁRNÍ ROLETY"` retains that nullable field.
+- Added SQLAlchemy 2.0 mappings in
+  `../../moduly/evidence/rolety/database/models.py`. Read-only comparison
+  matched the live tables' 11 and 12 columns, types, nullability, PKs,
+  generated room keys and room FKs. No database write was performed here.
+- Regenerated `../inventories/database.md` from the current PostgreSQL
+  catalog and reattached its MSSQL section. See DEC-221. The earlier restore
+  note below describes the table before the operator dropped the column.
+
+### 2026-10-20 - Selective restore of rapid-roll doors from weekly PG backup
+
+- Restored only `evidence."RYCHLOBĚŽNÉ ROLETY"` from the last dual-verified
+  `weekly_20261018_013004_998514.dump` after verifying both backup hashes and
+  its exact `TABLE DATA` entry. The live table was empty; two backup rows were
+  staged, inserted in one transaction, and verified again after commit.
+- The backup predates the nullable live column `požární odolnost`; its restored
+  values are NULL. The requested table's OID was 63718 in the archive and
+  live database. `evidence."POŽÁRNÍ ROLETY"` is a different OID (168483) and
+  was not modified. The exact-row digest matched before and after commit.
+- Reusable guarded helper: `../../scripts/database/restore_rychlobezne_rolety.py`.
+  PostgreSQL schema, views, and other table rows were not changed.
+
+### 2026-10-20 - MSSQL catalog map and final identity exceptions
+
+- Extended `../inventories/database.md` with a read-only map of the configured
+  MSSQL database: 16 tables, 15 views, one scalar function, two procedures,
+  314 table/view columns, keys, FKs, indexes, and catalog dependencies.
+  Reproducible exporter: `../../scripts/database/export_mssqldatabase_map.py`.
+- Read-only identity guard confirmed all 2,339,682 water and 971,520 heat
+  measurement `recid` values are non-null and distinct. Both remain
+  `int IDENTITY(1,1)` without PK/UNIQUE. Per DEC-220, the two v39 findings
+  are visible accepted source-integrity exceptions; no MSSQL or runtime
+  mutation was made. Guard: `../../scripts/database/check_mssql_measurement_identity.py`.
+
+### 2026-10-20 - PostgreSQL PGDATABASE catalog map
+
+- Created `../inventories/database.md` from a consistent read-only catalog
+  snapshot, with a reproducible exporter at
+  `../../scripts/database/export_pgdatabase_map.py`. The map lists all 8
+  nonsystem schemas, 115 ordinary tables, 5 foreign tables, 29 views,
+  103 sequences, 325 indexes, 1,058 constraints, 303 triggers, and 808
+  functions/procedures/aggregates, including extension-owned objects.
+- The inventory omits row data, connection/server options and executable SQL
+  bodies. The 2026-10-20 SQLAlchemy audit v39 found no PostgreSQL model/catalog
+  issues; its two remaining findings are deliberate MSSQL ORM `recid`
+  identities without physical PK/UNIQUE. No database or runtime change.
+
+### 2026-10-20 - MSSQL heat measurement model FK aligned
+
+- Removed the model-only FK from `dbo.Mereni_Kalorimetr.identifikace` to
+  `dbo.Zarizeni_kalorimetry.identifikace` while retaining both ORM joins.
+  Read-only catalog and data inspection found no FK; all 971,506 current
+  measurements match a current device and have non-empty identifiers.
+  Thirty-one targeted tests passed. Audit v39 reports no absent model FKs;
+  its two remaining findings are the deliberate unconstrained MSSQL ORM
+  identities for water and heat measurements. No database change; see DEC-219.
+
+### 2026-10-19 - Weekly backup and SQLAlchemy model audit, item 1
+
+- The Sunday 2026-10-18 03:30 PGDATABASE backup completed with identical,
+  hash-verified archives in both configured destinations. Full details and
+  model/catalog differences are in
+  `../plans/database/PGDATABASE_BACKUP_AND_MODEL_AUDIT_2026-10-19.md`.
+- With user approval, removed the stale `evidence.vodoměry` ORM class and
+  both view-only relationships. The live local reference, its five FKs, and
+  map view were untouched. Water-reference tests: 27 passed. Continue the
+  remaining model findings one item at a time; see DEC-185.
+- With separate user approval, removed the stale `evidence.manometry` ORM
+  class. The live manometer models and view were untouched. Manometer and
+  water-reference tests: 16 passed; see DEC-186.
+- With separate user approval, removed the stale `evidence.plynoměry` ORM
+  class. Live gas-meter models and view were untouched. Gas-meter tests:
+  25 passed; see DEC-187.
+- With separate user approval, removed the stale `evidence.elektroměry` ORM
+  class. Live electricity-meter models were untouched; no map-view
+  replacement was assumed. Electricity-meter tests: 21 passed; see DEC-188.
+- With separate user approval, removed the stale `evidence.kalorimetry` ORM
+  class. Live heat-meter models and view were untouched. Heat-meter tests:
+  38 passed; see DEC-189. The only remaining absent ORM table from the
+  original audit is `monitoring.vodomery_alert_subscriptions`.
+- With separate user approval, moved the undeployed alert-subscription
+  contract into a candidate plan and removed its active ORM declaration.
+  Read-only audit v6 found 73 declarations and 73 existing tables with no
+  absent model table. Other schema mismatches remain open; 36 targeted tests
+  passed. See DEC-190.
+- With separate user approval, aligned `Mereni_manometry_vse.id` ORM type to
+  the existing PostgreSQL `BIGINT`/`BIGSERIAL`. No database change; five
+  manometer tests passed and audit v7 reduced type mismatches to five. See
+  DEC-191.
+- With separate user approval, aligned `Mereni_kalorimetry_vse.id` ORM type
+  to the existing PostgreSQL `BIGINT`/`BIGSERIAL`. The related anomaly-score
+  `measurement_id` was explicitly retained as `Integer` to match its live FK
+  column. No DB change; 48 heat-meter tests passed, and audit v9 reduced type
+  mismatches to four. See DEC-192.
+- With separate user approval, aligned the SCVK water-measurement
+  `identifikace` ORM type to the live unconstrained PostgreSQL `VARCHAR`.
+  No DB change; 45 water-meter tests passed, and audit v10 reduced type
+  mismatches to three. See DEC-193.
+- With separate user approval, aligned the MSSQL source water serial ORM
+  column to `INTEGER NULL`, retaining the PostgreSQL destination string and
+  import conversion. No DB change; 73 water-meter tests passed, and audit
+  v12 reduced type mismatches to two and NULL mismatches to seven. See
+  DEC-194.
+- With separate user approval, aligned the MSSQL source gas serial ORM
+  column to nullable `INTEGER`. No DB change; 25 gas-meter tests passed and
+  audit v13 reduced type mismatches to one. See DEC-195.
+- With separate user approval, aligned the MSSQL source heat-meter serial ORM
+  column to nullable `INTEGER`. No DB change; 48 heat-meter tests passed and
+  audit v14 found zero type mismatches and six remaining NULL mismatches.
+  See DEC-196.
+- With separate user approval, aligned the MSSQL source heat-energy ORM
+  column to nullable, while retaining the import's non-null filter and the
+  PostgreSQL destination constraint. No DB change; 48 heat-meter tests passed
+  and audit v15 reduced NULL mismatches to five. See DEC-197.
+- With separate user approval, aligned only the MSSQL source water-measurement
+  identifier ORM nullability. No replay or DB change; 57 targeted tests passed
+  and audit v16 reduced NULL mismatches to four. Source has no null identifiers
+  but 33,344 historical blank ones, all before the current import watermark.
+  See DEC-198.
+- With separate user approval, aligned only the MSSQL source water-measurement
+  volume ORM nullability. No replay or DB change; the import still rejects
+  null volumes. Fifty-seven targeted tests passed and audit v17 reduced NULL
+  mismatches to three. See DEC-199.
+- With separate user approval, aligned only the MSSQL source water-measurement
+  validity ORM nullability, preserving its existing default. The AREAL import
+  does not select that source column. No DB change; 57 targeted tests passed
+  and audit v18 reduced NULL mismatches to two. See DEC-200.
+- With separate user approval, aligned only the MSSQL source water-measurement
+  date ORM nullability. The PG destination and import's missing-date filter
+  remain unchanged. No DB change; 57 targeted tests passed and audit v20
+  reduced NULL mismatches to one. See DEC-201.
+- With separate user approval, aligned the MSSQL source gas-measurement
+  identifier ORM nullability. The import still excludes null identifiers and
+  the PG destination remains non-null. No DB change; 25 targeted tests passed
+  and audit v21 found zero type and NULL mismatches. Other schema findings
+  remain open. See DEC-202.
+- With user approval to continue the remaining findings, modeled MSSQL
+  `Zarizeni_vodomery.fid` as `BIGINT IDENTITY(1,1)` without changing the
+  existing `identifikace` ORM primary key or device forms. Catalog inspection
+  found 64 unique non-null values; 21 tests and offline insert compilation
+  passed. Read-only audit v23 reduced unmodeled columns to five. See DEC-203.
+- With separate user approval, modeled MSSQL `Zarizeni_vodomery.vetev` as
+  nullable `VARCHAR(100)` without changing device forms or databases.
+  Twenty-one targeted tests passed, and read-only audit v24 reduced
+  unmodeled columns to four. See DEC-204.
+- With separate user approval, modeled MSSQL `Zarizeni_manometry.node_id`
+  as nullable `BIGINT` without changing device forms or databases. Fifteen
+  targeted tests passed, and read-only audit v25 reduced unmodeled columns
+  to three. See DEC-205.
+- With separate user approval, modeled MSSQL `Zarizeni_plynomery.fid` as
+  `BIGINT IDENTITY(1,1)` while retaining the `identifikace` ORM primary key.
+  Offline insert compilation and 27 targeted tests passed; read-only audit
+  v26 reduced unmodeled columns to two. No DB change; see DEC-206.
+- With separate user approval, modeled MSSQL `Zarizeni_elektromery.fid` as
+  `BIGINT IDENTITY(1,1)` while retaining the `identifikace` ORM primary key.
+  Offline insert compilation and 18 targeted tests passed; read-only audit
+  v27 reduced unmodeled columns to one. No DB change; see DEC-207.
+- With separate user approval, modeled MSSQL `Zarizeni_kalorimetry.fid` as
+  `BIGINT IDENTITY(1,1)` while retaining the `identifikace` ORM primary key.
+  Offline insert compilation and 27 targeted tests passed; read-only audit
+  v28 found zero unmodeled columns, type mismatches, and NULL mismatches.
+  Nine index/FK/PK findings remain. No DB change; see DEC-208.
+- Matched the ORM index name for PostgreSQL
+  `monitoring.Mereni_manometry_vse.source_recid` to the existing B-tree index.
+  Fourteen targeted tests passed and read-only audit v29 left one index-name,
+  four FK, and three PK findings. No DB change; see DEC-209.
+- Matched the ORM index name for PostgreSQL
+  `monitoring.Mereni_kalorimetry_vse.source_recid` to the existing B-tree index.
+  Twenty-seven targeted tests passed and read-only audit v30 left zero
+  index-name findings; four FK and three PK findings remain. No DB change;
+  see DEC-210.
+- Matched the ORM primary-key order of PostgreSQL
+  `monitoring.meteo_forecast_hourly` to `(forecast_run_at, datetime_hour)`.
+  Twelve targeted tests and offline DDL compilation passed; read-only audit
+  v31 left four FK and two PK findings. No DB change; see DEC-211.
+- Modeled MSSQL `dbo.Mereni_vodomery.recid` as `INT IDENTITY(1,1)` without a
+  table PK while retaining it as the mapper identity. All 2,336,214 current
+  rows have distinct non-null `recid`; MSSQL does not enforce that uniqueness.
+  Forty targeted tests and a read-only ORM probe passed. Audit v32 flags this
+  as `orm_identity_unconstrained`; one PK and four FK findings remain. No DB
+  change; see DEC-212.
+- Modeled MSSQL `dbo.Mereni_Kalorimetr.recid` as `INT IDENTITY(1,1)` without
+  table PK/unique metadata while retaining it as the mapper identity. All
+  970,582 current rows have distinct non-null `recid`; MSSQL has no index on
+  this table. Twenty-eight targeted tests and a read-only ORM probe passed.
+  Audit v33 reports two unconstrained ORM identities and four absent FKs.
+  Separate heat-measurement `unique=True` declarations need review. No DB
+  change; see DEC-213.
+- Removed unsupported ORM uniqueness from MSSQL
+  `dbo.Mereni_Kalorimetr.seriove_cislo`: 970,582 non-null values have only
+  27 distinct serials and the table has no unique index. Twenty-nine targeted
+  tests and read-only audit v34 passed. `spotreba_energie` uniqueness remains
+  separate; no DB change. See DEC-214.
+- Removed unsupported ORM uniqueness from MSSQL
+  `dbo.Mereni_Kalorimetr.spotreba_energie`: 970,596 non-null values have
+  183,955 distinct values and the table has no unique index. Thirty targeted
+  tests and read-only audit v35 passed; its remaining issues are four absent
+  FKs and two unconstrained ORM identities. No DB change; see DEC-215.
+- Added and validated PostgreSQL
+  `monitoring.vodomery_outlier_email_deliveries_rule_id_fkey` with
+  `ON DELETE SET NULL` after a guarded zero-orphan preflight. The table had
+  78 delivery rows; no data changed. The named ORM FK and one-time guarded
+  script match the live constraint. Two hundred sixty targeted tests passed;
+  audit v36 left three absent MSSQL FKs and two unconstrained ORM identities.
+  API live/ready and dashboard health returned HTTP 200. See DEC-216.
+- Aligned the MSSQL source water-measurement relationship with its actual
+  catalog: removed the model-only FK, retained the two ORM joins through
+  explicit `foreign()` conditions. A read-only scan found 168,681 orphan
+  measurement rows among 2,336,367, including 33,344 empty identifiers; no
+  source FK exists. Forty-one targeted tests passed. Audit v37 leaves two
+  absent MSSQL FKs (gas and heat) and two unconstrained ORM identities. No
+  database change; see DEC-217.
+- Aligned the MSSQL gas-measurement model with the source catalog: removed
+  its model-only FK and retained both ORM relationships with explicit joins.
+  A read-only scan found no FK, but all 300,769 current measurement rows
+  match a current device and have non-empty identifiers. Twenty-six targeted
+  tests passed; audit v38 leaves one absent MSSQL FK (heat) and two
+  unconstrained ORM identities. No database change; see DEC-218.
+
+### 2026-10-14 - Two temporary GIS databases removed
+
+- User approved removal of `gis_recovery_final_20261009` and
+  `gis_rehearsal_20261008`. Separate dual-verified custom archives were kept
+  for each. Guarded superuser removal succeeded one database at a time.
+- Fresh admin/app catalog checks found both and the earlier `PGREPAIRDB`
+  absent while `PGDATABASE` stayed available. Water references held 64 rows;
+  API live/ready and dashboard were HTTP 200. No `.env` value was changed.
+  See `../plans/database/GIS_TEMP_DATABASE_RETIREMENT_2026-10-14.md`.
+
+### 2026-10-14 - PGREPAIRDB temporary database removed
+
+- After the user restored superuser credentials, the guarded superuser `psql`
+  removal completed with exit code zero. Both separate archive copies were
+  reverified before execution. Independent fresh catalog checks under admin
+  and app accounts found `PGREPAIRDB` absent and `PGDATABASE` available.
+- The water reference table still held 64 rows; API live/ready and dashboard
+  returned HTTP 200. The `.env` was not modified. See
+  `../plans/database/PGREPAIRDB_RETIREMENT_2026-10-14.md`.
+
+### 2026-10-14 - PGREPAIRDB removal prepared; superuser execution pending
+
+- The user clarified that `PGREPAIRDB` is the temporary repair database and
+  approved its removal. A separate retirement archive was dual-verified in
+  both backup destinations: 325,515,104 bytes, 167 table-data entries, matching
+  SHA-256 and TOC. The backup is separate from weekly `PGDATABASE` protection.
+- The current application account cannot drop this database, and no
+  superuser credential remains in `.env`. A guarded `psql` script is prepared
+  under `artifacts/mereni/` and was proven to reject the app role without
+  mutation. The target database still exists. See
+  `../plans/database/PGREPAIRDB_RETIREMENT_2026-10-14.md`.
+
+### 2026-10-14 - qgis schema removed from PGDATABASE
+
+- User explicitly approved the guarded removal. A repeated dependency audit
+  confirmed 32 qgis tables and zero FK/view/trigger/active-map or lock
+  dependencies. A fresh 346,551,852-byte `before_qgis` archive was independently
+  verified in both locations, including all 32 qgis table definitions/data
+  entries in its TOC.
+- The owner role executed 32 explicit table `RESTRICT` drops and
+  `DROP SCHEMA qgis RESTRICT` in one transaction, without CASCADE. Fresh
+  connection and post-drop audit confirmed no qgis schema, relations or
+  dependencies; the two other databases retained their qgis search paths.
+- `evidence."v_VODOMĚRY"` returned 64 rows, `evidence."MÍSTNOSTI"` 114,
+  and the five monitoring FKs still target
+  `evidence.vodomery_identifikace`. API live/ready and dashboard health were
+  HTTP 200; no service or scheduler stop/restart was needed. The old PHP map
+  source's embedded DB credentials remain a separate security follow-up.
+  See DEC-184 and the qgis retirement audit.
+
+### 2026-10-14 - qgis removal final gate prepared; no schema DDL
+
+- Refreshed audit found 32 qgis tables, no FK/view/trigger/active-map or
+  relation-lock dependency, no current qgis-role session, and no qgis in the
+  current database's search_path. External clients remain unobservable.
+- A new `before_qgis` archive was dual-verified at both destinations;
+  independent hash/size checks passed and its TOC contains 32 qgis table
+  definitions plus 32 table-data entries. API/dashboard health returned 200.
+- A guarded transaction with 32 explicit table `RESTRICT` drops followed by
+  `DROP SCHEMA qgis RESTRICT` is prepared in an ignored artifact but was not
+  executed. The old PHP map source is not served by this workstation's Caddy
+  config; remote deployments are unknown. It also contains embedded DB
+  credentials requiring separate handling. Get explicit destructive approval
+  and external-client retirement confirmation before DDL; repeat backup if
+  execution moves to a later maintenance window.
+
+### 2026-10-14 - qgis removed from PGDATABASE search_path
+
+- Operator executed the reviewed, database-identity-guarded SQL as
+  PostgreSQL superuser and reported `expected_catalog_setting_present=true`.
+  Independent fresh application-role connection confirmed the all-role
+  default and effective search_path exclude qgis; unqualified qgis table
+  resolutions fell from seven to zero. Two other databases retained their
+  original qgis-containing settings.
+- API live/ready and dashboard health each returned HTTP 200. No service
+  restart or qgis schema DDL was performed. Existing pooled sessions may
+  retain their old path until reconnect. Before separate qgis schema removal,
+  repeat the planned fresh backup and final dependency/runtime audit. See
+  DEC-183 and the qgis retirement audit.
+
+### 2026-10-14 - qgis `search_path` change prepared before owner apply
+
+- The current `PGDATABASE` has an all-role database `search_path` containing
+  qgis. Two other databases have the same setting, so the planned change is
+  guarded by exact database identity and prior value. The application role
+  is neither database owner, member of the owner role, nor superuser.
+- A read-only isolated `SET LOCAL` simulation removed qgis from effective
+  schemas and reduced unqualified qgis table resolutions from seven to zero.
+  Guarded apply and rollback SQL were generated under `artifacts/mereni/`.
+  Both SQL paths and fresh connections passed a disposable-database rehearsal;
+  that database was removed.
+  The persistent database setting was not changed. The apply SQL needs a
+  connection to `PGDATABASE` as its owner or superuser; afterwards verify a
+  fresh connection and application behavior. See the dated qgis audit addendum.
+
+### 2026-10-14 - qgis rental table replaced; weekly database backup active
+
+- User confirmed that `qgis."PRONÁJEM"` is superseded by current rental logic
+  and that the other six qgis tables without same-named evidence counterparts
+  are safely replaced. The 113 rental rows map uniquely to current rooms by
+  building/floor/room, while historical area differs for all 113; the user
+  accepts this as legacy data. See DEC-181 and the dated addendum in
+  `../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md`.
+- A fresh verified full `PGDATABASE` backup is required before qgis removal.
+  User selected a custom-format logical archive for the database contents and
+  weekly online operation, deferring cluster-wide backup. DEC-182 and
+  `../plans/database/PGDATABASE_BACKUP_PLAN_2026-10-14.md` record the design.
+  The user specified `DBBACKUP1` and `DBBACKUP2` as destinations. After the
+  user corrected the second path, both private destination children passed
+  preparation and source preflight. A manual custom-format backup produced
+  a 346,132,559-byte archive with two verified copies; a separate read-only
+  check confirmed identical manifests and matching size/SHA-256 on both.
+  The weekly SYSTEM task was registered by an elevated operator, but its
+  first run exited 1 after producing only a new verified primary archive;
+  the original dual-verified pair remains intact. The backup script now
+  checks second-target write access before dumping and records a sanitized
+  unattended result. The elevated diagnostic retry failed fast with
+  `secondary_unavailable`; the protected UNC child lacked the workstation's
+  domain computer account. That account now has Modify access only on the
+  private `pgdatabase` child, verified by ACL inspection. A further elevated
+  SYSTEM task run completed at 09:19 local time with Task Scheduler result 0,
+  `dual_verified` / `ok`, and a 346,196,964-byte archive in both locations;
+  a separate read-only check matched manifests, sizes and SHA-256. The Sunday
+  03:30 local weekly task is active. Selective restore of
+  `evidence.vodomery_identifikace` from the current archive into an isolated
+  database succeeded for 64 rows; stable columns matched, while live
+  `last_seen_at` had advanced after the snapshot. The test database was
+  removed and its absence verified. A separate 346,228,329-byte
+  `before_qgis` archive was dual-verified. The refreshed qgis dependency
+  audit found zero FK, view, trigger and active map dependencies, but the
+  current database's `search_path` still includes qgis. A fresh backup is
+  required again if schema removal occurs in a later maintenance window.
+  No qgis DDL or scheduler stop was performed.
+
 ### 2026-10-13 - Python environment security audit closed
 
 - Security-toolchain msgpack moved to 1.2.1 and urllib3 to 2.8.0, one package

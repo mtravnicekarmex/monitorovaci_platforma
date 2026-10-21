@@ -3,6 +3,56 @@
 This is a concise index, not a duplicate session log. Detailed evidence remains
 in the relevant plan, decision record, inventory, or session history.
 
+## MSSQL-DEVICE-PK-20261020 - Four device primary keys moved to fid
+
+- Status: done. Completed: 2026-10-20.
+- Result: changed clustered PKs on four source MSSQL device tables to `fid`
+  one at a time; preserved separate `identifikace` UNIQUE keys and the
+  electricity measurement FK. Aligned four ORM models and the database map.
+- Verification: live catalog/ORM/FK check passed, 73 focused tests passed,
+  and post-migration backup set 22646 was independently verified in two
+  destinations. Restore rehearsal remains deferred under DEC-226. See
+  `../plans/database/MSSQL_DEVICE_PK_MIGRATION_2026-10-20.md`.
+
+## ORM-TABLE-COVERAGE-20261020 - Map all remaining application tables
+
+- Status: done. Completed: 2026-10-20.
+- Result: added SQLAlchemy 2.0 models for 54 PostgreSQL and 6 MSSQL tables;
+  `postgis.spatial_ref_sys` is intentionally excluded.
+- Verification: live read-only catalog comparison of 60 tables/718 columns
+  found no differences; coverage found no other unmapped table. See DEC-222.
+
+## GIS-TEMP-DB-RETIREMENT-20261014 - Remove final candidate and rehearsal
+
+- Status: done. Completed: 2026-10-14.
+- Result: separate dual-verified archives retained for both temporary GIS
+  databases, then guarded superuser drops completed one target at a time.
+- Verification: independent admin/app catalog checks found both targets
+  absent and production available; water references and API/dashboard health
+  passed. Evidence: `../plans/database/GIS_TEMP_DATABASE_RETIREMENT_2026-10-14.md`.
+
+## PGREPAIRDB-RETIREMENT-20261014 - Remove temporary repair database
+
+- Status: done. Completed: 2026-10-14.
+- Result: a separate dual-verified custom archive was retained in both backup
+  destinations, then the exact temporary database was removed through a
+  guarded superuser `psql` command. The production database and `.env` were
+  not changed by the removal.
+- Verification: independent admin/app catalog checks found the target absent;
+  water reference rows and API/dashboard health passed. Evidence:
+  `../plans/database/PGREPAIRDB_RETIREMENT_2026-10-14.md`.
+
+## QGIS-RETIREMENT-20261014 - Remove retired qgis schema
+
+- Status: done. Completed: 2026-10-14.
+- Result: qgis removed from PGDATABASE after the search_path change,
+  dual-verified pre-removal backup and fresh dependency audit. The transaction
+  explicitly dropped 32 tables and the schema with RESTRICT, without CASCADE.
+- Verification: fresh connection and post-drop audit found no qgis schema or
+  dependencies; water-meter view, five replacement FKs, rooms read,
+  API/dashboard health and other-database search paths passed. Evidence:
+  `../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md`.
+
 ## SECURITY-TOOLCHAIN-20261013 - Python environment audit closure
 
 - Status: done. Completed: 2026-10-13.

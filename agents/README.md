@@ -10,6 +10,7 @@ future monitoring agents.
 - `plans/`: stable implementation plans grouped by application domain.
 - `runbooks/`: operational procedures and restart/deployment checklists.
 - `inventories/`: reviewed consumer, security, and system inventories.
+  The current PostgreSQL and MSSQL object maps are `inventories/database.md`.
 - `security/`: active security remediation and verification documents.
 - `decisions/`: durable architectural, product, and workflow decisions.
 - `history/`: short current handoff, templates, and immutable monthly session

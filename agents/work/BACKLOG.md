@@ -7,6 +7,47 @@ This file is a single operator-facing index. Detailed designs and durable
 decisions remain in the linked plans, decisions, security checklist, and
 session notes.
 
+## EVIDENCE-TYPES-20261020 - Review repeated column names and types
+
+- Status: manufacturing serials in rapid doors, sectional gates, VZT and
+  lifts changed to `varchar`; none remains numeric in ordinary evidence tables.
+- Source: `../plans/database/EVIDENCE_COLUMN_TYPE_HARMONIZATION_2026-10-20.md`.
+- Next step: decide whether to unify the remaining `varchar` length limits
+  for `výrobní_číslo`, with a separate dependency and data review for each
+  affected table. Review the other 17 repeated names by meaning; their
+  catalog differences are not all proven defects.
+
+## DB-INTEGRITY-AGENT - Monitor catalog drift against the database inventory
+
+- Status: future design; no agent is implemented or running. See DEC-227.
+- Baseline: `../inventories/database.md`, a dated map of PostgreSQL and MSSQL
+  objects. Compare it with fresh read-only catalog observations after defining
+  approved changes and accepted exceptions explicitly.
+- Next step: specify which structural and data-integrity checks to run, how to
+  version/approve baseline updates, and how to report drift without changing
+  either database. Include the known MSSQL key exceptions and restore-proof
+  gap in the design.
+
+## MSSQL-RECID-KEY-20261020 - Consider physical keys for measurement identities
+
+- Status: accepted source-integrity exceptions in DEC-220; no live MSSQL
+  change is approved or scheduled.
+- `dbo.Mereni_vodomery.recid` and `dbo.Mereni_Kalorimetr.recid` are ORM mapper
+  identities and currently distinct, but MSSQL does not enforce PK/UNIQUE.
+- Next step: review source ownership, backup and rollback, writer behavior,
+  index build cost and maintenance window before proposing physical keys.
+  Re-run `../../scripts/database/check_mssql_measurement_identity.py` first.
+
+## QGIS-WEB-CREDENTIALS-20261014 - Remove embedded PHP DB credentials
+
+- Status: identified during qgis schema retirement; separate reviewed work.
+- Historical `moduly/apps/qgis_web` contains DB credentials in tracked PHP
+  and JSON configuration. The local Caddy route does not serve this PHP app,
+  but a deployment elsewhere has not been established or excluded.
+- Next safe step: establish whether the PHP app and its DB account are used,
+  then rotate the credential and remove secrets from tracked files without
+  breaking any live deployment. Do not print the current values.
+
 ## VOD-BRANCH-DB-001 - Move SCVK branch history from Python to PostgreSQL
 
 - Source plan:

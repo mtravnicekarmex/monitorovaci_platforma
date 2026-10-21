@@ -72,11 +72,21 @@ Vodomer_areal_Zarizeni_QGIS vztah zůstává pro kompatibilitu viewonly,
 s explicitním joinem a bez delete-orphan/cascade měření. Žádný nový
 FK do původní evidence.vodoměry vzniknout nemá.
 
+Následné rozhodnutí 2026-10-19 (DEC-185): po odstranění schématu `qgis`
+a ověření absence aplikačních consumerů byla kompatibilní ORM třída pro
+`evidence.vodoměry` i oba její viewonly vztahy odstraněny. Předchozí věta
+popisuje stav této původní integrace, nikoli aktuální zdrojový stav.
+
 Nalezená další latentní ORM deklarace VodomeryAlertSubscription má rovněž
 opravený referenční cíl, ale není šestým členem produkční migrace. Není
 v reviewed inventory pěti živých qgis FK a nebyla k ní vytvořena žádná
 tabulka/vazba. Jakékoli budoucí create/activate této komponenty vyžaduje
 vlastní kontrolu; schválení pěti FK ji automaticky nenasazuje.
+
+Následné rozhodnutí 2026-10-19 (DEC-190): tato nenasazená třída byla
+odstraněna z aktivních ORM metadata. Její návrh je zachován v
+`../vodomery/VODOMERY_ALERT_SUBSCRIPTIONS_CANDIDATE.md`; produkční tabulka,
+FK ani odesílání tím nevznikly. Předchozí věty popisují původní integraci.
 
 drop_legacy_identifikace_fk má stále přesný filtr evidence + vodoměry;
 nové vodomery_identifikace nemaže. Kandidát nevytváří novou referenci

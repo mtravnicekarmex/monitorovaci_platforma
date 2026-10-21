@@ -208,3 +208,156 @@ automaticky přesouvat qgis.vodoměry do evidence jen kvůli těmto FK.
 
 Tento dokument aktualizuje stav po obnově; historické audity z 2026-10-06
 a 2026-10-07 se nepřepisují.
+
+## Doplnění 2026-10-14: rozhodnutí o historických tabulkách
+
+Uživatel potvrdil, že `qgis."PRONÁJEM"` byl mezistupeň vývoje nahrazený
+současnou logikou pronájmu, a označil zbývajících šest tabulek bez
+stejnojmenného protějšku v `evidence` za bezpečně nahrazené. Jde o rozhodnutí
+o zachování historických dat, nikoli o nové zjištění automatického převodu.
+
+Čtecí kontrola `PRONÁJEM` z 2026-10-14: 113 řádků; všech 113 má jednoznačnou
+shodu s `evidence."MÍSTNOSTI"` podle budovy, patra a označení místnosti,
+17 již nemá stejné `mistnost_id`. `plocha` se liší u všech 113 a `nájemce`
+u 21. Repozitář ani databázové triggery/funkce neodhalily průběžnou plnicí
+pipeline pro historickou tabulku. Současná dashboardová mapa pronájmu čte
+`evidence."MÍSTNOSTI"`. Případného externího klienta tím nelze vyloučit.
+
+Před odstraněním schématu uživatel požaduje čerstvou ověřenou zálohu celé
+`PGDATABASE`. Způsob zálohování a týdenní automatizace se teprve posuzují.
+Tento doplněk nemění historický stav FK a `search_path` z 2026-10-12;
+jejich aktuální stav se musí před odstraněním znovu ověřit. Žádná záloha,
+změna schématu ani řízení scheduleru zde nebyly provedeny.
+
+## Doplnění 2026-10-14: čerstvá kontrola před odstraněním
+
+Read-only audit `artifacts/mereni/qgis_dependency_audit_2026_10_14_pre_removal.json`
+proběhl po vytvoření a ověření dvojité zálohy `before_qgis`. V aktuální
+`PGDATABASE` našel 32 tabulek qgis, nula FK směřujících do nebo ze schématu,
+nula závislých pohledů, uživatelských triggerů, funkčních textových odkazů,
+aktivních mapových zdrojů a cizích relačních locků. Z 34 přímých katalogových
+vazeb tvoří 32 vlastní TOAST tabulky a dvě vlastní výchozí hodnoty; žádná
+nepředstavuje externí aplikační objekt. Zdrojové odkazy označené jako
+`qgis.*` jsou v migračních, kontrolních a testovacích souborech vodoměrů,
+nikoli v běžné runtime cestě aplikace.
+
+Tři databázová nastavení `search_path` stále obsahují `qgis`; jedno platí
+pro aktuální `PGDATABASE` a dvě pro jiné databáze. Efektivní cesta současného
+připojení proto stále obsahuje qgis a sedm nekvalifikovaných názvů se do něj
+rozlišuje. Před odstraněním aktualizovat jen nastavení příslušné k
+`PGDATABASE`, ověřit nové aplikační relace a dostupnost map; cizí databázová
+nastavení neposuzovat jako součást této změny. Audit sám nemůže vyloučit
+externí QGIS projekty ani libovolné dynamické SQL. K odstranění schématu
+zatím nedošlo. Pokud bude servisní okno později, pořídit v něm další čerstvou
+zálohu `before_qgis` bezprostředně před DDL.
+
+### Krok `search_path` připraven 2026-10-14
+
+Nový read-only preflight potvrdil přesnou hodnotu databázového nastavení
+`dashboard, evidence, postgis, dbo, monitoring, mssql, qgis, revize, web_search`
+pro všechny role v aktuální `PGDATABASE`. Dvě další databáze mají stejnou
+hodnotu; zásah proto musí kontrolovat identitu databáze, nikoli jen obsah
+`search_path`. Aplikační role není vlastníkem databáze, členem vlastníkovy
+role ani superuživatelem. Má sice `CREATEDB`, ale tato pravomoc ke změně
+nastavení cizí databáze nestačí. PostgreSQL `ALTER DATABASE ... SET`
+vyžaduje vlastníka databáze nebo superuživatele.
+
+Izolované `SET LOCAL search_path` potvrdilo očekávané pořadí schémat bez qgis
+a snížilo počet nekvalifikovaných názvů tabulek, které se vyhodnocují do
+qgis, ze sedmi na nulu. Trvalé nastavení změněno nebylo. Pro oprávněného
+operátora jsou připraveny identitou a původní hodnotou hlídané soubory
+`artifacts/mereni/qgis_search_path_apply_20261014.sql` a
+`artifacts/mereni/qgis_search_path_rollback_20261014.sql`. Spouštět pouze
+apply soubor připojený do `PGDATABASE` jako vlastník či superuživatel, se
+zastavením při první chybě. Úspěch znamená `expected_catalog_setting_present`
+rovno `true`; následně je třeba ověřit nové připojení a běh aplikace.
+Tato operace nemaže schéma qgis ani nemění dvě ostatní databáze.
+Oba vygenerované SQL soubory byly prověřeny v nově vytvořené izolované
+databázi vlastněné aplikační rolí: apply, nová relace, rollback i další nová
+relace splnily očekávané kontroly. Testovací databáze byla poté odstraněna.
+
+### Ověření po změně `search_path` 2026-10-14
+
+Operátor spustil hlídaný SQL blok jako superuživatel v `PGDATABASE` a uvedl
+`expected_catalog_setting_present=true`. Následné nezávislé nové připojení
+aplikační rolí potvrdilo katalogovou hodnotu
+`dashboard, evidence, postgis, dbo, monitoring, mssql, revize, web_search`
+a stejný seznam účinných schémat bez qgis. Počet nekvalifikovaných názvů
+tabulek vyhodnocených do qgis klesl ze sedmi na nulu. Dvě ostatní databáze
+si ponechaly původní nastavení s qgis. Běžící API na portu 8000 odpovědělo
+`/health/live` i `/health/ready` HTTP 200; dashboard na portu 8001 odpověděl
+`/_stcore/health` HTTP 200. Služby nebyly restartovány, takže existující
+poolovaná DB spojení mohou do svého obnovení držet starou cestu. Schéma qgis
+nebylo odstraněno ani změněno. Další krok vyžaduje nový kontrolní bod před
+samostatným DDL odstraněním schématu.
+
+### Závěrečná brána před odstraněním 2026-10-14
+
+Čerstvý read-only audit
+`artifacts/mereni/qgis_dependency_audit_2026_10_14_final_gate.json`
+potvrdil 32 tabulek, nula FK, závislých pohledů, uživatelských triggerů,
+funkčních textových odkazů, aktivních mapových zdrojů i zámků na relacích
+qgis. Katalog ukazuje jen 32 vlastních TOAST vazeb a dvě vlastní výchozí
+hodnoty. Aktuální databáze už nemá qgis v účinném `search_path`; dvě jiné
+databáze své starší nastavení stále mají. Schéma vlastní aplikační DB role;
+v qgis je také 26 vlastněných sekvencí a 37 indexů, bez rozšíření a funkcí.
+V okamžiku kontroly nebylo žádné připojení rolí qgis ani se jménem aplikace
+obsahujícím qgis. To není důkaz, že neexistuje externí QGIS projekt nebo
+klient, který se připojuje jen občas.
+
+Další samostatný běh `before_qgis` vytvořil 346 347 138 bajtů velký archiv
+ve dvou umístěních. Nezávislá kontrola potvrdila shodné manifesty, velikosti
+a SHA-256, bez částečných souborů. TOC nejnovějšího archivu obsahuje všech
+32 definic qgis tabulek i 32 odpovídajících položek TABLE DATA.
+API live/ready a dashboard health po záloze odpověděly HTTP 200.
+
+Zdrojový strom obsahuje starší `moduly/apps/qgis_web` s přímým DB připojením
+a SQL vrstvami. Není směrován aktuálním Caddyfile a na tomto počítači nebyla
+zjištěna běžící služba IIS; jeho případné nasazení jinde ani externí QGIS
+projekty však lokální kontrola neumí vyloučit. V této části jsou také
+natvrdo uložené DB přihlašovací údaje, které je třeba řešit odděleně bez
+jejich publikace v provozních výstupech.
+
+Pro samostatně schválené odstranění je připraven pouze kandidátní soubor
+`artifacts/mereni/qgis_schema_drop_candidate_20261014.sql`: hlídá databázi,
+aktuální inventář tabulek, search_path, rozšíření a cizí zámky; v jedné
+transakci explicitně maže 32 tabulek s `RESTRICT` a nakonec schéma také s
+`RESTRICT`. Nepoužívá `CASCADE`, při chybě se má celá transakce vrátit.
+Soubor dosud nebyl spuštěn. Před jeho případným spuštěním je nutné potvrdit,
+že externí klienti nepotřebují objekty qgis, a při delším odstupu zopakovat
+čerstvou zálohu i audit.
+
+### Schéma qgis odstraněno 2026-10-14
+
+Uživatel výslovně schválil připravený postup. Opakovaný read-only audit
+`artifacts/mereni/qgis_dependency_audit_2026_10_14_approved_drop_gate.json`
+potvrdil nezměněný inventář 32 tabulek a nulové FK, závislé pohledy,
+uživatelské triggery, aktivní mapové zdroje a zámky qgis. Bezprostředně
+před DDL vznikl další `before_qgis` archiv o velikosti 346 551 852 bajtů.
+Obě kopie prošly nezávislou kontrolou manifestu, velikosti a SHA-256;
+TOC obsahoval všech 32 definic qgis tabulek a 32 položek TABLE DATA.
+
+Schválený soubor `artifacts/mereni/qgis_schema_drop_candidate_20261014.sql`
+byl proveden proti `PGDATABASE` jako vlastník schématu. V jedné transakci
+proběhlo 32 explicitních `DROP TABLE ... RESTRICT` a závěrečné
+`DROP SCHEMA qgis RESTRICT`, bez `CASCADE`. Výstup ověřil
+`qgis_schema_absent=true`; nová nezávislá relace potvrdila absenci schématu,
+čistý `search_path` a zachování dvou qgis nastavení v jiných databázích.
+Následný audit
+`artifacts/mereni/qgis_dependency_audit_2026_10_14_after_drop.json`
+vykázal nula qgis relací, katalogových závislostí, FK, pohledů, triggerů,
+mapových zdrojů a chyb.
+
+Kontrolní čtení po DDL potvrdilo pohled `evidence."v_VODOMĚRY"` se 64 řádky,
+`evidence."MÍSTNOSTI"` se 114 řádky a pět monitoring FK na
+`evidence.vodomery_identifikace`. API `/health/live` a `/health/ready` i
+dashboard `/_stcore/health` odpověděly HTTP 200; posluchače portů 8000,
+8001 a 2019 zůstaly dostupné. Scheduler ani služby se při tomto kroku
+nezastavovaly ani nerestartovaly. Lokální kontroly nevylučují dosud
+nepozorovaného externího klienta. Staré přihlašovací údaje v PHP mapové
+části zůstávají samostatným bezpečnostním nálezem.
+Historický soubor `06_rollback_after_switch.sql`, který umí generovat
+`moduly/mereni/vodomery/reference_plan.py`, odkazuje na odstraněné
+`qgis."vodoměry"` a po této změně není použitelnou produkční cestou zpět.
+Případná obnova starých objektů patří nejprve do izolované databáze ze
+zachovaného archivu a vyžaduje samostatný migrační plán.

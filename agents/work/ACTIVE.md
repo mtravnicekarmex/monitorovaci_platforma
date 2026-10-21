@@ -1,5 +1,52 @@
 # Active work
 
+## MSSQL-BACKUP-20261020 - Weekly SYSTEM task verified; restore proof pending
+
+- 2026-10-20: Native full `COPY_ONLY`/`CHECKSUM` backup of the MSSQL database
+  (current application objects all in `dbo`) produced backup set 22643.
+  Independent copy, SHA-256, manifest and `msdb` checks passed at both
+  `DBBACKUP1` and `DBBACKUP2`. The operator registered the Sunday 04:30
+  companion SYSTEM task, but its initial process exited 1 after SQL Server
+  completed backup set 22644. The server archive was reconciled into the
+  local target; independent two-copy and catalog verification passed for
+  set 22644. The operator retried the registered task at 09:47:53 on
+  2026-10-20; Task Scheduler returned result 0, and independent verification
+  passed for new set 22645 with two matching copies, backup checksum and
+  catalog record. Post-migration manual set 22646 also passed independent
+  two-copy/catalog verification. The script records a sanitized failure phase.
+  Privileged `RESTORE VERIFYONLY` and an isolated restore test remain. See
+  `../plans/database/MSSQLDATABASE_BACKUP_PLAN_2026-10-20.md`.
+
+## QGIS-RETIREMENT-20261014 - Completed; historical preflight and handoff
+
+- 2026-10-14 preflight: current database all-role search_path included qgis;
+  two other databases have the same value. Read-only isolated simulation
+  yielded zero unqualified qgis table resolutions. Guarded apply/rollback
+  SQL was prepared under `artifacts/mereni/`. The app role lacks database-owner
+  privileges; no persistent search_path or qgis schema change was made in
+  this preflight. See
+  `../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md`.
+- 2026-10-14: operator applied the guarded SQL as PostgreSQL superuser and
+  reported `expected_catalog_setting_present=true`. Independent fresh
+  application-role connection confirms the default and effective path omit
+  qgis, with zero unqualified qgis table resolutions; both other database
+  settings retain qgis. API live/ready and dashboard health return HTTP 200.
+  Existing pooled sessions may retain their old path until reconnect. Next:
+  review runtime and final backup/audit before any separate qgis schema DDL.
+- 2026-10-14 final gate: refreshed audit shows 32 qgis tables, zero FK/view/
+  trigger/map dependencies or relation locks, and no current qgis-role
+  connection. A new `before_qgis` archive is dual-verified, including all 32
+  table definitions/data entries. Candidate explicit `RESTRICT` drop SQL is
+  prepared under `artifacts/mereni/` but not executed. External QGIS clients
+  cannot be ruled out locally; the legacy PHP map source has a separate DB
+  connection and embedded credentials. Confirm external retirement and
+  explicit destructive approval before any DDL; repeat backup if delayed.
+- 2026-10-14 completed: user approved; fresh dual-verified backup and final
+  audit passed. Explicit 32-table RESTRICT transaction removed qgis from
+  PGDATABASE without CASCADE. New connection, post-drop audit, five water
+  reference FKs, water/room reads, and API/dashboard health passed. Separate
+  follow-up: embedded DB credentials in the historical PHP map source.
+
 ## SECURITY-DEPS-20261013 - One-package dependency remediation
 
 - 2026-10-13: audit closed across the production and security lockfiles and
@@ -91,6 +138,17 @@
   separate controlled change; see `../plans/security/PYPDF_UPDATE_20261013.md`.
 
 ## SCHEMA-CONSISTENCY-001 - Application schemas and qgis retirement
+
+- CURRENT 2026-10-14: weekly PGDATABASE custom-format backup is active under
+  SYSTEM, and a separate `before_qgis` archive is verified in both configured
+  locations. A selective restore of 64 `evidence.vodomery_identifikace`
+  rows into an isolated database passed; the test database was removed.
+  Fresh read-only qgis audit found zero external catalog/FK/view/trigger/map
+  dependencies, while the current database still includes qgis in its
+  `search_path`. Remove that configuration, verify new runtime connections,
+  and refresh the backup immediately before any later schema-removal DDL.
+  See `../plans/database/PGDATABASE_BACKUP_PLAN_2026-10-14.md` and
+  `../plans/database/QGIS_RETIREMENT_AUDIT_2026-10-12.md`.
 
 - CURRENT 2026-10-12 19:16 Prague: reference flag true after accepted 64-key
   preflight and external .env backup. First scheduled water import and complete

@@ -4,12 +4,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import Identity, inspect, select
+from sqlalchemy.schema import CreateTable
+from sqlalchemy.dialects import mssql
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.vodomery.database import vodomery_db_vse
 from moduly.mereni.vodomery.alerting import outlier_notifications
-from moduly.mereni.vodomery.database.models import Mereni_vodomery
+from moduly.mereni.vodomery.database.models import Mereni_vodomery, Vodomer_areal_Mereni, Vodomer_areal_Zarizeni
 from moduly.mereni.time_semantics import (
     SOURCE_TIMEZONE_EUROPE_PRAGUE,
     TIME_BASIS_EUROPE_PRAGUE_CIVIL,
@@ -28,6 +31,32 @@ def test_vodomery_vse_model_has_time_semantics_columns():
     assert {"source_date", "time_utc", "time_basis", "source_timezone"}.issubset(
         Mereni_vodomery.__table__.c.keys()
     )
+
+
+def test_mssql_source_uses_recid_as_orm_identity_without_database_pk():
+    table = Vodomer_areal_Mereni.__table__
+    assert list(table.primary_key.columns) == []
+    assert [column.name for column in inspect(Vodomer_areal_Mereni).primary_key] == ["recid"]
+    assert isinstance(table.c.recid.server_default, Identity)
+    ddl = str(CreateTable(table).compile(dialect=mssql.dialect()))
+    assert "PRIMARY KEY" not in ddl
+    assert "IDENTITY(1,1)" in ddl
+
+
+def test_mssql_water_relationship_joins_without_declaring_database_fk():
+    table = Vodomer_areal_Mereni.__table__
+    assert not table.c.identifikace.foreign_keys
+    assert not table.foreign_key_constraints
+    parent = inspect(Vodomer_areal_Zarizeni).relationships["mereni"]
+    child = inspect(Vodomer_areal_Mereni).relationships["zarizeni"]
+    assert parent.back_populates == "zarizeni"
+    assert child.back_populates == "mereni"
+    assert parent.direction.name == "ONETOMANY"
+    assert child.direction.name == "MANYTOONE"
+    sql = str(select(Vodomer_areal_Mereni.recid).join(Vodomer_areal_Mereni.zarizeni).compile(dialect=mssql.dialect()))
+    assert "dbo.[Mereni_vodomery].identifikace = dbo.[Zarizeni_vodomery].identifikace" in sql
+    reverse_sql = str(select(Vodomer_areal_Zarizeni.identifikace).join(Vodomer_areal_Zarizeni.mereni).compile(dialect=mssql.dialect()))
+    assert "dbo.[Zarizeni_vodomery].identifikace = dbo.[Mereni_vodomery].identifikace" in reverse_sql
 
 
 def test_outlier_notifications_only_match_pending_reviews():

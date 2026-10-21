@@ -4,12 +4,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import Identity, UniqueConstraint, inspect, select
+from sqlalchemy.schema import CreateTable
+from sqlalchemy.dialects import mssql
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.kalorimetry.database import kalorimetry_db_vse
 from moduly.mereni.kalorimetry.database import outlier_review_apply as kalorimetry_review_apply
-from moduly.mereni.kalorimetry.database.models import Mereni_kalorimetry
+from moduly.mereni.kalorimetry.database.models import Mereni_kalorimetry, Kalorimetr_areal_Mereni, Kalorimetr_areal_Zarizeni
 from moduly.mereni.time_semantics import (
     SOURCE_TIMEZONE_EUROPE_PRAGUE,
     TIME_BASIS_EUROPE_PRAGUE_CIVIL,
@@ -30,6 +33,59 @@ def test_kalorimetry_vse_model_has_time_semantics_columns():
         "gap_detected",
         "synthetic",
     }.issubset(Mereni_kalorimetry.__table__.c.keys())
+
+
+def test_mssql_source_uses_recid_as_orm_identity_without_database_pk():
+    table = Kalorimetr_areal_Mereni.__table__
+    assert list(table.primary_key.columns) == []
+    assert [column.name for column in inspect(Kalorimetr_areal_Mereni).primary_key] == ["recid"]
+    assert isinstance(table.c.recid.server_default, Identity)
+    assert not any(
+        constraint.columns.keys() == ["recid"]
+        for constraint in table.constraints
+        if isinstance(constraint, UniqueConstraint)
+    )
+    ddl = str(CreateTable(table).compile(dialect=mssql.dialect()))
+    assert "PRIMARY KEY" not in ddl
+    assert "IDENTITY(1,1)" in ddl
+
+
+def test_mssql_heat_relationship_joins_without_declaring_database_fk():
+    table = Kalorimetr_areal_Mereni.__table__
+    assert not table.c.identifikace.foreign_keys
+    assert not table.foreign_key_constraints
+    parent = inspect(Kalorimetr_areal_Zarizeni).relationships["mereni"]
+    child = inspect(Kalorimetr_areal_Mereni).relationships["zarizeni"]
+    assert parent.back_populates == "zarizeni"
+    assert child.back_populates == "mereni"
+    assert parent.direction.name == "ONETOMANY"
+    assert child.direction.name == "MANYTOONE"
+    sql = str(select(Kalorimetr_areal_Mereni.recid).join(Kalorimetr_areal_Mereni.zarizeni).compile(dialect=mssql.dialect()))
+    assert "dbo.[Mereni_Kalorimetr].identifikace = dbo.[Zarizeni_kalorimetry].identifikace" in sql
+    reverse_sql = str(select(Kalorimetr_areal_Zarizeni.identifikace).join(Kalorimetr_areal_Zarizeni.mereni).compile(dialect=mssql.dialect()))
+    assert "dbo.[Zarizeni_kalorimetry].identifikace = dbo.[Mereni_Kalorimetr].identifikace" in reverse_sql
+
+
+def test_mssql_heat_measurement_serial_is_not_unique():
+    table = Kalorimetr_areal_Mereni.__table__
+    assert not any(
+        constraint.columns.keys() == ["seriove_cislo"]
+        for constraint in table.constraints
+        if isinstance(constraint, UniqueConstraint)
+    )
+    ddl = str(CreateTable(table).compile(dialect=mssql.dialect()))
+    assert "UNIQUE (seriove_cislo)" not in ddl
+
+
+def test_mssql_heat_measurement_energy_is_not_unique():
+    table = Kalorimetr_areal_Mereni.__table__
+    assert not any(
+        constraint.columns.keys() == ["spotreba_energie"]
+        for constraint in table.constraints
+        if isinstance(constraint, UniqueConstraint)
+    )
+    ddl = str(CreateTable(table).compile(dialect=mssql.dialect()))
+    assert "UNIQUE (spotreba_energie)" not in ddl
 
 
 def test_prepare_rows_distributes_gap_delta_without_losing_terminal_delta(monkeypatch):

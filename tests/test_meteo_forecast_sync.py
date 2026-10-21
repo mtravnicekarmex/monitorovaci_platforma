@@ -44,11 +44,11 @@ def test_forecast_horizon_covers_sunday_run_and_following_prague_week():
 
 
 def test_forecast_model_archives_run_and_hour_as_composite_identity():
-    primary_keys = {
+    primary_keys = [
         column.name
         for column in MeteoForecastHourly.__table__.primary_key.columns
-    }
-    assert primary_keys == {"forecast_run_at", "datetime_hour"}
+    ]
+    assert primary_keys == ["forecast_run_at", "datetime_hour"]
 
 
 def test_forecast_upsert_conflicts_only_within_same_run_and_hour():

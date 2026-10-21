@@ -1,8 +1,7 @@
 from datetime import datetime
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Numeric, DateTime, func, Index, \
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, declared_attr
+from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Identity, Integer, Numeric, DateTime, func, Index, \
     UniqueConstraint, text, CheckConstraint
-from geoalchemy2 import Geometry
 from typing import List
 
 
@@ -17,7 +16,8 @@ class Kalorimetr_areal_Zarizeni(Base):
     __tablename__ = 'Zarizeni_kalorimetry'
     __table_args__ = {'schema': 'dbo'}
 
-    identifikace: Mapped[str] = mapped_column(String(250), primary_key=True, nullable=False, unique=True)
+    identifikace: Mapped[str] = mapped_column(String(250), nullable=False, unique=True)
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(start=1, increment=1), primary_key=True, nullable=False)
     seriove_cislo: Mapped[int] = mapped_column(BigInteger, nullable=True)
     MBUS: Mapped[int] = mapped_column(BigInteger, nullable=True)
     objekt: Mapped[str] = mapped_column(String(250), nullable=True)
@@ -36,7 +36,11 @@ class Kalorimetr_areal_Zarizeni(Base):
 
     # Relationships
 
-    mereni: Mapped[List["Kalorimetr_areal_Mereni"]] = relationship("Kalorimetr_areal_Mereni", back_populates="zarizeni")
+    mereni: Mapped[List["Kalorimetr_areal_Mereni"]] = relationship(
+        "Kalorimetr_areal_Mereni",
+        primaryjoin="Kalorimetr_areal_Zarizeni.identifikace == foreign(Kalorimetr_areal_Mereni.identifikace)",
+        back_populates="zarizeni",
+    )
 
     def __repr__(self) -> str:
         return f"{self.identifikace} - {self.seriove_cislo}"
@@ -48,48 +52,32 @@ class Kalorimetr_areal_Mereni(Base):
     __tablename__ = 'Mereni_Kalorimetr'
     __table_args__ = {'schema': 'dbo'}
 
-    recid: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, nullable=False, unique=True)
-    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey('dbo.Zarizeni_kalorimetry.identifikace'), nullable=True)
-    seriove_cislo: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
-    spotreba_energie: Mapped[float] = mapped_column(nullable=False, unique=True)
+    recid: Mapped[int] = mapped_column(Integer, Identity(start=1, increment=1), nullable=False)
+
+    @declared_attr.directive
+    def __mapper_args__(cls):
+        # MSSQL has no PK constraint; recid remains the ORM identity for reading rows.
+        return {"primary_key": [cls.recid]}
+
+    identifikace: Mapped[str | None] = mapped_column(String(250), nullable=True)
+    seriove_cislo: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spotreba_energie: Mapped[float | None] = mapped_column(nullable=True)
     objem: Mapped[float] = mapped_column(nullable=True)
     platne: Mapped[bool] = mapped_column(nullable=True)
     date: Mapped[datetime] = mapped_column("datum", nullable=True)
 
     # Relationships
 
-    zarizeni: Mapped["Kalorimetr_areal_Zarizeni"] = relationship("Kalorimetr_areal_Zarizeni", back_populates="mereni")
+    zarizeni: Mapped["Kalorimetr_areal_Zarizeni | None"] = relationship(
+        "Kalorimetr_areal_Zarizeni",
+        primaryjoin="foreign(Kalorimetr_areal_Mereni.identifikace) == Kalorimetr_areal_Zarizeni.identifikace",
+        back_populates="mereni",
+    )
 
     def __repr__(self) -> str:
         return f"{self.date} - {self.odberne_misto} - {self.hodnota}"
 
 
-
-
-# areálové kalorimetry QGIS na PG
-class Kalorimetr_areal_Zarizeni_QGIS(Base):
-    __tablename__ = 'kalorimetry'
-    __table_args__ = {'schema': 'evidence'}
-
-    identifikace: Mapped[str] = mapped_column(String(250), primary_key=True, nullable=False, unique=True)
-    geom: Mapped[Geometry] = mapped_column(Geometry(geometry_type='POINT', srid=5514, spatial_index=True), nullable=True)
-    seriove_cislo: Mapped[int] = mapped_column(BigInteger, nullable=True)
-    MBUS: Mapped[int] = mapped_column(BigInteger, nullable=True)
-    objekt: Mapped[str] = mapped_column(String(250), nullable=True)
-    patro: Mapped[str] = mapped_column(String(10), nullable=True)
-    mistnost: Mapped[str] = mapped_column(String(250), nullable=True)
-    umisteni: Mapped[str] = mapped_column(String(250), nullable=True)
-    napaji: Mapped[str] = mapped_column(String(250), nullable=True)
-    zdroj: Mapped[str] = mapped_column(String(250), nullable=True)
-    zdroj_mereni: Mapped[str] = mapped_column(String(250), nullable=True)
-    koncovy_odberatel: Mapped[str] = mapped_column(String(250), nullable=True)
-    platnost_cejchu: Mapped[datetime] = mapped_column(nullable=True)
-    poznamka_kalorimetry: Mapped[str] = mapped_column(String(250), nullable=True)
-    foto: Mapped[str] = mapped_column(String(550), nullable=True)
-
-
-    def __repr__(self) -> str:
-        return f"{self.identifikace} - {self.seriove_cislo}"
 
 
 # arealove kalorimetry monitoring na PG
@@ -98,6 +86,7 @@ class Mereni_kalorimetry(Base):
     __table_args__ = (
         UniqueConstraint("identifikace", "date", "zdroj", name="uq_kalorimetry_ident_date_zdroj"),
         UniqueConstraint("source_recid", "zdroj", name="uq_kalorimetry_source_recid_zdroj"),
+        Index("ix_mereni_kalorimetry_vse_source_recid", "source_recid"),
         Index("ix_kalorimetry_ident_interval_slot", "identifikace", "interval_minutes", "day_of_week", "slot"),
         Index("ix_kalorimetry_ident_date_desc", "identifikace", "date"),
         Index("ix_kalorimetry_date_desc", "date"),
@@ -106,8 +95,8 @@ class Mereni_kalorimetry(Base):
         {"schema": "monitoring"},
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    source_recid: Mapped[int | None] = mapped_column(BigInteger, index=True, nullable=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source_recid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     identifikace: Mapped[str] = mapped_column(String(250), nullable=False)
     seriove_cislo: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
@@ -339,6 +328,7 @@ class KalorimetryAnomalyScore(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     measurement_id: Mapped[int] = mapped_column(
+        Integer,
         ForeignKey(
             "monitoring.Mereni_kalorimetry_vse.id",
             ondelete="CASCADE",

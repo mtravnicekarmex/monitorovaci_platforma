@@ -1,7 +1,7 @@
 from datetime import datetime
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Numeric, DateTime, func, Index, \
-    UniqueConstraint, text, CheckConstraint
+    UniqueConstraint, text, CheckConstraint, PrimaryKeyConstraint
 from geoalchemy2 import Geometry
 from typing import List
 
@@ -53,15 +53,16 @@ class MeteoHourly(Base):
 class MeteoForecastHourly(Base):
     __tablename__ = "meteo_forecast_hourly"
     __table_args__ = (
+        PrimaryKeyConstraint("forecast_run_at", "datetime_hour", name="meteo_forecast_hourly_pkey"),
         Index("ix_meteo_forecast_hourly_run_at", "forecast_run_at"),
         {"schema": "monitoring"},
     )
 
     datetime_hour: Mapped[datetime] = mapped_column(
-        DateTime(timezone=False), primary_key=True, nullable=False
+        DateTime(timezone=False), nullable=False
     )
     forecast_run_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=False), primary_key=True, nullable=False
+        DateTime(timezone=False), nullable=False
     )
 
     temperature: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)

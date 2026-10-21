@@ -1,8 +1,7 @@
 from datetime import datetime
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Numeric, DateTime, func, Index, \
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, declared_attr
+from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Identity, Numeric, DateTime, func, Index, \
     UniqueConstraint, text, CheckConstraint
-from geoalchemy2 import Geometry
 from typing import List
 
 
@@ -78,7 +77,7 @@ class Vodomer_SCVK_Mereni(Base):
     platne: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
     temp: Mapped[float] = mapped_column(Float, nullable=True)
-    identifikace: Mapped[str] = mapped_column(String(250), nullable=True)
+    identifikace: Mapped[str] = mapped_column(String(), nullable=True)
 
     # Relationship
     zarizeni: Mapped["Vodomer_SCVK_Zarizeni"] = relationship("Vodomer_SCVK_Zarizeni", back_populates="mereni")
@@ -97,7 +96,8 @@ class Vodomer_areal_Zarizeni(Base):
     __table_args__ = {'schema': 'dbo'}
 
 
-    identifikace: Mapped[str] = mapped_column(String(250), primary_key=True, nullable=False, unique=True)
+    identifikace: Mapped[str] = mapped_column(String(250), nullable=False, unique=True)
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(start=1, increment=1), primary_key=True, nullable=False)
     seriove_cislo: Mapped[str] = mapped_column(String(250), unique=True, nullable=True)
     MBUS: Mapped[str] = mapped_column(String(250), nullable=False)
     pozice: Mapped[str] = mapped_column(String(250), nullable=True)
@@ -113,12 +113,17 @@ class Vodomer_areal_Zarizeni(Base):
     filtr: Mapped[str] = mapped_column(String(250), nullable=True)
     poznamka_vodomery: Mapped[str] = mapped_column(String(250), nullable=True)
     foto: Mapped[str] = mapped_column(String(550), nullable=True)
+    vetev: Mapped[str | None] = mapped_column(String(100), nullable=True)
     node_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
     # Relationships
 
-    mereni: Mapped[List["Vodomer_areal_Mereni"]] = relationship("Vodomer_areal_Mereni", back_populates="zarizeni")
+    mereni: Mapped[List["Vodomer_areal_Mereni"]] = relationship(
+        "Vodomer_areal_Mereni",
+        primaryjoin="Vodomer_areal_Zarizeni.identifikace == foreign(Vodomer_areal_Mereni.identifikace)",
+        back_populates="zarizeni",
+    )
     mereni_vse: Mapped[List["Mereni_vodomery"]] = relationship("Mereni_vodomery", primaryjoin="Vodomer_areal_Zarizeni.identifikace==foreign(Mereni_vodomery.identifikace)", viewonly=True,)
     # mereni_SCVK: Mapped[List["Vodomer_SCVK_Mereni_MS"]] = relationship("Vodomer_SCVK_Mereni_MS", back_populates="zarizeni")
 
@@ -134,57 +139,29 @@ class Vodomer_areal_Mereni(Base):
     __table_args__ = {'schema': 'dbo'}
 
 
-    recid: Mapped[int] = mapped_column(primary_key=True)
-    identifikace: Mapped[str] = mapped_column(String(250), ForeignKey('dbo.Zarizeni_vodomery.identifikace'), nullable=False)
-    seriove_cislo: Mapped[str] = mapped_column(String(250), nullable=False)
-    objem: Mapped[float] = mapped_column(Float, nullable=False)
-    platne: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
+    recid: Mapped[int] = mapped_column(Integer, Identity(start=1, increment=1), nullable=False)
+
+    @declared_attr.directive
+    def __mapper_args__(cls):
+        # MSSQL has no PK constraint; recid remains the ORM identity for reading rows.
+        return {"primary_key": [cls.recid]}
+
+    identifikace: Mapped[str | None] = mapped_column(String(250), nullable=True)
+    seriove_cislo: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    objem: Mapped[float | None] = mapped_column(Float, nullable=True)
+    platne: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=True)
+    date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
 
 
     # Relationship
-    zarizeni: Mapped["Vodomer_areal_Zarizeni"] = relationship("Vodomer_areal_Zarizeni", back_populates="mereni")
+    zarizeni: Mapped["Vodomer_areal_Zarizeni | None"] = relationship(
+        "Vodomer_areal_Zarizeni",
+        primaryjoin="foreign(Vodomer_areal_Mereni.identifikace) == Vodomer_areal_Zarizeni.identifikace",
+        back_populates="mereni",
+    )
 
     def __repr__(self) -> str:
         return f"{self.identifikace} - {self.seriove_cislo} - {self.objem}"
-
-
-
-
-
-# areálové + SČVK vodoměry evidence na PG
-class Vodomer_areal_Zarizeni_QGIS(Base):
-    __tablename__ = 'vodoměry'
-    __table_args__ = {'schema': 'evidence'}
-
-
-    identifikace: Mapped[str] = mapped_column(String(250), primary_key=True, nullable=False, unique=True)
-    geom: Mapped[Geometry] = mapped_column(Geometry(geometry_type='POINT', srid=5514, spatial_index=True), nullable=True)
-    seriove_cislo: Mapped[str] = mapped_column(String(250), nullable=True)
-    MBUS: Mapped[str] = mapped_column(String(250), nullable=False)
-    pozice: Mapped[str] = mapped_column(String(250), nullable=True)
-    podruzny: Mapped[str] = mapped_column(String(250), nullable=True)
-    mistnost: Mapped[str] = mapped_column(String(250), nullable=True)
-    objekt: Mapped[str] = mapped_column(String(50), nullable=True)
-    patro: Mapped[str] = mapped_column(String(10), nullable=True)
-    umisteni: Mapped[str] = mapped_column(String(250), nullable=True)
-    napaji: Mapped[str] = mapped_column(String(250), nullable=True)
-    koncovy_odberatel: Mapped[str] = mapped_column(String(250), nullable=True)
-    platnost_cejchu: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=True)
-    redukcni_ventil: Mapped[str] = mapped_column(String(250), nullable=True)
-    filtr: Mapped[str] = mapped_column(String(250), nullable=True)
-    poznamka_vodomery: Mapped[str] = mapped_column(String(250), nullable=True)
-    vetev: Mapped[str] = mapped_column(String(30), nullable=True)
-    foto: Mapped[str] = mapped_column(String(550), nullable=True)
-
-    # Relationships
-    mereni: Mapped[List["Mereni_vodomery"]] = relationship(
-        "Mereni_vodomery", viewonly=True,
-        primaryjoin="Vodomer_areal_Zarizeni_QGIS.identifikace==foreign(Mereni_vodomery.identifikace)")
-
-    def __repr__(self) -> str:
-        return f"{self.identifikace} - {self.seriove_cislo} - {self.MBUS} - {self.platnost_cejchu}"
-
 
 
 
@@ -231,9 +208,6 @@ class Mereni_vodomery(Base):
     reset_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Relationship
-    zarizeni: Mapped["Vodomer_areal_Zarizeni_QGIS"] = relationship(
-        "Vodomer_areal_Zarizeni_QGIS", viewonly=True,
-        primaryjoin="foreign(Mereni_vodomery.identifikace)==Vodomer_areal_Zarizeni_QGIS.identifikace")
     odberne_misto: Mapped["VodomeryIdentifikace"] = relationship("VodomeryIdentifikace", viewonly=True)
 
 
@@ -511,7 +485,7 @@ class VodomeryOutlierEmailDelivery(Base):
         nullable=False,
     )
     rule_id: Mapped[int | None] = mapped_column(
-        ForeignKey("monitoring.vodomery_alert_rules.id", ondelete="SET NULL"),
+        ForeignKey("monitoring.vodomery_alert_rules.id", ondelete="SET NULL", name="vodomery_outlier_email_deliveries_rule_id_fkey"),
         nullable=True,
     )
     identifikace: Mapped[str] = mapped_column(String(250), nullable=False)
@@ -741,72 +715,6 @@ class VodomeryEventEngineState(Base):
 
 
 
-
-
-# pomocná tabulka pro Aleting
-class VodomeryAlertSubscription(Base):
-    __tablename__ = "vodomery_alert_subscriptions"
-    __table_args__ = (
-        CheckConstraint(
-            "channel IN ('EMAIL','SMS')",
-            name="ck_vodomery_alert_subscriptions_channel",
-        ),
-        CheckConstraint(
-            "alert_type IN ('CREATED','RESOLVED','BOTH')",
-            name="ck_vodomery_alert_subscriptions_alert_type",
-        ),
-        CheckConstraint(
-            "severity_min IN ('LOW','MEDIUM','HIGH','CRITICAL')",
-            name="ck_vodomery_alert_subscriptions_severity_min",
-        ),
-        CheckConstraint(
-            "event_type IS NULL OR event_type IN "
-            "('NIGHT_USAGE','SPIKE','LONG_LEAK','SUSTAINED_HIGH_USAGE','ZERO_FLOW','EXPECTED_ZERO_USAGE','OUTLIER_REVIEW')",
-            name="ck_vodomery_alert_subscriptions_event_type",
-        ),
-        Index(
-            "ix_vodomery_alert_subscriptions_enabled",
-            "enabled",
-        ),
-        Index(
-            "ix_vodomery_alert_subscriptions_lookup",
-            "identifikace",
-            "event_type",
-            "severity_min",
-            "enabled",
-        ),
-        {"schema": "monitoring"},
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    identifikace: Mapped[str | None] = mapped_column(
-        String(250),
-        ForeignKey("evidence.vodomery_identifikace.identifikace", ondelete="RESTRICT", onupdate="RESTRICT", name="fk_vodomery_subscriptions_ident_reference"),
-        nullable=True,
-    )
-    event_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
-    severity_min: Mapped[str] = mapped_column(String(20), nullable=False, default="HIGH")
-    channel: Mapped[str] = mapped_column(String(10), nullable=False)
-    recipient: Mapped[str] = mapped_column(String(250), nullable=False)
-    recipient_label: Mapped[str | None] = mapped_column(String(150), nullable=True)
-    alert_type: Mapped[str] = mapped_column(String(10), nullable=False, default="BOTH")
-    enabled: Mapped[bool] = mapped_column(
-        Boolean,
-        nullable=False,
-        server_default=text("true"),
-    )
-    note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=False),
-        server_default=text("now()"),
-        nullable=False,
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=False),
-        server_default=text("now()"),
-        onupdate=text("now()"),
-        nullable=False,
-    )
 
 
 #

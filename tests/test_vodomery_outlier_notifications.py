@@ -7,6 +7,13 @@ from types import SimpleNamespace
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.vodomery.alerting import outlier_notifications
+from moduly.mereni.vodomery.database.models import VodomeryOutlierEmailDelivery
+
+
+def test_outlier_delivery_rule_fk_matches_delete_semantics():
+    foreign_key = next(iter(VodomeryOutlierEmailDelivery.__table__.c.rule_id.foreign_keys))
+    assert foreign_key.constraint.name == "vodomery_outlier_email_deliveries_rule_id_fkey"
+    assert foreign_key.ondelete == "SET NULL"
 
 
 def test_build_candidate_matches_generic_outlier_rule():

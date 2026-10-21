@@ -4,11 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import inspect, select
+from sqlalchemy.dialects import mssql
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.plynomery.database import plynomery_db_vse
-from moduly.mereni.plynomery.database.models import Mereni_plynomery
+from moduly.mereni.plynomery.database.models import Mereni_plynomery, Plynomer_areal_Mereni, Plynomer_areal_Zarizeni
 from moduly.mereni.time_semantics import (
     SOURCE_TIMEZONE_EUROPE_PRAGUE,
     TIME_BASIS_EUROPE_PRAGUE_CIVIL,
@@ -22,6 +24,22 @@ def test_plynomery_vse_model_has_time_semantics_columns():
     assert {"source_date", "time_utc", "time_basis", "source_timezone"}.issubset(
         Mereni_plynomery.__table__.c.keys()
     )
+
+
+def test_mssql_gas_relationship_joins_without_declaring_database_fk():
+    table = Plynomer_areal_Mereni.__table__
+    assert not table.c.identifikace.foreign_keys
+    assert not table.foreign_key_constraints
+    parent = inspect(Plynomer_areal_Zarizeni).relationships["mereni"]
+    child = inspect(Plynomer_areal_Mereni).relationships["zarizeni"]
+    assert parent.back_populates == "zarizeni"
+    assert child.back_populates == "mereni"
+    assert parent.direction.name == "ONETOMANY"
+    assert child.direction.name == "MANYTOONE"
+    sql = str(select(Plynomer_areal_Mereni.recid).join(Plynomer_areal_Mereni.zarizeni).compile(dialect=mssql.dialect()))
+    assert "dbo.[Mereni_plynomery].identifikace = dbo.[Zarizeni_plynomery].identifikace" in sql
+    reverse_sql = str(select(Plynomer_areal_Zarizeni.identifikace).join(Plynomer_areal_Zarizeni.mereni).compile(dialect=mssql.dialect()))
+    assert "dbo.[Zarizeni_plynomery].identifikace = dbo.[Mereni_plynomery].identifikace" in reverse_sql
 
 
 def test_prepare_rows_distributes_gap_delta_without_losing_terminal_delta(monkeypatch):

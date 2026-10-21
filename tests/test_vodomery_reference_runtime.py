@@ -109,7 +109,7 @@ def test_whitespace_rejected_before_filter_can_mutate_input(monkeypatch):
     assert rows[0]['identifikace'] == ' A '
 
 
-def test_orm_reference_targets_and_map_relationship_cannot_delete_orphan():
+def test_orm_reference_targets_without_retired_map_model():
     from sqlalchemy.orm import configure_mappers
     from moduly.mereni.vodomery.database import models
     configure_mappers()
@@ -119,8 +119,8 @@ def test_orm_reference_targets_and_map_relationship_cannot_delete_orphan():
         fk, = getattr(models, name).__table__.c.identifikace.foreign_keys
         assert fk.target_fullname == 'evidence.vodomery_identifikace.identifikace'
         assert (fk.ondelete, fk.onupdate) == ('RESTRICT', 'RESTRICT')
-    relationship = models.Vodomer_areal_Zarizeni_QGIS.__mapper__.relationships['mereni']
-    assert relationship.viewonly and 'delete-orphan' not in relationship.cascade
+    assert 'evidence.vodoměry' not in models.Base.metadata.tables
+    assert 'zarizeni' not in models.Mereni_vodomery.__mapper__.relationships
     assert models.Mereni_vodomery.__mapper__.relationships['odberne_misto'].viewonly
 
 

@@ -2,7 +2,6 @@ from datetime import datetime
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Numeric, DateTime, func, Index, \
     UniqueConstraint, text, CheckConstraint
-from geoalchemy2 import Geometry
 from typing import List
 
 
@@ -26,6 +25,7 @@ class Manometr_areal_Zarizeni(Base):
     patro: Mapped[str] = mapped_column(String(10), nullable=True)
     vetev: Mapped[str] = mapped_column(String(30), nullable=True)
     foto: Mapped[str] = mapped_column(String(550), nullable=True)
+    node_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     # Relationships
 
@@ -60,31 +60,13 @@ class Mereni_manometry(Base):
 
 
 
-# areálové manometry QGIS na PG
-class Manometr_areal_Zarizeni_QGIS(Base):
-    __tablename__ = 'manometry'
-    __table_args__ = {'schema': 'evidence'}
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, nullable=False)
-    geom: Mapped[Geometry] = mapped_column(Geometry(geometry_type='POINT', srid=5514, spatial_index=True), nullable=True)
-    seriove_cislo: Mapped[str] = mapped_column(nullable=False)
-    identifikace: Mapped[str] = mapped_column(String(250), nullable=True, unique=True)
-    objekt: Mapped[str] = mapped_column(String(10), nullable=True)
-    patro: Mapped[str] = mapped_column(String(10), nullable=True)
-    mistnost: Mapped[str] = mapped_column(String(10), nullable=True)
-    foto: Mapped[str] = mapped_column(String(550), nullable=True)
-
-
-    def __repr__(self) -> str:
-        return f"{self.identifikace} - {self.seriove_cislo}"
-
-
 # arealove manometry monitoring na PG
 class Mereni_manometry_vse(Base):
     __tablename__ = "Mereni_manometry_vse"
     __table_args__ = (
         UniqueConstraint("identifikace", "date", "zdroj", name="uq_manometry_ident_date_zdroj"),
         UniqueConstraint("source_recid", "zdroj", name="uq_manometry_source_recid_zdroj"),
+        Index("ix_mereni_manometry_vse_source_recid", "source_recid"),
         Index("ix_manometry_ident_date_desc", "identifikace", "date"),
         Index("ix_manometry_date_desc", "date"),
         Index("ix_manometry_vse_time_utc", "time_utc"),
@@ -92,8 +74,8 @@ class Mereni_manometry_vse(Base):
         {"schema": "monitoring"},
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    source_recid: Mapped[int | None] = mapped_column(BigInteger, index=True, nullable=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source_recid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     identifikace: Mapped[str] = mapped_column(String(250), nullable=False)
     seriove_cislo: Mapped[str | None] = mapped_column(String(250), nullable=True)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)

@@ -6922,3 +6922,35 @@ Evidence and consequences:
   verification confirmed the original row, `nextval` default, sequence start
   at 2 and unused sequence state. The ORM model and database inventory were
   aligned. See `agents/plans/database/POZARNI_ROLETY_FID_SEQUENCE_2026-10-20.md`.
+
+## DEC-232: Refresh heating pipe assignments after every node change
+
+Date: 2026-10-23
+
+Status: Applied to PostgreSQL
+
+Decision:
+
+- Any `INSERT`, `UPDATE`, or `DELETE` statement on `evidence.topeni_uzly`
+  refreshes `evidence.topeni_potrubi` through its existing
+  `trg_fill_topeni_potrubi` geometry trigger. This derives the connected
+  `node_id` values, `cast_systemu`, `topny_okruh`, `zdroj_tepla_id`, and
+  pipe openness from the current node state, then invokes the existing
+  network heat recomputation through the pipe statement trigger.
+- Replace the previous node statement trigger limited to selected columns.
+  Remove the separate row-level node-openness trigger because the new refresh
+  derives pipe openness for all pipes in the same statement. If there are no
+  pipe rows, call the network recomputation directly.
+
+Evidence and consequences:
+
+- Guarded preflight found 232 nodes and 230 pipes with geometry. A rollback
+  rehearsal refreshed all 230 pipes after an unchanged node-geometry update.
+  The apply repeated that proof inside a rolled-back savepoint, committed only
+  the trigger/function definitions, and a fresh read-only verification passed.
+  A separate rolled-back `otevreno` update refreshed all 230 pipes as well.
+  See `scripts/database/refresh_topeni_potrubi_on_uzly_change.py`.
+- A node edit now refreshes the whole 230-pipe table, including edits to
+  unrelated node columns. The rehearsal took about 15 seconds. A node edit
+  that leaves a pipe endpoint without a valid nearby node will fail rather
+  than retain stale pipe assignments.

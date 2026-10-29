@@ -1613,6 +1613,13 @@ def build_leaflet_map_html(
 
     function featurePassesLayerFilters(feature, layerConfig) {{
       const layerId = String(layerConfig.layer_id || "layer");
+      if (mapPayload.map_context === "revize" && layerId === "revize_terminy_zarizeni") {{
+        const deviceType = normalizeFilterCompareValue((feature.properties || {{}}).typ_zarizeni);
+        const selectedTypes = selectedLayerFilterValues(layerId, "typ_zarizeni");
+        if (deviceType === "DVEŘE" && !selectedTypes.includes("DVEŘE")) {{
+          return false;
+        }}
+      }}
       return layerFilterFields(layerConfig).every((field) => {{
         const selectedValues = selectedLayerFilterValues(layerId, field.key);
         if (!selectedValues.length) {{

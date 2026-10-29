@@ -1151,6 +1151,12 @@ def test_leaflet_map_html_supports_device_location_control():
     assert 'window.matchMedia("(max-width: 720px)")' in html
     assert "navigator.geolocation" in html
     assert "map.locate({" in html
+    assert "watch: true" in html
+    assert "map.stopLocate()" in html
+    assert 'button.setAttribute("aria-pressed", String(locationTracking))' in html
+    assert 'button.classList.toggle("is-tracking", locationTracking)' in html
+    assert "currentLocationMarker.setLatLng(event.latlng)" in html
+    assert "currentAccuracyCircle.setLatLng(event.latlng).setRadius(event.accuracy)" in html
     assert 'map.on("locationfound"' in html
     assert 'map.on("locationerror"' in html
     assert "currentAccuracyCircle" in html

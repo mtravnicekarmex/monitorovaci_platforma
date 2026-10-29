@@ -318,6 +318,10 @@ def build_leaflet_map_html(
       color: #2563eb;
       cursor: progress;
     }}
+    .map-location-control a.is-tracking {{
+      color: #ffffff;
+      background: #2563eb;
+    }}
     .map-location-status {{
       position: absolute;
       left: 12px;
@@ -2151,6 +2155,7 @@ def build_leaflet_map_html(
     let currentLocationMarker = null;
     let currentAccuracyCircle = null;
     let locationStatusTimer = null;
+    let locationTracking = false;
     const layers = orderedMapLayers(Array.isArray(mapPayload.layers) ? mapPayload.layers : []);
     function ensureLayerPane(layerId, layerIndex) {{
       const paneName = layerPaneName(layerId);
@@ -2302,14 +2307,32 @@ def build_leaflet_map_html(
       const container = L.DomUtil.create("div", "leaflet-bar map-location-control");
       const button = L.DomUtil.create("a", "", container);
       button.href = "#";
-      button.title = "Zobrazit moji polohu";
       button.setAttribute("role", "button");
-      button.setAttribute("aria-label", "Zobrazit moji polohu");
       button.innerHTML = "&#9678;";
+      const syncLocationButton = () => {{
+        const label = locationTracking ? "Vypnout sledovani polohy" : "Zapnout sledovani polohy";
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.setAttribute("aria-pressed", String(locationTracking));
+        button.classList.toggle("is-tracking", locationTracking);
+        if (!locationTracking) button.classList.remove("is-locating");
+      }};
+      const stopLocationTracking = () => {{
+        if (!locationTracking) return;
+        locationTracking = false;
+        map.stopLocate();
+        syncLocationButton();
+      }};
+      syncLocationButton();
       L.DomEvent.disableClickPropagation(container);
       L.DomEvent.disableScrollPropagation(container);
       L.DomEvent.on(button, "click", (event) => {{
         L.DomEvent.preventDefault(event);
+        if (locationTracking) {{
+          stopLocationTracking();
+          showLocationStatus("Sledovani polohy vypnuto.");
+          return;
+        }}
         if (!window.isSecureContext) {{
           showLocationStatus("Poloha telefonu je dostupna pouze pri otevreni dashboardu pres HTTPS.", true);
           return;
@@ -2318,53 +2341,64 @@ def build_leaflet_map_html(
           showLocationStatus("Tento prohlizec nepodporuje zjisteni polohy.", true);
           return;
         }}
+        locationTracking = true;
+        syncLocationButton();
         button.classList.add("is-locating");
-        showLocationStatus("Zjistuji polohu telefonu...");
+        showLocationStatus("Sleduji polohu telefonu...");
         map.locate({{
           setView: false,
-          watch: false,
+          watch: true,
           enableHighAccuracy: true,
           timeout: 12000,
           maximumAge: 15000
         }});
       }});
       map.on("locationfound locationerror", () => button.classList.remove("is-locating"));
+      map.on("locationerror", (event) => {{
+        if (event.code === 1) stopLocationTracking();
+      }});
+      map.on("unload", stopLocationTracking);
       return container;
     }};
     locationControl.addTo(map);
 
     map.on("locationfound", (event) => {{
+      if (!locationTracking) return;
+      const firstFix = !currentLocationMarker;
       if (currentLocationMarker) {{
-        map.removeLayer(currentLocationMarker);
+        currentLocationMarker.setLatLng(event.latlng);
+        currentAccuracyCircle.setLatLng(event.latlng).setRadius(event.accuracy);
+      }} else {{
+        currentLocationMarker = L.circleMarker(event.latlng, {{
+          pane: ensureLocationPane(),
+          radius: 9,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#2563eb",
+          fillOpacity: 1
+        }}).addTo(map);
+        currentAccuracyCircle = L.circle(event.latlng, {{
+          pane: ensureLocationPane(),
+          radius: event.accuracy,
+          color: "#2563eb",
+          weight: 1.5,
+          fillColor: "#60a5fa",
+          fillOpacity: 0.14
+        }}).addTo(map);
+        currentLocationMarker.bindPopup("<strong>Moje poloha</strong>");
       }}
-      if (currentAccuracyCircle) {{
-        map.removeLayer(currentAccuracyCircle);
-      }}
-      currentLocationMarker = L.circleMarker(event.latlng, {{
-        pane: ensureLocationPane(),
-        radius: 9,
-        color: "#ffffff",
-        weight: 3,
-        fillColor: "#2563eb",
-        fillOpacity: 1
-      }}).addTo(map);
-      currentAccuracyCircle = L.circle(event.latlng, {{
-        pane: ensureLocationPane(),
-        radius: event.accuracy,
-        color: "#2563eb",
-        weight: 1.5,
-        fillColor: "#60a5fa",
-        fillOpacity: 0.14
-      }}).addTo(map);
-      currentLocationMarker.bindPopup(
+      currentLocationMarker.setPopupContent(
         `<strong>Moje poloha</strong><br>Presnost priblizne ${{Math.round(event.accuracy)}} m`
       );
       map.setView(event.latlng, Math.max(map.getZoom(), 19));
-      currentLocationMarker.openPopup();
-      showLocationStatus(`Poloha zobrazena s presnosti priblizne ${{Math.round(event.accuracy)}} m.`);
+      if (firstFix) {{
+        currentLocationMarker.openPopup();
+        showLocationStatus(`Sleduji polohu s presnosti priblizne ${{Math.round(event.accuracy)}} m.`);
+      }}
     }});
 
     map.on("locationerror", (event) => {{
+      if (!locationTracking && event.code !== 1) return;
       const message = event.code === 1
         ? "Pristup k poloze nebyl povolen."
         : "Polohu telefonu se nepodarilo zjistit.";

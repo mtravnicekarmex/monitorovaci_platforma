@@ -22,6 +22,26 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-10-21 - Revision map includes HROMOSVODY and fire doors
+
+- Added `evidence."v_HROMOSVODY"` and `evidence."v_POŽÁRNÍ ROLETY"` to
+  `revize.v_mapa_terminy_zarizeni` through the maintained SQL assembly file.
+  Rollback rehearsal and apply preserved the existing view identity, 26-column
+  contract, and all 239 previous rows; the two new source rows bring the total
+  to 241. Independent read-only verification confirmed one mapped row per new
+  type, valid map IDs, current revisions, SRID 3857 and both source dependencies.
+  See `../../scripts/postgres_revize_map_terms_view.sql`.
+
+### 2026-10-21 - HROMOSVODY evidence view
+
+- Created `evidence."v_HROMOSVODY"` from the base table and
+  `revize.v_aktualni_revize`, following the other evidence views. It exposes
+  `geometry` as `geom` plus the standard current-revision fields. Transactional
+  rollback rehearsal and independent read-only verification passed: 13 columns,
+  one row, SRID 3857, and both expected dependencies. Source SQL:
+  `../../scripts/database/create_v_hromosvody.sql`. See
+  `../plans/database/HROMOSVODY_FID_SEQUENCE_2026-10-21.md`.
+
 ### 2026-10-21 - HROMOSVODY fid sekvence
 
 - Nová `evidence."HROMOSVODY"` má po preflightu, rollback rehearsal a čerstvé

@@ -31,3 +31,32 @@ první automaticky přidělené `fid` tedy bude 2. Po změně stále není žád
 hodnota `budova` bez protějšku v `BUDOVY`. ORM mapování nové tabulky je
 uloženo v `moduly/evidence/catalog/database/models.py`. Historický katalogový
 snímek v `agents/inventories/database.md` z 2026-10-20 se nepřepisuje.
+
+## Následné vytvoření v_HROMOSVODY
+
+Dne 2026-10-21 vznikl `evidence."v_HROMOSVODY"` podle vzoru ostatních
+evidenčních pohledů. Zdrojové SQL je v
+`scripts/database/create_v_hromosvody.sql`. Pohled vystavuje `fid`,
+`geometry AS geom`, `budova` a deset standardních polí aktuální revize z
+`revize.v_aktualni_revize`, spojených přes `zarizeni_id = fid` a
+`typ_zarizeni = 'HROMOSVODY'`.
+
+Transakční vytvoření s rollbackem prošlo před ostrým vytvořením. Nezávislé
+čtení po potvrzení ověřilo 13 sloupců, jeden řádek jako v základní tabulce,
+geometrii `MultiLineString` se SRID 3857, přítomnou aktuální revizi a katalogové
+závislosti na obou zdrojových relacích. Historický katalogový snímek z
+2026-10-20 zůstává beze změny.
+
+## Následné rozšíření mapového pohledu
+
+Dne 2026-10-21 byly do `revize.v_mapa_terminy_zarizeni` přidány zdroje
+`evidence."v_HROMOSVODY"` a `evidence."v_POŽÁRNÍ ROLETY"` v
+`scripts/postgres_revize_map_terms_view.sql`. Obě větve používají stávající
+kontrakt `map_id`, geometrii, údaje o umístění a aktuální revizi. Pole, která
+HROMOSVODY neobsahují, jsou `NULL`; požární rolety předávají patro, místnost
+a pole `foto` stejně jako ostatní rolety.
+
+Transakční rollback rehearsal a ostré `CREATE OR REPLACE VIEW` zachovaly OID,
+sloupce a všech 239 původních mapových záznamů. Nový pohled vrací 241 řádků,
+po jednom pro oba nové typy. Nezávislé čtení ověřilo mapové identifikátory,
+revizní údaje, SRID 3857 a katalogové závislosti na obou nových zdrojích.

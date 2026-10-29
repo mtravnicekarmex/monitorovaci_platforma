@@ -82,6 +82,33 @@ WITH sjednocene AS (
 
     UNION ALL
     SELECT
+        'HROMOSVODY:' || v.fid::text,
+        'HROMOSVODY',
+        'Revize',
+        v.fid::bigint,
+        v.geom::geometry,
+        v.budova::text,
+        NULL::text,
+        NULL::text,
+        NULL::text,
+        NULL::text,
+        NULL::text,
+        NULL::text,
+        v.revize_id::integer,
+        COALESCE(NULLIF(v.revize_nazev::text, ''), 'Revize'),
+        v.revize_datum::date,
+        v.revize_datum_platnosti::date,
+        v.revize_delka_platnosti::numeric(4, 2),
+        v.revize_servisni_smlouva::text,
+        v.revize_soubor::text,
+        NULL::text,
+        NULL::timestamp,
+        NULL::double precision,
+        v.revize_poznamka::text
+    FROM evidence."v_HROMOSVODY" v
+
+    UNION ALL
+    SELECT
         'KLIMATIZACE:' || v.fid::text,
         'KLIMATIZACE',
         'Revize',
@@ -133,6 +160,33 @@ WITH sjednocene AS (
         NULL::double precision,
         v.revize_poznamka::text
     FROM evidence."v_PLYNOVÁ ZAŘÍZENÍ" v
+
+    UNION ALL
+    SELECT
+        'POŽÁRNÍ ROLETY:' || v.fid::text,
+        'POŽÁRNÍ ROLETY',
+        'Revize',
+        v.fid::bigint,
+        v.geom::geometry,
+        v.budova::text,
+        v.patro::text,
+        v.mistnost_id::text,
+        v."místnost"::text,
+        NULL::text,
+        NULL::text,
+        NULL::text,
+        v.revize_id::integer,
+        COALESCE(NULLIF(v.revize_nazev::text, ''), 'Revize'),
+        v.revize_datum::date,
+        v.revize_datum_platnosti::date,
+        v.revize_delka_platnosti::numeric(4, 2),
+        v.revize_servisni_smlouva::text,
+        v.revize_soubor::text,
+        v.foto::text,
+        NULL::timestamp,
+        NULL::double precision,
+        v.revize_poznamka::text
+    FROM evidence."v_POŽÁRNÍ ROLETY" v
 
     UNION ALL
     SELECT

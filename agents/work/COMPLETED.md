@@ -3,6 +3,23 @@
 This is a concise index, not a duplicate session log. Detailed evidence remains
 in the relevant plan, decision record, inventory, or session history.
 
+## REVIZE-MAP-NEW-LAYERS-20261021 - HROMOSVODY and fire doors
+
+- Status: done 2026-10-21. Added both evidence views to the shared revision
+  map assembly; each contributes one mapped row with its current revision.
+- Verification: rollback rehearsal, committed `CREATE OR REPLACE VIEW`,
+  preserved 239 existing rows/column contract/view OID, and independent
+  read-only checks of new rows and dependencies.
+
+## HROMOSVODY-VIEW-20261021 - Evidence view with current revision
+
+- Status: done 2026-10-21. Created `evidence."v_HROMOSVODY"` with `fid`,
+  `geometry AS geom`, `budova`, and the standard fields from
+  `revize.v_aktualni_revize` for type `HROMOSVODY`.
+- Verification: rollback rehearsal, committed create, and independent
+  read-only catalog/data checks passed. See
+  `../plans/database/HROMOSVODY_FID_SEQUENCE_2026-10-21.md`.
+
 ## HROMOSVODY-FID-20261021 - Výchozí sekvence pro fid
 
 - Stav: hotovo 2026-10-21.

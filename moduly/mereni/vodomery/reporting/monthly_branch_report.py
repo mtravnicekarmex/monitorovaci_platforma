@@ -42,6 +42,7 @@ from moduly.mereni.vodomery.reporting.daily_branch_report import (
     _sum_night_consumption,
     _sum_email_volume_column,
 )
+from moduly.mereni.vodomery.reporting.daily_limit_summary import BranchLimitSummary, load_period_limit_summaries
 from services.api.services.vodomery import BRANCH_DASHBOARD_CONFIGS, load_branch_day_overview
 
 
@@ -91,6 +92,7 @@ class BranchMonthlyReportSection:
     deviation_per_meter_day: float | None
     deviation_per_meter_hour: float | None
     billing_row: BranchDeviceReportRow | None = None
+    limit_summary: BranchLimitSummary | None = None
 
 
 @dataclass(frozen=True)
@@ -499,6 +501,10 @@ def build_monthly_vodomery_branch_report(
                 }
             )
 
+    limit_summaries = load_period_limit_summaries(
+        period.period_start.date(), period.period_end.date(),
+        tuple(item.key for item in BRANCH_DASHBOARD_CONFIGS),
+    )
     sections: list[BranchMonthlyReportSection] = []
     for config_item in BRANCH_DASHBOARD_CONFIGS:
         accumulator = accumulators[config_item.key]
@@ -563,6 +569,7 @@ def build_monthly_vodomery_branch_report(
                     accumulator["billing_night_consumption"],
                     expected_total,
                 ),
+                limit_summary=limit_summaries[config_item.key],
             )
         )
 
@@ -570,6 +577,66 @@ def build_monthly_vodomery_branch_report(
         generated_at=resolved_generated_at,
         period=period,
         branches=tuple(sections),
+    )
+
+
+def _build_limit_overview_html(branches: tuple[BranchMonthlyReportSection, ...]) -> str:
+    if not any(branch.limit_summary is not None for branch in branches):
+        return ""
+    rows = []
+    for branch in branches:
+        summary = branch.limit_summary
+        if summary is None:
+            continue
+        maximum = (
+            f"{_format_volume(summary.maximum_excess, signed=True)} ({summary.maximum_date:%d.%m.})"
+            if summary.maximum_date else "-"
+        )
+        unevaluable = str(summary.unevaluable_count)
+        if summary.missing_count:
+            unevaluable += f" (z toho {summary.missing_count} bez záznamu)"
+        rows.append(
+            "<tr>"
+            f"<td><strong>{escape(branch.title)}</strong></td>"
+            f"<td class='numeric'>{summary.exceeded_count}</td>"
+            f"<td class='numeric'>{escape(_format_volume(summary.total_excess, signed=True))}</td>"
+            f"<td class='numeric'>{escape(maximum)}</td>"
+            f"<td class='numeric'>{escape(unevaluable)}</td>"
+            "</tr>"
+        )
+    return (
+        "<div class='branch-table-wrap limit-overview'>"
+        "<div class='branch-subtitle'>Překročení denních limitů SČVK</div>"
+        "<table class='branch-table'><thead><tr>"
+        "<th>Větev</th><th class='numeric'>Počet dnů</th>"
+        "<th class='numeric'>Celkem nad limitem</th>"
+        "<th class='numeric'>Nejvyšší překročení</th>"
+        "<th class='numeric'>Nevyhodnoceno</th>"
+        "</tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></div>"
+    )
+
+
+def _build_branch_limit_detail_html(summary: BranchLimitSummary | None) -> str:
+    if summary is None:
+        return ""
+    days = "".join(
+        f"<span class='limit-day'>{day:%d.%m.}: <strong>{escape(_format_volume(amount, signed=True))}</strong></span>"
+        for day, amount in summary.exceeded_days
+    ) or "<span>Žádný vyhodnocený den nepřekročil limit.</span>"
+    missing_note = (
+        f" Z toho {summary.missing_count} dnů nemá záznam."
+        if summary.missing_count else ""
+    )
+    note = (
+        f"<div class='limit-coverage-note'>Nevyhodnoceno: {summary.unevaluable_count} dnů.{missing_note}</div>"
+        if summary.unevaluable_count else ""
+    )
+    return (
+        "<div class='branch-table-wrap branch-limit-detail'>"
+        f"<div class='branch-subtitle'>Překročení denního limitu ({summary.exceeded_count} dnů, "
+        f"celkem {escape(_format_volume(summary.total_excess, signed=True))})</div>"
+        f"<div class='limit-days'>{days}</div>{note}</div>"
     )
 
 
@@ -586,7 +653,11 @@ def _build_branch_section_html(section: BranchMonthlyReportSection, *, is_first:
         f"<section class='{section_class}'>"
         "<div class='branch-header'>"
         f"<div class='branch-title-block'><div class='branch-eyebrow'>Větev</div><h2>{escape(section.title)}</h2>"
-        f"<div class='branch-meta'>Fakturační vodoměr: <strong>{escape(section.billing_ident)}</strong></div></div>"
+        f"<div class='branch-meta'>Fakturační vodoměr: <strong>{escape(section.billing_ident)}</strong></div>"
+        "<div class='branch-deviation-inline'><strong>Odchylky</strong>"
+        f"<div>Na 1 vodoměr / den: {_format_volume(section.deviation_per_meter_day, signed=True)}</div>"
+        f"<div>Na 1 vodoměr / hodinu: {_format_volume(section.deviation_per_meter_hour, signed=True)}</div>"
+        "</div></div>"
         f"<div class='branch-summary-card'>{_build_metric_card_html('Součet spotřeby vs. fakturační vodoměr', main_value, main_detail, primary=True)}</div>"
         "</div>"
         "<div class='metric-grid'>"
@@ -594,18 +665,12 @@ def _build_branch_section_html(section: BranchMonthlyReportSection, *, is_first:
         f"{_build_metric_card_html('Součet spotřeby', _format_volume(section.actual_total))}"
         f"{_build_metric_card_html('SPOTŘEBA SČVK', _format_volume(section.billing_total))}"
         "</div>"
+        f"{_build_branch_limit_detail_html(section.limit_summary)}"
         "<div class='branch-chart-wrap'>"
         f"{section.chart_svg}"
         "</div>"
         "<div class='branch-table-wrap'>"
         f"{_build_device_table_html(section.device_rows, billing_row=section.billing_row)}"
-        "</div>"
-        "<div class='branch-deviation-wrap'>"
-        "<div class='branch-subtitle'>Odchylky</div>"
-        "<div class='branch-deviation-grid'>"
-        f"{_build_metric_card_html('Na 1 vodoměr / den', _format_volume(section.deviation_per_meter_day, signed=True))}"
-        f"{_build_metric_card_html('Na 1 vodoměr / hodinu', _format_volume(section.deviation_per_meter_hour, signed=True))}"
-        "</div>"
         "</div>"
         "</section>"
     )
@@ -617,6 +682,7 @@ def build_monthly_vodomery_branch_report_html(report: MonthlyBranchReport) -> st
         title="Celková bilance větví",
         meta_label="Období reportu",
         meta_value=report.period.date_range_label,
+        extra_html=_build_limit_overview_html(report.branches),
     )
     branch_sections_html = "".join(
         _build_branch_section_html(section, is_first=index == 0)
@@ -679,6 +745,32 @@ def build_monthly_vodomery_branch_report_html(report: MonthlyBranchReport) -> st
     .balance-metric-grid {{
       grid-template-columns: repeat(3, 1fr);
       margin-bottom: 8px;
+    }}
+    .limit-overview {{
+      margin-top: 8px;
+    }}
+    .limit-overview .branch-table {{
+      font-size: 8.5px;
+    }}
+    .branch-limit-detail {{
+      margin-bottom: 8px;
+    }}
+    .limit-days {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 8px;
+      color: #334155;
+    }}
+    .limit-day {{
+      white-space: nowrap;
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: #fff1f2;
+      color: #9f1239;
+    }}
+    .limit-coverage-note {{
+      margin-top: 5px;
+      color: #92400e;
     }}
     .title-eyebrow {{
       text-transform: uppercase;
@@ -751,6 +843,17 @@ def build_monthly_vodomery_branch_report_html(report: MonthlyBranchReport) -> st
       margin-top: 3px;
       color: #52606d;
     }}
+    .branch-deviation-inline {{
+      margin-top: 6px;
+      color: #52606d;
+      font-size: 9px;
+      line-height: 1.35;
+    }}
+    .branch-deviation-inline strong {{
+      color: #0f4c81;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }}
     .metric-grid {{
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -817,7 +920,7 @@ def build_monthly_vodomery_branch_report_html(report: MonthlyBranchReport) -> st
     .metric-card-alert .metric-detail {{
       color: #991b1b;
     }}
-    .branch-chart-wrap, .branch-table-wrap, .branch-deviation-wrap {{
+    .branch-chart-wrap, .branch-table-wrap {{
       border: 1px solid #d8e1eb;
       border-radius: 10px;
       background: #ffffff;
@@ -839,11 +942,6 @@ def build_monthly_vodomery_branch_report_html(report: MonthlyBranchReport) -> st
       color: #0f4c81;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-    }}
-    .branch-deviation-grid {{
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
     }}
     .branch-chart svg {{
       width: 100%;

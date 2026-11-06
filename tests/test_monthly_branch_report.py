@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from moduly.mereni.vodomery.reporting import monthly_branch_report as report_module
+from moduly.mereni.vodomery.reporting.daily_limit_summary import summarize_period_limit_rows
 
 
 def test_build_monthly_vodomery_branch_report_aggregates_daily_payloads(monkeypatch):
@@ -75,6 +76,14 @@ def test_build_monthly_vodomery_branch_report_aggregates_daily_payloads(monkeypa
         "load_branch_day_overview",
         lambda user_context, *, target_date: payload_by_date.get(target_date, []),
     )
+    monkeypatch.setattr(
+        report_module,
+        "load_period_limit_summaries",
+        lambda start, end, keys: summarize_period_limit_rows(start, end, keys, [
+            {"report_date": datetime.date(2026, 3, 1), "branch_key": "SCVK_HE", "status": "exceeded", "exceedance": 2.5},
+            {"report_date": datetime.date(2026, 3, 2), "branch_key": "SCVK_HE", "status": "within_limit", "exceedance": 0},
+        ]),
+    )
 
     report = report_module.build_monthly_vodomery_branch_report(
         reference_date=datetime.date(2026, 4, 10),
@@ -122,6 +131,9 @@ def test_build_monthly_vodomery_branch_report_aggregates_daily_payloads(monkeypa
     assert "Bilance po větvích" in html
     assert "Pokrytí vůči SČVK" in html
     assert "Období reportu:</strong> 01.03.2026 - 02.03.2026" in html
+    assert "Překročení denních limitů SČVK" in html
+    assert "01.03.: <strong>+2.500 m³</strong>" in html
+    assert "Nejvyšší překročení" in html
     assert "HECHT" in html
     assert "SČVK vodoměr (SCVK_HE)" in html
     assert "Noční odběr" in html
@@ -132,6 +144,8 @@ def test_build_monthly_vodomery_branch_report_aggregates_daily_payloads(monkeypa
     assert "Odchylky" in html
     assert "Na 1 vodoměr / den" in html
     assert "Na 1 vodoměr / hodinu" in html
+    assert html.index("<div class='branch-deviation-inline'>") < html.index("<div class='branch-chart-wrap'>")
+    assert "<div class='branch-deviation-wrap'>" not in html
     assert "Počáteční stav" in html
     assert "Konečný stav" in html
     assert "100.000 m³" in html

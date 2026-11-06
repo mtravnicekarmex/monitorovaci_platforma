@@ -28,6 +28,7 @@ from moduly.mereni.vodomery.reporting.daily_branch_report import (
     _safe_ratio_percent,
     _sum_night_consumption,
 )
+from moduly.mereni.vodomery.reporting.daily_limit_summary import load_period_limit_summaries
 from moduly.mereni.vodomery.reporting.monthly_branch_report import (
     BranchMonthlyReportSection as BranchWeeklyReportSection,
     _build_pdf_header_template as _build_monthly_pdf_header_template,
@@ -297,6 +298,10 @@ def build_weekly_vodomery_branch_report(
                 }
             )
 
+    limit_summaries = load_period_limit_summaries(
+        period.period_start.date(), period.period_end.date(),
+        tuple(item.key for item in BRANCH_DASHBOARD_CONFIGS),
+    )
     sections: list[BranchWeeklyReportSection] = []
     for config_item in BRANCH_DASHBOARD_CONFIGS:
         accumulator = accumulators[config_item.key]
@@ -361,6 +366,7 @@ def build_weekly_vodomery_branch_report(
                     accumulator["billing_night_consumption"],
                     expected_total,
                 ),
+                limit_summary=limit_summaries[config_item.key],
             )
         )
 

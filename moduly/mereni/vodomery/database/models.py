@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, declared_attr
-from sqlalchemy import String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Identity, Numeric, DateTime, func, Index, \
+from sqlalchemy import Date, String, ForeignKey, Text, Float, Boolean, BigInteger, Integer, Identity, Numeric, DateTime, func, Index, \
     UniqueConstraint, text, CheckConstraint
 from typing import List
 
@@ -8,6 +9,33 @@ from typing import List
 
 class Base(DeclarativeBase):
     pass
+
+
+class VodomeryDailyLimitEvaluation(Base):
+    __tablename__ = "vodomery_daily_limit_evaluations"
+    __table_args__ = (
+        CheckConstraint("status IN ('within_limit', 'exceeded', 'unevaluable')", name="vodomery_daily_limit_status_check"),
+        CheckConstraint("daily_limit IS NULL OR daily_limit >= 0", name="vodomery_daily_limit_nonnegative_check"),
+        CheckConstraint("scvk_consumption IS NULL OR scvk_consumption >= 0", name="vodomery_daily_scvk_nonnegative_check"),
+        CheckConstraint(
+            "(status = 'unevaluable' AND exceedance IS NULL AND reason_code IS NOT NULL) OR "
+            "(status = 'within_limit' AND daily_limit IS NOT NULL AND scvk_consumption IS NOT NULL "
+            "AND exceedance = 0 AND scvk_consumption <= daily_limit AND reason_code IS NULL) OR "
+            "(status = 'exceeded' AND daily_limit IS NOT NULL AND scvk_consumption IS NOT NULL "
+            "AND exceedance = scvk_consumption - daily_limit AND exceedance > 0 AND reason_code IS NULL)",
+            name="vodomery_daily_limit_result_check",
+        ),
+        {"schema": "monitoring"},
+    )
+
+    report_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    branch_key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    daily_limit: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    scvk_consumption: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    exceedance: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    reason_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class VodomeryIdentifikace(Base):

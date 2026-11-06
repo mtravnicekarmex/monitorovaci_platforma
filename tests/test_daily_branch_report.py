@@ -1,5 +1,6 @@
 import datetime
 import sys
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -137,7 +138,7 @@ def test_build_daily_branch_report_computes_branch_metrics(monkeypatch):
     branch = report.branches[0]
     assert branch.title == "HECHT"
     assert branch.billing_total == 11.0
-    assert branch.remaining_to_limit == 8.0
+    assert branch.remaining_to_limit == 9.0
     assert branch.difference_vs_billing == 1.0
     assert branch.actual_vs_billing_percent == 109.1
     assert branch.billing_row is not None
@@ -173,6 +174,8 @@ def test_build_daily_branch_report_computes_branch_metrics(monkeypatch):
     assert "SČVK vodoměr (SCVK_HE)" in html
     assert "Noční odběr" in html
     assert "Do limitu SČVK" in html
+    assert "<div class='branch-meta'>Fakturační vodoměr: <strong>SCVK_HE</strong></div><div class='branch-meta'>Denní limiít: <strong>20.000 m³</strong></div>" in html
+    assert "<div class='metric-value'>9.000 m³</div>" in html
     assert "SPOTŘEBA SČVK" in html
     assert "-14%" in html
     assert "Odchylka +9.1 %" in html
@@ -394,6 +397,8 @@ def test_render_daily_branch_report_pdf_uses_repeating_header(monkeypatch):
 
 def test_send_daily_vodomery_branch_report_sends_pdf_attachment(monkeypatch):
     sent_messages = []
+    rendered_html = []
+    steps = []
     report = report_module.DailyBranchReport(
         generated_at=datetime.datetime(2026, 4, 16, 6, 0, 0),
         target_date=datetime.date(2026, 4, 15),
@@ -417,8 +422,21 @@ def test_send_daily_vodomery_branch_report_sends_pdf_attachment(monkeypatch):
     )
 
     monkeypatch.setattr(report_module, "build_daily_branch_report", lambda **kwargs: report)
-    monkeypatch.setattr(report_module, "render_daily_branch_report_pdf", lambda current_report: b"%PDF-1.4")
-    monkeypatch.setattr(report_module, "send_email_outlook", lambda **kwargs: sent_messages.append(kwargs))
+    def fake_evaluate(day, branches):
+        steps.append("evaluate_and_store")
+        return {"SCVK_HE": report_module.DailyLimitEvaluation(
+            day, "SCVK_HE", "unevaluable", Decimal("20.000"), None, None, "incomplete_scvk_measurement"
+        )}
+    monkeypatch.setattr(report_module, "evaluate_and_store_daily_limits", fake_evaluate)
+    def fake_render(current_report):
+        steps.append("render")
+        rendered_html.append(report_module.build_daily_branch_report_html(current_report))
+        return b"%PDF-1.4"
+    monkeypatch.setattr(report_module, "render_daily_branch_report_pdf", fake_render)
+    def fake_send(**kwargs):
+        steps.append("send")
+        sent_messages.append(kwargs)
+    monkeypatch.setattr(report_module, "send_email_outlook", fake_send)
     monkeypatch.setattr(report_module, "_load_recipients", lambda: ("branch@armex.cz",))
     monkeypatch.setattr(report_module, "_resolve_sender_alias", lambda: "Monitoring")
 
@@ -434,6 +452,9 @@ def test_send_daily_vodomery_branch_report_sends_pdf_attachment(monkeypatch):
         "pdf_size_bytes": 8,
     }
     assert len(sent_messages) == 1
+    assert steps == ["evaluate_and_store", "render", "send"]
+    assert "Poznámka: Překročení denního limitu nelze vyhodnotit" in rendered_html[0]
+    assert "Nelze vyhodnotit" in rendered_html[0]
     assert sent_messages[0]["email_receiver"] == "branch@armex.cz"
     assert sent_messages[0]["subject"] == "Vodomery | denni report fakturacnich vodomeru | 15.04.2026"
     assert sent_messages[0]["sender_alias"] == "Monitoring"

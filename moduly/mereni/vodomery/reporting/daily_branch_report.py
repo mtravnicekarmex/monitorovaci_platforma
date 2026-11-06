@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from html import escape
 from io import StringIO
@@ -20,6 +20,8 @@ from moduly.mereni.vodomery.reporting._email_config import (
     load_report_recipients,
     sanitize_sender_alias,
 )
+from moduly.mereni.vodomery.reporting.daily_limit_evaluation import DailyLimitEvaluation
+from moduly.mereni.vodomery.reporting.daily_limit_store import evaluate_and_store_daily_limits
 from services.api.services.dashboard_auth import DashboardUserContext
 from services.api.services.vodomery import load_branch_day_overview
 
@@ -75,6 +77,7 @@ class BranchDailyReportSection:
     device_rows: tuple[BranchDeviceReportRow, ...]
     chart_svg: str
     billing_row: BranchDeviceReportRow | None = None
+    limit_evaluation: DailyLimitEvaluation | None = None
 
 
 @dataclass(frozen=True)
@@ -434,6 +437,7 @@ def _build_report_balance_section_html(
     title: str,
     meta_label: str,
     meta_value: str,
+    extra_html: str = "",
 ) -> str:
     total_actual = _sum_email_volume_column(tuple(getattr(branch, "actual_total", None) for branch in branches))
     total_billing = _sum_email_volume_column(tuple(getattr(branch, "billing_total", None) for branch in branches))
@@ -508,6 +512,7 @@ def _build_report_balance_section_html(
         f"<tbody>{''.join(rows_html)}{total_row_html}</tbody>"
         "</table>"
         "</div>"
+        f"{extra_html}"
         "</section>"
     )
 
@@ -749,7 +754,10 @@ def build_daily_branch_report(
             else round(float(expected_total_raw), 3)
         )
         daily_limit = branch.get("daily_limit")
-        remaining_to_limit = None if daily_limit is None else round(float(daily_limit) - actual_total, 3)
+        remaining_to_limit = (
+            None if daily_limit is None or billing_total is None
+            else round(float(daily_limit) - billing_total, 3)
+        )
         difference_vs_billing = None if billing_total is None else round(actual_total - billing_total, 3)
         actual_vs_billing_percent = _safe_ratio_percent(actual_total, billing_total)
         last_actual_timestamp = branch.get("last_actual_timestamp")
@@ -886,12 +894,22 @@ def _build_branch_section_html(section: BranchDailyReportSection, *, is_first: b
         else f"{_format_volume(section.actual_total)} vs. -"
     )
     limit_value, limit_exceeded = _format_limit_remaining(section.remaining_to_limit)
+    limit_note = ""
+    if section.limit_evaluation is not None and section.limit_evaluation.status == "unevaluable":
+        limit_value, limit_exceeded = "Nelze vyhodnotit", False
+        reason = (
+            "není stanoven denní limit"
+            if section.limit_evaluation.reason_code == "missing_limit"
+            else "chybí úplné platné měření SČVK za tento den"
+        )
+        limit_note = f"<div class='branch-meta'>Poznámka: Překročení denního limitu nelze vyhodnotit – {reason}.</div>"
     section_class = "branch-section branch-section-first" if is_first else "branch-section"
     return (
         f"<section class='{section_class}'>"
         "<div class='branch-header'>"
         f"<div class='branch-title-block'><div class='branch-eyebrow'>Větev</div><h2>{escape(section.title)}</h2>"
-        f"<div class='branch-meta'>Fakturační vodoměr: <strong>{escape(section.billing_ident)}</strong></div></div>"
+        f"<div class='branch-meta'>Fakturační vodoměr: <strong>{escape(section.billing_ident)}</strong></div>"
+        f"<div class='branch-meta'>Denní limiít: <strong>{escape(_format_volume(section.daily_limit))}</strong></div></div>"
         f"<div class='branch-summary-card'>{_build_metric_card_html('Součet spotřeby vs. fakturační vodoměr', main_value, main_detail, primary=True)}</div>"
         "</div>"
         "<div class='metric-grid'>"
@@ -900,6 +918,7 @@ def _build_branch_section_html(section: BranchDailyReportSection, *, is_first: b
         f"{_build_metric_card_html('Součet spotřeby', _format_volume(section.actual_total))}"
         f"{_build_metric_card_html('SPOTŘEBA SČVK', _format_volume(section.billing_total))}"
         "</div>"
+        f"{limit_note}"
         "<div class='branch-chart-wrap'>"
         f"{section.chart_svg}"
         "</div>"
@@ -1446,6 +1465,37 @@ def send_daily_vodomery_branch_report(
             "skip_reason": "no_sendable_recipients",
         }
     report = build_daily_branch_report(target_date=resolved_target_date)
+    evaluations = evaluate_and_store_daily_limits(
+        report.target_date,
+        tuple((branch.key, branch.billing_ident, branch.daily_limit) for branch in report.branches),
+    )
+    report = replace(report, branches=tuple(
+        replace(
+            branch,
+            limit_evaluation=evaluations[branch.key],
+            remaining_to_limit=(
+                None if evaluations[branch.key].scvk_consumption is None
+                else float(evaluations[branch.key].daily_limit - evaluations[branch.key].scvk_consumption)
+            ),
+            billing_total=(
+                branch.billing_total if evaluations[branch.key].scvk_consumption is None
+                else float(evaluations[branch.key].scvk_consumption)
+            ),
+            difference_vs_billing=(
+                branch.difference_vs_billing if evaluations[branch.key].scvk_consumption is None
+                else round(branch.actual_total - float(evaluations[branch.key].scvk_consumption), 3)
+            ),
+            actual_vs_billing_percent=(
+                branch.actual_vs_billing_percent if evaluations[branch.key].scvk_consumption is None
+                else _safe_ratio_percent(branch.actual_total, evaluations[branch.key].scvk_consumption)
+            ),
+            billing_row=(
+                branch.billing_row if branch.billing_row is None or evaluations[branch.key].scvk_consumption is None
+                else replace(branch.billing_row, spotreba=float(evaluations[branch.key].scvk_consumption))
+            ),
+        )
+        for branch in report.branches
+    ))
     pdf_bytes = render_daily_branch_report_pdf(report)
     pdf_filename = _build_report_pdf_filename(report)
     subject = _build_report_subject(report)

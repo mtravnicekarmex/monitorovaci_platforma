@@ -6954,3 +6954,157 @@ Evidence and consequences:
   unrelated node columns. The rehearsal took about 15 seconds. A node edit
   that leaves a pipe endpoint without a valid nearby node will fail rather
   than retain stale pipe assignments.
+
+## DEC-233: Evaluate water branch daily-limit exceedances by complete SČVK day
+
+Date: 2026-11-05
+
+Status: Implemented in source and database
+
+Decision:
+
+- Evaluate each branch separately for each Europe/Prague calendar day using
+  the billing SČVK meter's daily consumption and that branch's daily limit.
+- At three-decimal m³ precision, a positive `SČVK consumption - daily limit`
+  is an exceedance of that amount. Equality is within the limit.
+- Missing limit or incomplete SČVK measurement makes the day unevaluable.
+  A valid zero consumption is distinct from missing data. Only fully
+  evaluated days may count as within-limit or exceeded.
+- Re-evaluate the day when its daily report is rebuilt so corrected
+  measurements can update the result. Daily limits are not changed
+  retroactively.
+
+Implementation consequence:
+
+- Billing interval coverage must establish completeness; a zero-filled sum
+  or last reading timestamp alone does not. Europe/Prague daylight-saving
+  changes mean a fixed interval count cannot define every complete day.
+- The user approved this rule on 2026-11-05. The database design and report
+  integration were reviewed and implemented in subsequent steps.
+
+## DEC-234: Store one daily water-limit evaluation per branch and day
+
+Date: 2026-11-05
+
+Status: Applied to PostgreSQL and ORM
+
+Decision:
+
+- Store one row in `monitoring.vodomery_daily_limit_evaluations` per
+  `(report_date, branch_key)`, including within-limit, exceeded, and
+  unevaluable days. The composite primary key prevents duplicates.
+- Store the evaluated limit, SČVK consumption, exceedance, a short reason
+  code for unevaluable days, and the evaluation timestamp. PostgreSQL
+  `numeric(12,3)` and check constraints keep the result internally consistent.
+- Rebuilding a daily report updates its existing row. Weekly and monthly
+  reports read these rows.
+
+Implementation consequence:
+
+- `scripts/database/create_vodomery_daily_limit_evaluations.py` provides a
+  read-only preflight and a separately confirmed apply mode. The user
+  approved the schema and then its creation on 2026-11-05. A fresh full
+  PGDATABASE backup returned `dual_verified` with two matching copies before
+  the guarded apply. The apply returned `created`; a new read-only connection
+  verified the expected table, columns, primary key, and checks.
+
+## DEC-235: Send daily water report when limit evaluation is unavailable
+
+Date: 2026-11-05
+
+Status: Implemented in source; next scheduled delivery not yet observed
+
+Decision:
+
+- The daily water report evaluates each branch's SČVK intervals and upserts
+  one result per branch and day before rendering and sending. Repeated runs
+  update the same keys rather than adding duplicate rows.
+- Missing or incomplete SČVK measurement yields an `unevaluable` row and a
+  visible note in the PDF. This condition does not suppress email delivery.
+- A database write failure remains a separate operational error; it does
+  not silently produce an email whose evaluation was not recorded.
+
+Evidence and consequence:
+
+- A read-only sample for 2026-11-04 evaluated all four configured branches:
+  three within limit and one exceeded. No report email or evaluation-row
+  write was triggered by that sample.
+
+## DEC-236: Backfill water daily-limit evaluations from 2026-01-01
+
+Date: 2026-11-05
+
+Status: Applied to PostgreSQL through 2026-11-04
+
+Decision:
+
+- Use the same SČVK daily evaluator for historical rows and runtime reports.
+  The file-only operator command previews counts before an explicitly
+  confirmed upsert, never sends email, and can safely rerun a date range.
+- After a successful one-day test write for 2026-11-04, backfill all four
+  configured branches from 2026-01-01 through 2026-11-04 inclusive. Continue
+  subsequent days through daily report execution so a future full-year report
+  can include the entire 2026 calendar year.
+
+Evidence and consequence:
+
+- A fresh full PGDATABASE backup returned `dual_verified` with two copies
+  before the test write. The test wrote four rows, matching its read-only
+  preview. The full preview and apply both counted 1,232 evaluations across
+  308 days: 98 exceeded, 1,121 within limit, and 13 unevaluable.
+- Independent read-only SQL found 1,232 stored rows, zero missing date/branch
+  combinations, and zero unevaluable rows without a reason code. No email
+  was sent by the backfill.
+
+## DEC-237: Show daily water-limit exceedances in weekly and monthly PDFs
+
+Date: 2026-11-05
+
+Status: Implemented in source; scheduled deliveries not yet observed
+
+Decision:
+
+- Both periodic branch reports read recorded daily evaluations from
+  `monitoring.vodomery_daily_limit_evaluations` for their exact date range.
+- The opening balance page shows each branch's exceeded-day count, total
+  excess, largest excess with date, and unevaluable-day count. Each branch
+  section lists every exceeded date and amount. Missing records count as
+  unevaluable and are distinguished from stored unevaluable results.
+- The weekly PDF uses the same visual template as the monthly PDF, so the
+  summary and detail carry the same definitions across both reports.
+
+Evidence and consequence:
+
+- The focused daily/weekly/monthly and evaluator/schema/summary tests passed
+  (23 tests). An October 2026 PDF was rendered without email delivery; its
+  HTML preview showed the overview and compact branch details. The preview
+  image was removed after inspection.
+- On 2026-11-05, the closed-week and October 2026 PDFs were independently
+  checked against stored status counts and rendered as valid PDFs. One
+  explicitly requested `[TEST]` email for each report was sent to the single
+  configured daily-billing-summary test recipient; no address was logged.
+
+## DEC-238: Keep periodic water-report deviation values with branch headings
+
+Date: 2026-11-05
+
+Status: Implemented in source; corrected PDFs inspected and test emails sent
+
+Decision:
+
+- Show the two per-meter deviation values in the available left side of each
+  branch heading instead of a separate card after the device table.
+- Retain the same values and labels while preventing the trailing card from
+  becoming an orphan on a new PDF page.
+
+Evidence and consequence:
+
+- The user-supplied October weekly and monthly PDFs each had six pages; the
+  fifth page contained only the detached deviation card and overlapped the
+  repeating PDF header. Regenerated PDFs for the same periods have five
+  pages each. All branch pages and the formerly broken transitions were
+  visually inspected. Focused weekly/monthly tests passed (seven tests).
+- The revised PDFs were not emailed during this layout correction.
+- Later on 2026-11-05, both corrected five-page PDFs were regenerated and
+  sent as `[TEST] OPRAVENE PDF` emails to the single configured
+  daily-billing-summary recipient. The recipient address was not logged.

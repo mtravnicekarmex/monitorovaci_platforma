@@ -22,6 +22,47 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-11-05 - Daily water-limit evaluation table created
+
+- The approved per-branch, per-Europe/Prague-day rule compares complete SČVK
+  billing-meter consumption with the branch daily limit. Missing or incomplete
+  data remains unevaluable; see DEC-233.
+- `monitoring.vodomery_daily_limit_evaluations` was created with one row per
+  `(report_date, branch_key)`, numeric values, status/reason fields, and
+  consistency checks. A fresh full PGDATABASE backup returned `dual_verified`
+  with two copies before apply; a fresh read-only schema check passed after.
+  A pure `reporting/daily_limit_evaluation.py` evaluator checks exact UTC
+  coverage of each Prague day, including 23/25-hour days, and computes the
+  approved statuses and three-decimal m³ excess. Item 4 source now reads SČVK
+  intervals and atomically upserts results before sending the daily report.
+  An unevaluable day produces a visible PDF note and does not suppress send.
+  A read-only 2026-11-04 sample evaluated all four branches (three within
+  limit, one exceeded); it did not write evaluation rows or send email.
+- The approved one-day test write and historical backfill then populated
+  2026-01-01 through 2026-11-04: 1,232 rows for 308 days and four branches
+  (98 exceeded, 1,121 within limit, 13 unevaluable). A fresh dual-verified
+  PGDATABASE backup preceded the writes. Independent read-only verification
+  found zero missing date/branch combinations and zero unevaluable rows
+  without a reason. No backfill email was sent. The weekly/monthly PDFs now
+  read the recorded results, show a four-branch overview and per-branch date
+  details, and distinguish missing rows from evaluated days. An October PDF
+  rendered in memory and an HTML screenshot review showed the overview and
+  branch details. Focused tests: 23 passed. On 2026-11-05, test PDFs for
+  2026-10-26 through 2026-11-01 and 2026-10-01 through 2026-10-31 matched
+  stored status counts and were sent as two `[TEST]` emails to one configured
+  recipient, without printing the address. The weekly period had one
+  exceeded day; October had 13 exceeded and four unevaluable branch-days.
+  Later full-year report scope remains separate; see DEC-236/237.
+- The user-supplied test PDFs exposed a detached deviation card on an almost
+  empty sixth page, overlapping the repeating header. Moving the two
+  deviation values into each branch heading kept the values visible and
+  reduced both regenerated PDFs to five pages. The formerly broken pages
+  were visually checked, seven focused tests passed, and no corrected PDF
+  was emailed during the layout fix; see DEC-238.
+- Later on 2026-11-05, the corrected weekly and October monthly PDFs were
+  regenerated, each verified as five pages, and resent as two marked test
+  emails to the one configured recipient. No recipient address was printed.
+
 ### 2026-10-21 - Revision map includes HROMOSVODY and fire doors
 
 - Added `evidence."v_HROMOSVODY"` and `evidence."v_POŽÁRNÍ ROLETY"` to

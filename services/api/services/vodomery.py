@@ -23,6 +23,9 @@ from moduly.mereni.vodomery.SCVK.historie_vetve import (
     ziskej_vetev_grobar,
 )
 from moduly.mereni.vodomery.database.expected_zero import get_expected_zero_device_set
+from moduly.mereni.vodomery.branch_meter_check import (
+    REPORT_READINGS, check_report_readings, report_allocation_segments,
+)
 from moduly.mereni.vodomery.database.model_validation import get_active_vodomery_model_version
 from moduly.mereni.vodomery.database.models import (
     Mereni_vodomery,
@@ -541,6 +544,7 @@ def _allocate_interval_values_to_segments(
     *,
     segments: Iterable[tuple[datetime, datetime]],
     value_column: str,
+    use_report_utc: bool = False,
 ) -> pd.DataFrame:
     output_columns = ["identifikace", "segment_start", "segment_end", "display_bucket", value_column]
     if df.empty:
@@ -555,21 +559,24 @@ def _allocate_interval_values_to_segments(
         return pd.DataFrame(columns=output_columns)
 
     rows: list[dict[str, object]] = []
-    segment_list = tuple(segments)
+    segment_list = (
+        tuple(report_allocation_segments(segments)) if use_report_utc
+        else tuple((start, end, start, end) for start, end in segments)
+    )
     for source_row in prepared.itertuples(index=False):
         interval_minutes = float(getattr(source_row, "interval_minutes"))
         if interval_minutes <= 0:
             continue
-        interval_end = pd.Timestamp(getattr(source_row, "date")).to_pydatetime()
+        interval_end = pd.Timestamp(source_row.time_utc if use_report_utc else source_row.date).to_pydatetime()
         interval_start = interval_end - timedelta(minutes=interval_minutes)
         interval_seconds = (interval_end - interval_start).total_seconds()
         if interval_seconds <= 0:
             continue
 
         value = float(getattr(source_row, value_column))
-        for segment_start, segment_end in segment_list:
-            overlap_start = max(interval_start, segment_start)
-            overlap_end = min(interval_end, segment_end)
+        for start, end, segment_start, segment_end in segment_list:
+            overlap_start = max(interval_start, start)
+            overlap_end = min(interval_end, end)
             overlap_seconds = (overlap_end - overlap_start).total_seconds()
             if overlap_seconds <= 0:
                 continue
@@ -627,6 +634,7 @@ def _sum_allocated_by_identifier_bucket(
     allocated_df: pd.DataFrame,
     *,
     value_column: str,
+    preserve_total: bool = False,
 ) -> dict[tuple[str, pd.Timestamp], float]:
     if allocated_df.empty:
         return {}
@@ -634,6 +642,11 @@ def _sum_allocated_by_identifier_bucket(
         allocated_df.groupby(["identifikace", "display_bucket"], as_index=False)
         .agg(**{value_column: (value_column, "sum")})
     )
+    if preserve_total:
+        # Carry fractions of a litre across display buckets so their rounded
+        # values still sum to the measured volume for this meter.
+        cumulative = bucket_values.groupby("identifikace")[value_column].cumsum().round(3)
+        bucket_values[value_column] = cumulative - cumulative.groupby(bucket_values["identifikace"]).shift(fill_value=0)
     return {
         (str(row.identifikace), pd.Timestamp(row.display_bucket)): round(float(getattr(row, value_column)), 3)
         for row in bucket_values.itertuples(index=False)
@@ -1738,6 +1751,7 @@ def load_branch_day_overview(
     user_context: DashboardUserContext,
     *,
     target_date: date,
+    check_report_states: bool = False,
 ) -> list[dict[str, object]]:
     require_section_access(user_context, "vodomery")
 
@@ -1820,9 +1834,8 @@ def load_branch_day_overview(
             if not user_context.is_admin and not required_devices.issubset(allowed_set):
                 continue
 
-            measurement_identifiers = tuple(
-                dict.fromkeys((*active_devices, config_item.billing_ident, *comparison_meter_idents))
-            )
+            overview_devices = () if check_report_states else active_devices
+            measurement_identifiers = tuple(dict.fromkeys((*overview_devices, config_item.billing_ident, *comparison_meter_idents)))
             measurement_rows = (
                 conn.execute(
                     measurement_statement,
@@ -1855,6 +1868,20 @@ def load_branch_day_overview(
                 if not measurements_df.empty
                 else pd.DataFrame()
             )
+            report_checks = {}
+            if check_report_states and active_devices:
+                report_rows = conn.execute(REPORT_READINGS, {
+                    "identifiers": list(active_devices),
+                    "context_start": day_start_utc - timedelta(hours=25),
+                    "day_end": day_end_utc,
+                    "context_end": day_end_utc + timedelta(days=1),
+                })
+                frame = pd.DataFrame(report_rows.all(), columns=report_rows.keys())
+                if not frame.empty:
+                    frame["date"] = pd.to_datetime(frame["date"], utc=True)
+                active_measurements_df, report_checks = check_report_readings(
+                    _prepare_branch_measurements(frame), effective_segments, day_start_utc, day_end_utc,
+                )
             last_actual_timestamp = None if active_measurements_df.empty else pd.to_datetime(active_measurements_df["date"]).max()
             billing_measurements_df = (
                 measurements_df.loc[measurements_df["identifikace"] == config_item.billing_ident].copy()
@@ -1918,6 +1945,7 @@ def load_branch_day_overview(
                 active_measurements_df,
                 segments=atomic_segments,
                 value_column="spotreba",
+                use_report_utc=check_report_states,
             )
             if not allocated_actual_df.empty:
                 allocated_actual_df = allocated_actual_df.loc[
@@ -1930,6 +1958,7 @@ def load_branch_day_overview(
             actual_bucket_lookup = _sum_allocated_by_identifier_bucket(
                 allocated_actual_df,
                 value_column="spotreba",
+                preserve_total=check_report_states,
             )
 
             allocated_billing_df = _allocate_interval_values_to_segments(
@@ -2265,12 +2294,19 @@ def load_branch_day_overview(
                     3,
                 )
 
+            state_fields = {
+                identifier: {"start_value": start, "end_value": end}
+                for identifier, (start, end) in device_state_lookup.items()
+            }
+            missing_states = {"start_value": None, "end_value": None}
+            if check_report_states:
+                state_fields = report_checks
+                missing_states.update(state_delta=None, check_note="")
             device_consumption_df = pd.DataFrame(
                 (
                     {
                         "identifikace": identifier,
-                        "start_value": device_state_lookup.get(identifier, (None, None))[0],
-                        "end_value": device_state_lookup.get(identifier, (None, None))[1],
+                        **state_fields.get(identifier, missing_states),
                         "spotreba": round(float(device_actual_totals.get(identifier, 0.0)), 3),
                         "ocekavana_spotreba": (
                             None

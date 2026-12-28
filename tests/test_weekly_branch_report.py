@@ -35,7 +35,7 @@ def test_build_weekly_vodomery_branch_report_aggregates_daily_payloads(monkeypat
                 ],
                 "device_consumption_rows": [
                     {"identifikace": "A_V1", "start_value": 100.0, "end_value": 109.0, "spotreba": 9.0, "ocekavana_spotreba": 8.0},
-                    {"identifikace": "B_V1", "start_value": 200.0, "end_value": 203.0, "spotreba": 3.0, "ocekavana_spotreba": 6.0},
+                    {"identifikace": "B_V1", "start_value": 200.0, "end_value": 202.0, "spotreba": 3.0, "ocekavana_spotreba": 6.0},
                 ],
                 "device_hourly_rows": [
                     {"date": datetime.datetime(2026, 3, 30, 0, 0, 0), "identifikace": "A_V1", "spotreba": 5.0},
@@ -82,11 +82,11 @@ def test_build_weekly_vodomery_branch_report_aggregates_daily_payloads(monkeypat
             SimpleNamespace(key="SCVK_GR", title="GROBÁR", billing_ident="SCVK_GR", daily_limit=7.0),
         ),
     )
-    monkeypatch.setattr(
-        report_module,
-        "load_branch_day_overview",
-        lambda user_context, *, target_date: payload_by_date.get(target_date, []),
-    )
+    def checked_overview(user_context, *, target_date, check_report_states):
+        assert check_report_states is True
+        return payload_by_date.get(target_date, [])
+
+    monkeypatch.setattr(report_module, "load_branch_day_overview", checked_overview)
     monkeypatch.setattr(
         report_module,
         "load_period_limit_summaries",
@@ -134,6 +134,8 @@ def test_build_weekly_vodomery_branch_report_aggregates_daily_payloads(monkeypat
     assert "<svg" in hecht.chart_svg
 
     html = report_module.build_weekly_vodomery_branch_report_html(report)
+    assert "Rozdíl stavů činí 2.000 m³" in html
+    assert not hecht.device_rows[0].check_note
     header_template = report_module._build_pdf_header_template(report)
     assert "Týdenní report fakturačních vodoměrů" in html
     assert "Celková bilance větví" in html

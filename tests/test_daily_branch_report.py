@@ -422,8 +422,9 @@ def test_send_daily_vodomery_branch_report_sends_pdf_attachment(monkeypatch):
     )
 
     monkeypatch.setattr(report_module, "build_daily_branch_report", lambda **kwargs: report)
-    def fake_evaluate(day, branches):
+    def fake_evaluate(day, branches, *, areal_prediction_by_branch):
         steps.append("evaluate_and_store")
+        assert areal_prediction_by_branch == {"SCVK_HE": (14.0, 12.0)}
         return {"SCVK_HE": report_module.DailyLimitEvaluation(
             day, "SCVK_HE", "unevaluable", Decimal("20.000"), None, None, "incomplete_scvk_measurement"
         )}

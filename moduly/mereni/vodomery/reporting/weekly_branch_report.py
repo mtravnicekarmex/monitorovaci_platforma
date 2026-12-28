@@ -29,6 +29,7 @@ from moduly.mereni.vodomery.reporting.daily_branch_report import (
     _sum_night_consumption,
 )
 from moduly.mereni.vodomery.reporting.daily_limit_summary import load_period_limit_summaries
+from moduly.mereni.vodomery.branch_meter_check import accumulate_period_check
 from moduly.mereni.vodomery.reporting.monthly_branch_report import (
     BranchMonthlyReportSection as BranchWeeklyReportSection,
     _build_pdf_header_template as _build_monthly_pdf_header_template,
@@ -147,7 +148,7 @@ def build_weekly_vodomery_branch_report(
     for target_date in period_dates:
         branch_payload_by_key = {
             str(branch_payload["key"]): branch_payload
-            for branch_payload in load_branch_day_overview(admin_context, target_date=target_date)
+            for branch_payload in load_branch_day_overview(admin_context, target_date=target_date, check_report_states=True)
         }
         for config_item in BRANCH_DASHBOARD_CONFIGS:
             accumulator = accumulators[config_item.key]
@@ -256,6 +257,7 @@ def build_weekly_vodomery_branch_report(
                     },
                 )
                 start_value_raw = row.get("start_value")
+                accumulate_period_check(device_stats, row, target_date)
                 end_value_raw = row.get("end_value")
                 if start_value_raw is not None:
                     try:

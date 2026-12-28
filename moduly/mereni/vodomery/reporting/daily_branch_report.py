@@ -22,6 +22,7 @@ from moduly.mereni.vodomery.reporting._email_config import (
 )
 from moduly.mereni.vodomery.reporting.daily_limit_evaluation import DailyLimitEvaluation
 from moduly.mereni.vodomery.reporting.daily_limit_store import evaluate_and_store_daily_limits
+from moduly.mereni.vodomery.branch_meter_check import consumption_check_note
 from services.api.services.dashboard_auth import DashboardUserContext
 from services.api.services.vodomery import load_branch_day_overview
 
@@ -59,6 +60,7 @@ class BranchDeviceReportRow:
     spotreba_ku_ocekavani_procent: float | None
     color_hex: str
     is_billing_meter: bool = False
+    check_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -293,6 +295,13 @@ def _prepare_branch_device_rows(device_consumption_df: pd.DataFrame) -> tuple[Br
         end_value = None if not hasattr(row, "end_value") or pd.isna(row.end_value) else round(float(row.end_value), 3)
         expected_value = None if pd.isna(row.ocekavana_spotreba) else round(float(row.ocekavana_spotreba), 3)
         night_consumption = None if pd.isna(row.nocni_spotreba) else round(float(row.nocni_spotreba), 3)
+        check_note = getattr(row, "check_note", "")
+        check_note = "" if pd.isna(check_note) else check_note
+        state_delta = getattr(row, "state_delta", None)
+        if not hasattr(row, "state_delta") and start_value is not None and end_value is not None:
+            state_delta = end_value - start_value
+        if not check_note or pd.notna(state_delta):
+            check_note = " ".join(filter(None, (check_note, consumption_check_note(row.spotreba, state_delta))))
         prepared_rows.append(
             BranchDeviceReportRow(
                 identifikace=str(row.identifikace),
@@ -304,6 +313,7 @@ def _prepare_branch_device_rows(device_consumption_df: pd.DataFrame) -> tuple[Br
                 ocekavana_spotreba=expected_value,
                 spotreba_ku_ocekavani_procent=_safe_ratio_percent(row.spotreba, expected_value),
                 color_hex=PALETTE[index % len(PALETTE)],
+                check_note=check_note,
             )
         )
     return tuple(prepared_rows)
@@ -546,7 +556,7 @@ def _build_branch_chart_svg(
     if area_df.empty:
         return "<div class='chart-empty'>Ve zvolené větvi nejsou pro denní graf žádná skutečná data.</div>"
 
-    last_actual_hour = pd.Timestamp(last_actual_timestamp).floor("h")
+    last_actual_hour = min(pd.Timestamp(last_actual_timestamp).floor("h"), area_df["date"].max())
     area_df = area_df.loc[area_df["date"] <= last_actual_hour].copy()
     if area_df.empty:
         return "<div class='chart-empty'>Ve zvolené větvi nejsou pro denní graf žádná skutečná data.</div>"
@@ -720,6 +730,7 @@ def build_daily_branch_report(
     raw_branches = load_branch_day_overview(
         _build_scheduler_admin_context(),
         target_date=resolved_target_date,
+        check_report_states=True,
     )
 
     sections: list[BranchDailyReportSection] = []
@@ -829,9 +840,10 @@ def _build_device_table_row_html(row: BranchDeviceReportRow, *, extra_class: str
     if extra_class:
         row_classes.append(extra_class)
     row_class_attr = f" class='{' '.join(row_classes)}'" if row_classes else ""
+    note = f"<br><small>{escape(row.check_note)}</small>" if row.check_note else ""
     return (
         f"<tr{row_class_attr}>"
-        f"<td><span class='row-ident'><span class='row-swatch' style='background:{escape(row.color_hex)};'></span>{escape(row.identifikace)}</span></td>"
+        f"<td><span class='row-ident'><span class='row-swatch' style='background:{escape(row.color_hex)};'></span>{escape(row.identifikace)}</span>{note}</td>"
         f"<td class='numeric'>{escape(_format_volume(row.start_value))}</td>"
         f"<td class='numeric'>{escape(_format_volume(row.end_value))}</td>"
         f"<td class='numeric'>{escape(_format_volume(row.spotreba))}</td>"
@@ -1468,6 +1480,9 @@ def send_daily_vodomery_branch_report(
     evaluations = evaluate_and_store_daily_limits(
         report.target_date,
         tuple((branch.key, branch.billing_ident, branch.daily_limit) for branch in report.branches),
+        areal_prediction_by_branch={
+            branch.key: (branch.expected_total, branch.actual_total) for branch in report.branches
+        },
     )
     report = replace(report, branches=tuple(
         replace(

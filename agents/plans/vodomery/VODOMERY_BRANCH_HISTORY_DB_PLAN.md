@@ -6,6 +6,17 @@ Purpose: future plan for replacing the hand-maintained water branch membership
 history in `moduly/mereni/vodomery/SCVK/historie_vetve.py` with an auditable
 PostgreSQL source of truth in schema `monitoring`.
 
+## Deferred topology and aggregation work — 2026-11-13
+
+The user deferred the broader change to a dedicated future effort. Its scope
+includes time-valid upstream/downstream meter relationships, branch membership,
+and an independent inclusion-in-total rule. The present report already avoids
+double counting A_V1 and its downstream meters by including only A_V1. Preserve
+that behavior. Review the present database-backed consumers and refresh process
+before selecting a schema or changing data. Detailed context and open questions:
+`VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md`. The water alert agent continues
+with current branch history and reports unresolved membership explicitly.
+
 ## Implementation state on 2026-09-30
 
 The first database foundation now exists, but production consumers still read

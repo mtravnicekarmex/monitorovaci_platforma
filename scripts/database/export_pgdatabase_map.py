@@ -61,7 +61,7 @@ def safe_index_key(value: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--replace", action="store_true", help="replace the existing generated inventory")
+    parser.add_argument("--replace", action="store_true", help="refresh the PostgreSQL section of the inventory")
     args = parser.parse_args()
     if OUTPUT.exists() and not args.replace:
         raise FileExistsError(f"inventory already exists: {OUTPUT.relative_to(ROOT)}; use --replace")
@@ -339,8 +339,8 @@ def main() -> None:
         "Zdroj: přímý PostgreSQL katalog přes "
         "`scripts/database/export_pgdatabase_map.py`; žádné aplikací vytvářené "
         "objekty, migrace ani zápisy do databáze se nespouštěly.",
-        "Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` "
-        "po kontrole existujícího dokumentu.",
+        "Část PostgreSQL obnoví `python scripts/database/export_pgdatabase_map.py --replace`. "
+        "Část MSSQL obnoví `python scripts/database/export_mssqldatabase_map.py --replace-section`.",
         "",
         "## Souhrn",
         "",
@@ -493,6 +493,13 @@ def main() -> None:
                                             code(source) if source else "—", target_text, c["validated"],
                                             actions, code(digest(c["definition"]))))
                 table(lines, ("Název", "Typ", "Sloupce", "Odkazuje na", "Validováno", "Akce FK", "DDL SHA-256"), constraint_rows)
+                deferred = [c for c in constraints_by_relation[oid] if c["deferrable"]]
+                if deferred:
+                    lines.extend(("Odložitelná omezení:", ""))
+                    table(lines, ("Omezení", "Výchozí okamžik kontroly"), [
+                        (code(c["name"]), "konec transakce" if c["initially_deferred"] else "konec příkazu")
+                        for c in deferred
+                    ])
             if indexes_by_relation[oid]:
                 lines.extend(("Indexy:", ""))
                 table(lines, ("Název", "Metoda", "Klíče/výrazy", "UNIQUE", "PK", "Platný", "Predikát SHA-256"), [
@@ -572,7 +579,13 @@ def main() -> None:
                   "sekvenční hodnoty, obsah tabulek, externí MSSQL a samotné "
                   "soubory serveru nejsou součástí této mapy.", ""))
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text("\n".join(lines), encoding="utf-8")
+    document = "\n".join(lines)
+    if args.replace and OUTPUT.is_file():
+        existing = OUTPUT.read_text(encoding="utf-8")
+        _, marker, mssql_section = existing.partition("\n---\n\n# MSSQL: katalogový snímek")
+        if marker:
+            document = document.rstrip() + "\n" + marker + mssql_section
+    OUTPUT.write_text(document, encoding="utf-8")
     print(json.dumps({"output": str(OUTPUT.relative_to(ROOT)), "captured_at_utc": captured,
                       "counts": metadata, "markdown_lines": len(lines)}, ensure_ascii=False))
 

@@ -1,30 +1,30 @@
 # Mapa databáze PostgreSQL
 
-Databáze: `ARMEX`. Stav katalogu: `2026-10-20T13:19:13.244872+00:00` (UTC). PostgreSQL: `18.2`.
+Databáze: `ARMEX`. Stav katalogu: `2026-11-27T11:44:26.664577+00:00` (UTC). PostgreSQL: `18.2`.
 
 Tento dokument je čtecí inventář databázových objektů v jednom konzistentním snímku (`REPEATABLE READ`, `READ ONLY`). Zahrnuje aplikační schémata i objekty instalovaných rozšíření; systémové katalogy `pg_catalog`, `information_schema`, dočasná a TOAST schémata jsou mimo rozsah. Není to záloha ani důkaz obsahu dat či úplnosti práv.
 
 Pro ochranu provozních údajů nejsou uvedena těla funkcí, SQL pohledů, výrazy výchozích hodnot, podmínky CHECK/policy/indexů, možnosti zahraničních serverů ani hodnoty z `.env`. SQL definice mají zkrácený SHA-256 otisk; u funkcí jde o otisk katalogových polí zdroje/entrypointu, nikoli celé DDL. Úplné DDL a data patří do ověřované zálohy PGDATABASE.
 
 Zdroj: přímý PostgreSQL katalog přes `scripts/database/export_pgdatabase_map.py`; žádné aplikací vytvářené objekty, migrace ani zápisy do databáze se nespouštěly.
-Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` po kontrole existujícího dokumentu.
+Část PostgreSQL obnoví `python scripts/database/export_pgdatabase_map.py --replace`. Část MSSQL obnoví `python scripts/database/export_mssqldatabase_map.py --replace-section`.
 
 ## Souhrn
 
 | Objekt | Počet |
 | --- | --- |
 | schémata | 8 |
-| běžné tabulky | 115 |
+| běžné tabulky | 125 |
 | partitioned tabulky | 0 |
 | foreign tables | 5 |
-| views | 30 |
+| views | 34 |
 | materialized views | 0 |
-| sekvence | 104 |
-| sloupce | 2061 |
-| constraints | 1060 |
-| indexy | 326 |
-| triggery (uživatelské / interní) | 27 / 280 |
-| funkce/procedury/agregáty | 808 |
+| sekvence | 114 |
+| sloupce | 2210 |
+| constraints | 1163 |
+| indexy | 351 |
+| triggery (uživatelské / interní) | 98 / 432 |
+| funkce/procedury/agregáty | 826 |
 | typy/enum/domény | 7 |
 | RLS policies | 0 |
 | custom rules | 3 |
@@ -39,8 +39,8 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `dashboard` | `tra` | 2 | 0 | 0 | 0 | 0 | 0 |
 | `dbo` | `tra` | 6 | 0 | 2 | 0 | 3 | 0 |
-| `evidence` | `tra` | 40 | 0 | 20 | 0 | 45 | 28 |
-| `monitoring` | `tra` | 62 | 0 | 4 | 0 | 52 | 0 |
+| `evidence` | `tra` | 49 | 0 | 24 | 0 | 55 | 46 |
+| `monitoring` | `tra` | 63 | 0 | 4 | 0 | 52 | 0 |
 | `mssql` | `postadmin` | 0 | 5 | 0 | 0 | 0 | 4 |
 | `postgis` | `postadmin` | 1 | 0 | 2 | 0 | 0 | 776 |
 | `revize` | `tra` | 2 | 0 | 2 | 0 | 2 | 0 |
@@ -53,9 +53,9 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | `FK` | `monitoring` | `evidence` | 5 |
 | `view` | `evidence` | `monitoring` | 4 |
 | `view` | `evidence` | `mssql` | 4 |
-| `view` | `evidence` | `revize` | 14 |
+| `view` | `evidence` | `revize` | 15 |
 | `view` | `monitoring` | `mssql` | 1 |
-| `view` | `revize` | `evidence` | 16 |
+| `view` | `revize` | `evidence` | 18 |
 
 ### Rozšíření
 
@@ -79,9 +79,10 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | `dbo.posledni_stavy_mesic` | `dbo.Mereni_vodomery_SCVK` | `71f38c23eea0d00b` |
 | `evidence.v_DVEŘE` | `evidence.DVEŘE`, `revize.v_aktualni_revize` | `98743a800b284b98` |
 | `evidence.v_HASÍCÍ PŘÍSTROJE` | `evidence.HASÍCÍ PŘÍSTROJE`, `revize.v_aktualni_revize` | `bcce39121e71fd3b` |
+| `evidence.v_HROMOSVODY` | `evidence.HROMOSVODY`, `revize.v_aktualni_revize` | `4423c20186d4f113` |
 | `evidence.v_HYDRANTY` | `evidence.HYDRANTY`, `revize.v_aktualni_revize` | `0312cce79774ad16` |
 | `evidence.v_KALORIMETRY` | `evidence.topeni_uzly`, `monitoring.posledni_mereni_kalorimetry`, `mssql.Zarizeni_kalorimetry` | `8df5c235e2d3feff` |
-| `evidence.v_KLIMATIZACE` | `evidence.KLIMATIZACE`, `revize.v_aktualni_revize` | `a13b2c110b9f857a` |
+| `evidence.v_KLIMATIZACE` | `evidence.KLIMATIZACE`, `revize.v_aktualni_revize` | `90b152b20426dbbf` |
 | `evidence.v_MANOMETRY` | `evidence.vodovodni_uzly`, `monitoring.posledni_mereni_manometry`, `mssql.Zarizeni_manometry` | `e11176ba3ad65669` |
 | `evidence.v_PATRA_GEOMETRY` | `evidence.MÍSTNOSTI`, `evidence.PATRA` | `59b0ac81346e49e4` |
 | `evidence.v_PLYNOMĚRY` | `evidence.plynovodni_uzly`, `monitoring.posledni_mereni_plynomery`, `mssql.Zarizeni_plynomery` | `e23e20a85e170080` |
@@ -92,11 +93,14 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | `evidence.v_SPALINOVÉ CESTY` | `evidence.SPALINOVÉ CESTY`, `revize.v_aktualni_revize` | `5313aa65d54b534f` |
 | `evidence.v_TLAKOVÉ NÁDOBY` | `evidence.TLAKOVÉ NÁDOBY`, `revize.v_aktualni_revize` | `6b964ed02b99da6f` |
 | `evidence.v_VODOMĚRY` | `evidence.vodovodni_uzly`, `monitoring.posledni_mereni_vodomery`, `mssql.Zarizeni_vodomery` | `cdfceb88ed012040` |
-| `evidence.v_VZT` | `evidence.VZT`, `revize.v_aktualni_revize` | `5c3f23ca5ae913cf` |
+| `evidence.v_VZT` | `evidence.VZT`, `revize.v_aktualni_revize` | `80131087e645937d` |
 | `evidence.v_VÝTAHY` | `evidence.VÝTAHY`, `revize.v_aktualni_revize` | `49937d8145a529d9` |
 | `evidence.v_ZDVIHACÍ PLOŠINY` | `evidence.ZDVIHACÍ PLOŠINY`, `revize.v_aktualni_revize` | `d2a3d766e18ffcc3` |
 | `evidence.v_ZÁVORY` | `evidence.ZÁVORY`, `revize.v_aktualni_revize` | `e2ba66585df500f6` |
+| `evidence.v_bojlery_s_privodem_vody` | `evidence.BOJLERY`, `evidence.vodovodni_potrubi`, `evidence.vodovodni_uzly` | `a5fe1872aea1102d` |
+| `evidence.v_hrany_vodovodni_site` | `evidence.v_bojlery_s_privodem_vody`, `evidence.vodovodni_potrubi` | `1b29fd15826a4a9b` |
 | `evidence.v_kontrola_topeni_potrubi` | `evidence.topeni_potrubi`, `evidence.topeni_uzly` | `cb48e42af82c05ef` |
+| `evidence.v_pripojeni_vzt_a_bojleru` | `evidence.BOJLERY`, `evidence.VZT`, `evidence.topeni_uzly` | `5abc3e387a571578` |
 | `monitoring.posledni_mereni_kalorimetry` | `monitoring.Mereni_kalorimetry_vse` | `b0c616d79a5bb1a1` |
 | `monitoring.posledni_mereni_manometry` | `monitoring.Mereni_manometry_vse`, `mssql.Zarizeni_manometry` | `06d854a2efc2e8ad` |
 | `monitoring.posledni_mereni_plynomery` | `monitoring.Mereni_plynomery_vse` | `49b5e769a9ec090e` |
@@ -104,7 +108,7 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | `postgis.geography_columns` | — | `ed8cb0641edebc89` |
 | `postgis.geometry_columns` | — | `eeaa81cb3f4447f1` |
 | `revize.v_aktualni_revize` | `revize.revize`, `revize.revize_zarizeni` | `ed795491f43eb1ac` |
-| `revize.v_mapa_terminy_zarizeni` | `evidence.v_DVEŘE`, `evidence.v_HASÍCÍ PŘÍSTROJE`, `evidence.v_HYDRANTY`, `evidence.v_KALORIMETRY`, `evidence.v_KLIMATIZACE`, `evidence.v_PLYNOMĚRY`, `evidence.v_PLYNOVÁ ZAŘÍZENÍ`, `evidence.v_RYCHLOBĚŽNÉ ROLETY`, `evidence.v_SEKČNÍ VRATA`, `evidence.v_SPALINOVÉ CESTY`, `evidence.v_TLAKOVÉ NÁDOBY`, `evidence.v_VODOMĚRY`, `evidence.v_VZT`, `evidence.v_VÝTAHY`, `evidence.v_ZDVIHACÍ PLOŠINY`, `evidence.v_ZÁVORY` | `4deeeb910a64e8cb` |
+| `revize.v_mapa_terminy_zarizeni` | `evidence.v_DVEŘE`, `evidence.v_HASÍCÍ PŘÍSTROJE`, `evidence.v_HROMOSVODY`, `evidence.v_HYDRANTY`, `evidence.v_KALORIMETRY`, `evidence.v_KLIMATIZACE`, `evidence.v_PLYNOMĚRY`, `evidence.v_PLYNOVÁ ZAŘÍZENÍ`, `evidence.v_POŽÁRNÍ ROLETY`, `evidence.v_RYCHLOBĚŽNÉ ROLETY`, `evidence.v_SEKČNÍ VRATA`, `evidence.v_SPALINOVÉ CESTY`, `evidence.v_TLAKOVÉ NÁDOBY`, `evidence.v_VODOMĚRY`, `evidence.v_VZT`, `evidence.v_VÝTAHY`, `evidence.v_ZDVIHACÍ PLOŠINY`, `evidence.v_ZÁVORY` | `6ed7ca13d692d988` |
 
 ### Aplikační funkce bez správy rozšíření
 
@@ -112,6 +116,10 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | --- | --- | --- | --- |
 | `evidence.check_vodomer_node_typ()` | function | `plpgsql` | False |
 | `evidence.check_zdroje_tepla_zarizeni()` | function | `plpgsql` | False |
+| `evidence.chladivo_konce(p evidence.chladivove_potrubi)` | function | `sql` | False |
+| `evidence.chladivo_vysledky(okruh text)` | function | `sql` | False |
+| `evidence.kod_mistnosti(b text, r text)` | function | `sql` | False |
+| `evidence.prepocet_chladiva(okruh text)` | function | `plpgsql` | False |
 | `evidence.propagate_racky_location_to_mar_cpu_prevodniky()` | function | `plpgsql` | False |
 | `evidence.propagate_racky_location_to_opticke_vany()` | function | `plpgsql` | False |
 | `evidence.propagate_racky_location_to_switche()` | function | `plpgsql` | False |
@@ -121,6 +129,7 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | `evidence.recompute_plynova_zarizeni_bez_plynu()` | function | `plpgsql` | False |
 | `evidence.recompute_topeni_network()` | function | `plpgsql` | False |
 | `evidence.refresh_hydranty_bez_vody()` | function | `plpgsql` | False |
+| `evidence.refresh_stav_tuv()` | function | `plpgsql` | False |
 | `evidence.set_nodes_plynovodni_potrubi()` | function | `plpgsql` | False |
 | `evidence.set_nodes_vodovodni_potrubi()` | function | `plpgsql` | False |
 | `evidence.sync_mar_cpu_prevodniky_location_from_rack()` | function | `plpgsql` | False |
@@ -128,48 +137,132 @@ Obnovení snímku: `python scripts/database/export_pgdatabase_map.py --replace` 
 | `evidence.sync_switche_location_from_rack()` | function | `plpgsql` | False |
 | `evidence.sync_vodomer_geom_from_node()` | function | `plpgsql` | False |
 | `evidence.trg_check_hydrant_node()` | function | `plpgsql` | False |
+| `evidence.trg_chladivo_odvozene()` | function | `plpgsql` | False |
+| `evidence.trg_chladivo_prepocet()` | function | `plpgsql` | False |
+| `evidence.trg_dopln_mistnost_id()` | function | `plpgsql` | False |
+| `evidence.trg_fill_bojler()` | function | `plpgsql` | False |
 | `evidence.trg_fill_radiatory()` | function | `plpgsql` | False |
 | `evidence.trg_fill_topeni_potrubi()` | function | `plpgsql` | False |
 | `evidence.trg_fill_vzt()` | function | `plpgsql` | False |
+| `evidence.trg_prazdne_umisteni_na_null()` | function | `plpgsql` | False |
+| `evidence.trg_prejmenuj_mistnost_plosiny()` | function | `plpgsql` | False |
+| `evidence.trg_prirad_cekajici_umisteni()` | function | `plpgsql` | False |
 | `evidence.trg_recompute_network()` | function | `plpgsql` | False |
 | `evidence.trg_recompute_network_plyn()` | function | `plpgsql` | False |
 | `evidence.trg_recompute_plynova_zarizeni_from_uzly()` | function | `plpgsql` | False |
 | `evidence.trg_recompute_plynova_zarizeni_from_zarizeni()` | function | `plpgsql` | False |
+| `evidence.trg_recompute_topeni_from_bojlery()` | function | `plpgsql` | False |
 | `evidence.trg_recompute_topeni_network()` | function | `plpgsql` | False |
+| `evidence.trg_refresh_topeni_potrubi_from_uzly()` | function | `plpgsql` | False |
 | `evidence.trg_update_topeni_potrubi_otevreno_from_uzly()` | function | `plpgsql` | False |
 | `evidence.trg_validate_hydrant_node_type()` | function | `plpgsql` | False |
+| `evidence.trg_voda_bojlery()` | function | `plpgsql` | False |
+| `evidence.trg_vzt_over_pripojky_vzduchu()` | function | `plpgsql` | False |
+| `evidence.trg_vzt_over_zmenu_typu_uzlu()` | function | `plpgsql` | False |
+| `evidence.trg_zamkni_parovani_mistnosti()` | function | `plpgsql` | False |
 
 ### Uživatelské triggery
 
 | Relace | Trigger | Funkce | Režim |
 | --- | --- | --- | --- |
+| `evidence.BOJLERY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.BOJLERY` | `trg_bojlery_delete` | `evidence.trg_recompute_topeni_from_bojlery` | `O` |
+| `evidence.BOJLERY` | `trg_bojlery_insert` | `evidence.trg_recompute_topeni_from_bojlery` | `O` |
+| `evidence.BOJLERY` | `trg_bojlery_update` | `evidence.trg_recompute_topeni_from_bojlery` | `O` |
+| `evidence.BOJLERY` | `trg_fill_bojler` | `evidence.trg_fill_bojler` | `O` |
+| `evidence.BOJLERY` | `trg_voda_bojlery_delete` | `evidence.trg_voda_bojlery` | `O` |
+| `evidence.BOJLERY` | `trg_voda_bojlery_insert` | `evidence.trg_voda_bojlery` | `O` |
+| `evidence.BOJLERY` | `trg_voda_bojlery_update` | `evidence.trg_voda_bojlery` | `O` |
+| `evidence.CHLADIVOVE_OKRUHY` | `chladivo_odvozene` | `evidence.trg_chladivo_odvozene` | `O` |
+| `evidence.DVEŘE` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.ELEKTRICKÉ KOTLE` | `trg_recompute_topeni_from_elektricke_kotle` | `evidence.trg_recompute_topeni_network` | `O` |
+| `evidence.ELEKTRICKÉ KOTLE` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.ELEKTRICKÉ KOTLE` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.HASÍCÍ PŘÍSTROJE` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.HYDRANTY` | `trg_check_hydrant_node` | `evidence.trg_check_hydrant_node` | `O` |
+| `evidence.HYDRANTY` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.HYDRANTY` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.KLIMATIZACE` | `chladivo_delete` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.KLIMATIZACE` | `chladivo_insert` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.KLIMATIZACE` | `chladivo_odvozene` | `evidence.trg_chladivo_odvozene` | `O` |
+| `evidence.KLIMATIZACE` | `chladivo_update` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.KLIMATIZACE` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.MAR CPU a převodníky` | `trg_mar_cpu_prevodniky_sync_location_from_rack` | `evidence.sync_mar_cpu_prevodniky_location_from_rack` | `O` |
+| `evidence.MAR SKŘÍNĚ` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.MÍSTNOSTI` | `mistnosti_prirad_cekajici` | `evidence.trg_prirad_cekajici_umisteni` | `O` |
+| `evidence.MÍSTNOSTI` | `mistnosti_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.MÍSTNOSTI` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.MÍSTNOSTI` | `prejmenuj_mistnost_plosiny` | `evidence.trg_prejmenuj_mistnost_plosiny` | `O` |
 | `evidence.OPTICKÉ VANY` | `trg_opticke_vany_sync_location_from_rack` | `evidence.sync_opticke_vany_location_from_rack` | `O` |
+| `evidence.PLYNOVÁ ZAŘÍZENÍ` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.PLYNOVÁ ZAŘÍZENÍ` | `trg_recompute_plynova_zarizeni_from_zarizeni` | `evidence.trg_recompute_plynova_zarizeni_from_zarizeni` | `O` |
 | `evidence.PLYNOVÁ ZAŘÍZENÍ` | `trg_recompute_topeni_from_plynova_zarizeni` | `evidence.trg_recompute_topeni_network` | `O` |
+| `evidence.POSUVNÉ DVEŘE` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.POŽÁRNÍ ROLETY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.RACKY` | `trg_racky_propagate_mar_cpu_prevodniky_location` | `evidence.propagate_racky_location_to_mar_cpu_prevodniky` | `O` |
 | `evidence.RACKY` | `trg_racky_propagate_opticke_vany_location` | `evidence.propagate_racky_location_to_opticke_vany` | `O` |
 | `evidence.RACKY` | `trg_racky_propagate_switche_location` | `evidence.propagate_racky_location_to_switche` | `O` |
+| `evidence.RACKY` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.RACKY` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.RADIÁTORY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.RADIÁTORY` | `trg_fill_radiatory` | `evidence.trg_fill_radiatory` | `O` |
 | `evidence.RADIÁTORY` | `trg_recompute_topeni_from_radiatory` | `evidence.trg_recompute_topeni_network` | `O` |
+| `evidence.ROZVODOVÉ SKŘÍNĚ` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.RYCHLOBĚŽNÉ ROLETY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.SEKČNÍ VRATA` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.SPALINOVÉ CESTY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.SWITCHE` | `trg_switche_sync_location_from_rack` | `evidence.sync_switche_location_from_rack` | `O` |
+| `evidence.TLAKOVÉ NÁDOBY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.TOPNE_OKRUHY` | `trg_recompute_topeni_from_topne_okruhy` | `evidence.trg_recompute_topeni_network` | `O` |
+| `evidence.VZT` | `chladivo_delete` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.VZT` | `chladivo_insert` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.VZT` | `chladivo_odvozene` | `evidence.trg_chladivo_odvozene` | `O` |
+| `evidence.VZT` | `chladivo_update` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.VZT` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.VZT` | `trg_fill_vzt` | `evidence.trg_fill_vzt` | `O` |
+| `evidence.VZT` | `trg_vzt_delete` | `evidence.trg_recompute_topeni_from_bojlery` | `O` |
+| `evidence.VZT` | `trg_vzt_insert` | `evidence.trg_recompute_topeni_from_bojlery` | `O` |
+| `evidence.VZT` | `trg_vzt_update` | `evidence.trg_recompute_topeni_from_bojlery` | `O` |
+| `evidence.VZT` | `vzt_over_pripojky_vzduchu` | `evidence.trg_vzt_over_pripojky_vzduchu` | `O` |
+| `evidence.VZT ROZVODY` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
 | `evidence.ZDROJE_TEPLA` | `trg_recompute_topeni_from_zdroje_tepla` | `evidence.trg_recompute_topeni_network` | `O` |
+| `evidence.chladivove_potrubi` | `chladivo_delete` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.chladivove_potrubi` | `chladivo_insert` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.chladivove_potrubi` | `chladivo_odvozene` | `evidence.trg_chladivo_odvozene` | `O` |
+| `evidence.chladivove_potrubi` | `chladivo_update` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.chladivove_potrubi` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.chladivove_potrubi` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.chladivove_uzly` | `chladivo_delete` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.chladivove_uzly` | `chladivo_insert` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.chladivove_uzly` | `chladivo_update` | `evidence.trg_chladivo_prepocet` | `O` |
+| `evidence.chladivove_uzly` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.chladivove_uzly` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.plynovod` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.plynovod` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
 | `evidence.plynovodni_potrubi` | `set_nodes_plynovodni_potrubi_trg` | `evidence.set_nodes_plynovodni_potrubi` | `O` |
 | `evidence.plynovodni_potrubi` | `trg_recompute_network_plyn_potrubi` | `evidence.trg_recompute_network_plyn` | `O` |
+| `evidence.plynovodni_potrubi` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.plynovodni_potrubi` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
 | `evidence.plynovodni_uzly` | `trg_recompute_network_plyn_uzly` | `evidence.trg_recompute_network_plyn` | `O` |
 | `evidence.plynovodni_uzly` | `trg_recompute_plynova_zarizeni_from_uzly` | `evidence.trg_recompute_plynova_zarizeni_from_uzly` | `O` |
+| `evidence.plynovodni_uzly` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.plynovodni_uzly` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
 | `evidence.topeni_potrubi` | `trg_fill_topeni_potrubi` | `evidence.trg_fill_topeni_potrubi` | `O` |
 | `evidence.topeni_potrubi` | `trg_recompute_topeni_from_topeni_potrubi` | `evidence.trg_recompute_topeni_network` | `O` |
-| `evidence.topeni_uzly` | `trg_recompute_topeni_from_topeni_uzly` | `evidence.trg_recompute_topeni_network` | `O` |
-| `evidence.topeni_uzly` | `trg_update_topeni_potrubi_otevreno_from_uzly` | `evidence.trg_update_topeni_potrubi_otevreno_from_uzly` | `O` |
+| `evidence.topeni_potrubi` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.topeni_potrubi` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.topeni_uzly` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.topeni_uzly` | `trg_recompute_topeni_from_topeni_uzly` | `evidence.trg_refresh_topeni_potrubi_from_uzly` | `O` |
 | `evidence.vodovodni_potrubi` | `trg_recompute_network_potrubi` | `evidence.trg_recompute_network` | `O` |
 | `evidence.vodovodni_potrubi` | `trg_set_nodes` | `evidence.set_nodes_vodovodni_potrubi` | `O` |
+| `evidence.vodovodni_potrubi` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.vodovodni_potrubi` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
 | `evidence.vodovodni_uzly` | `trg_recompute_network` | `evidence.trg_recompute_network` | `O` |
 | `evidence.vodovodni_uzly` | `trg_validate_hydrant_node_type` | `evidence.trg_validate_hydrant_node_type` | `O` |
+| `evidence.vodovodni_uzly` | `umisteni_dopln_mistnost_id` | `evidence.trg_dopln_mistnost_id` | `O` |
+| `evidence.vodovodni_uzly` | `umisteni_zamkni_parovani` | `evidence.trg_zamkni_parovani_mistnosti` | `O` |
+| `evidence.vzt_rozvody_uzly` | `prazdne_umisteni_na_null` | `evidence.trg_prazdne_umisteni_na_null` | `O` |
+| `evidence.vzt_rozvody_uzly` | `vzt_over_zmenu_typu_uzlu` | `evidence.trg_vzt_over_zmenu_typu_uzlu` | `O` |
 
 ### Publikace a event triggery
 
@@ -632,6 +725,82 @@ Typ: **sequence**; vlastník: `tra`.
 
 ## Schéma `evidence`
 
+### `evidence.BOJLERY`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | `d` | — | — |
+| `budova` | `character varying` | False | — | — | — |
+| `patro` | `character varying` | False | — | — | — |
+| `místnost` | `character varying` | False | — | — | — |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
+| `výrobce` | `character varying` | False | — | — | — |
+| `typ` | `character varying` | False | — | — | — |
+| `výrobní_číslo` | `character varying` | False | — | — | — |
+| `rok_výroby` | `date` | False | — | — | — |
+| `foto` | `character varying` | False | — | — | — |
+| `geom` | `postgis.geometry(MultiPolygon,3857)` | False | — | — | — |
+| `zpusob_ohrevu` | `text` | True | — | — | — |
+| `node_id_privod` | `bigint` | False | — | — | — |
+| `node_id_zpatecka` | `bigint` | False | — | — | — |
+| `topny_okruh` | `text` | False | — | — | — |
+| `bez_tepla` | `boolean` | False | — | — | — |
+| `node_id_studena` | `bigint` | False | — | — | — |
+| `node_id_tepla` | `bigint` | False | — | — | — |
+| `node_id_cirkulace` | `bigint` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `BOJLERY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `BOJLERY_node_id_cirkulace_fkey` | FK | `node_id_cirkulace` | `evidence.vodovodni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `898c1fbd78934cc7` |
+| `BOJLERY_node_id_privod_fkey` | FK | `node_id_privod` | `evidence.topeni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `23d9d92a7e3bac11` |
+| `BOJLERY_node_id_studena_fkey` | FK | `node_id_studena` | `evidence.vodovodni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `6fa4dad8c03b1813` |
+| `BOJLERY_node_id_tepla_fkey` | FK | `node_id_tepla` | `evidence.vodovodni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `fb1c87af245abe04` |
+| `BOJLERY_node_id_zpatecka_fkey` | FK | `node_id_zpatecka` | `evidence.topeni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `d65e94ae99bd92b4` |
+| `BOJLERY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `BOJLERY_topny_okruh_fkey` | FK | `topny_okruh` | `evidence.TOPNE_OKRUHY(topny_okruh)` | True | DELETE NO ACTION; UPDATE NO ACTION | `3e6b2b3665560dfa` |
+| `BOJLERY_zpusob_ohrevu_not_null` | NOT NULL | `zpusob_ohrevu` | — | True | — | `cf605ca733455bef` |
+| `bojler_pripojeni_ohrevu` | CHECK | `zpusob_ohrevu, node_id_privod, node_id_zpatecka, topny_okruh, bez_tepla` | — | True | — | `ddf44a3c7fd4e3f7` |
+| `bojler_ruzne_vodovodni_uzly` | CHECK | `node_id_studena, node_id_tepla, node_id_cirkulace` | — | True | — | `0666a2cf606740ee` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `BOJLERY_pkey` | `btree` | `fid` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_180139` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `2eb2a3207c34a677` |
+| `RI_ConstraintTrigger_c_180140` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `3ad722ea7ac1a4f5` |
+| `RI_ConstraintTrigger_c_180144` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `10d6670e274d95c9` |
+| `RI_ConstraintTrigger_c_180145` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `0db3caba4c4f4801` |
+| `RI_ConstraintTrigger_c_180149` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `5c0aea5028137b1a` |
+| `RI_ConstraintTrigger_c_180150` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `0f510d0321a0888a` |
+| `RI_ConstraintTrigger_c_180777` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `0a3d9aae602c714d` |
+| `RI_ConstraintTrigger_c_180778` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `c935840b438e8aa7` |
+| `RI_ConstraintTrigger_c_180782` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `2e0003690bd729c3` |
+| `RI_ConstraintTrigger_c_180783` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `e8a094682030da56` |
+| `RI_ConstraintTrigger_c_180787` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `c87b86e715654be9` |
+| `RI_ConstraintTrigger_c_180788` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `0f004c363b205a9a` |
+| `RI_ConstraintTrigger_c_188472` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `17659354a32373cf` |
+| `RI_ConstraintTrigger_c_188473` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `cca7dc85b2a9c409` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `94b1ef845a70b8d1` |
+| `trg_bojlery_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_from_bojlery()` | `1ee133a688a5e4a6` |
+| `trg_bojlery_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_from_bojlery()` | `49fcca8a30b7223c` |
+| `trg_bojlery_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_from_bojlery()` | `6106ff7c2c4bba3b` |
+| `trg_fill_bojler` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_fill_bojler()` | `f4cc708ea499f7b0` |
+| `trg_voda_bojlery_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_voda_bojlery()` | `113466a316990635` |
+| `trg_voda_bojlery_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_voda_bojlery()` | `abd83c04e8d7ac99` |
+| `trg_voda_bojlery_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_voda_bojlery()` | `9bf8d87745b091ab` |
+
 ### `evidence.BUDOVY`
 
 Typ: **table**; vlastník: `tra`.
@@ -667,6 +836,8 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_a_131389` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `8dd920da79d27165` |
 | `RI_ConstraintTrigger_a_131393` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `e5f009c2207ad0a3` |
 | `RI_ConstraintTrigger_a_131394` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `ad3884e860febb16` |
+| `RI_ConstraintTrigger_a_181629` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `f884486fae6b52ce` |
+| `RI_ConstraintTrigger_a_181630` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `d64398e7a7a39939` |
 | `RI_ConstraintTrigger_a_75153` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `f6ee7c7749c30db5` |
 | `RI_ConstraintTrigger_a_75154` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `d3aa3aaef8d5e678` |
 | `RI_ConstraintTrigger_a_84760` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `19c3d8560fd7d6ae` |
@@ -680,6 +851,49 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_a_91889` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `a74f15744bffda5c` |
 | `RI_ConstraintTrigger_a_91890` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `de7a18f284d5f2f8` |
 
+### `evidence.CHLADIVOVE_OKRUHY`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `chladivovy_okruh_id` | `text` | True | — | — | — |
+| `nazev` | `text` | True | — | — | — |
+| `popis` | `text` | False | — | — | — |
+| `budova` | `character varying(10)` | False | — | — | — |
+| `bez_chladu` | `boolean` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `CHLADIVOVE_OKRUHY_budova_fkey` | FK | `budova` | `evidence.BUDOVY(budova)` | True | DELETE SET NULL; UPDATE CASCADE | `775a0b1d65826f40` |
+| `CHLADIVOVE_OKRUHY_chladivovy_okruh_id_not_null` | NOT NULL | `chladivovy_okruh_id` | — | True | — | `74a059b070baa79f` |
+| `CHLADIVOVE_OKRUHY_nazev_not_null` | NOT NULL | `nazev` | — | True | — | `77fffb4df69f48c5` |
+| `CHLADIVOVE_OKRUHY_pkey` | PK | `chladivovy_okruh_id` | — | True | — | `3b7fcebbc61de004` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `CHLADIVOVE_OKRUHY_pkey` | `btree` | `chladivovy_okruh_id` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_a_181655` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `df1c6e2f743177e8` |
+| `RI_ConstraintTrigger_a_181656` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `be18da4834b48de5` |
+| `RI_ConstraintTrigger_a_181679` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `2888e18c60ab3dd1` |
+| `RI_ConstraintTrigger_a_181680` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `0f0a6f8c6ed6ebf0` |
+| `RI_ConstraintTrigger_a_181694` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `5cfa1e991b18b7f7` |
+| `RI_ConstraintTrigger_a_181695` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `42e9b314fa176904` |
+| `RI_ConstraintTrigger_a_181711` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `7d5ad1ad3ef661f3` |
+| `RI_ConstraintTrigger_a_181712` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `344c02e7a4edf0ad` |
+| `RI_ConstraintTrigger_c_181631` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b0707e4aa65dc7ae` |
+| `RI_ConstraintTrigger_c_181632` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `8257da97d1c252be` |
+| `chladivo_odvozene` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_chladivo_odvozene()` | `bc2c12d8cdaac702` |
+
 ### `evidence.DVEŘE`
 
 Typ: **table**; vlastník: `tra`.
@@ -691,7 +905,7 @@ Typ: **table**; vlastník: `tra`.
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
 | `požární odolnost` | `character varying(50)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `šířka` | `bigint` | False | — | — | — |
 | `výška` | `bigint` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
@@ -702,8 +916,8 @@ Omezení:
 | Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dveře_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
-| `dveře_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
 | `dveře_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -715,8 +929,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84738` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `80e508677a22a14d` |
-| `RI_ConstraintTrigger_c_84739` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `f10b80e14edea0c8` |
+| `RI_ConstraintTrigger_c_188477` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `26d77c7e78cf33d9` |
+| `RI_ConstraintTrigger_c_188478` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `ed2ca37758531471` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `e3ce0ce1478e0df9` |
 
 ### `evidence.ELEKTRICKÉ KOTLE`
 
@@ -734,7 +949,7 @@ Typ: **table**; vlastník: `tra`.
 | `patro` | `character varying(10)` | False | — | — | — |
 | `budova` | `character varying(10)` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `node_id` | `bigint` | False | — | — | — |
 | `bez_elektriny` | `boolean` | False | — | — | `b5bea41b6c623f7c` |
 | `zdroj_tepla_id` | `text` | False | — | — | — |
@@ -747,6 +962,7 @@ Omezení:
 | `ELEKTRICKÉ KOTLE_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `elektrické_kotle_pk` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `elektrické_kotle_zdroje_tepla_fk` | FK | `zdroj_tepla_id` | `evidence.ZDROJE_TEPLA(zdroj_tepla_id)` | True | DELETE SET NULL; UPDATE CASCADE | `27f2eb839abd2b6b` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
@@ -760,9 +976,13 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_188412` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `2f2cc4f521c80116` |
+| `RI_ConstraintTrigger_c_188413` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `8cb06f99f1d898cd` |
 | `RI_ConstraintTrigger_c_91840` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `fd77dd70f1a1d478` |
 | `RI_ConstraintTrigger_c_91841` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `00e44cdfbc64ff11` |
 | `trg_recompute_topeni_from_elektricke_kotle` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_network()` | `e3a3e1c670e7dd35` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `cd002f9dc56dc84d` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `88b3973352fe1b20` |
 
 ### `evidence.HASÍCÍ PŘÍSTROJE`
 
@@ -780,7 +1000,7 @@ Typ: **table**; vlastník: `tra`.
 | `patro` | `character varying(10)` | False | — | — | — |
 | `budova` | `character varying(10)` | False | — | — | — |
 | `foto` | `text` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `geom` | `postgis.geometry(Point,3857)` | False | — | — | — |
 
 Omezení:
@@ -789,7 +1009,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `HASÍCÍ PŘÍSTROJE_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `HASÍCÍ PŘÍSTROJE_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `hasící_přístroje_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -801,8 +1021,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84687` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `1a1ba39616ad1212` |
-| `RI_ConstraintTrigger_c_84688` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `fa52f6b9bf7760fa` |
+| `RI_ConstraintTrigger_c_188482` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `501234f13b775b59` |
+| `RI_ConstraintTrigger_c_188483` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `b7aa876c1dc044b3` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `d70af2081fc4acb7` |
 
 ### `evidence.HRANICE PBŘ`
 
@@ -836,6 +1057,29 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_c_75155` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `a70e8ad5f02fe52d` |
 | `RI_ConstraintTrigger_c_75156` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `2c13e747a9a90c94` |
 
+### `evidence.HROMOSVODY`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | — | — | `a0d73541fefc56d3` |
+| `geometry` | `postgis.geometry(MultiLineString,3857)` | False | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `HROMOSVODY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `HROMOSVODY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `HROMOSVODY_pkey` | `btree` | `fid` | True | True | True | — |
+
 ### `evidence.HYDRANTY`
 
 Typ: **table**; vlastník: `tra`.
@@ -850,7 +1094,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying(10)` | False | — | — | — |
 | `typ` | `character varying(5)` | False | — | — | — |
 | `foto` | `text` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `bez_vody` | `boolean` | True | — | — | `b5bea41b6c623f7c` |
 | `node_id` | `integer` | False | — | — | — |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
@@ -863,6 +1107,7 @@ Omezení:
 | `HYDRANTY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `HYDRANTY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `hydranty_node_id_fk` | FK | `node_id` | `evidence.vodovodni_uzly(node_id)` | True | DELETE RESTRICT; UPDATE CASCADE | `bb20f3cb6221ad17` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
@@ -877,7 +1122,11 @@ Triggery včetně interních FK triggerů:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `RI_ConstraintTrigger_c_130934` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `f62ad7f7972f1fcb` |
 | `RI_ConstraintTrigger_c_130935` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `41ecd30b3d88f1e4` |
+| `RI_ConstraintTrigger_c_188417` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `031ed8103618af57` |
+| `RI_ConstraintTrigger_c_188418` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `d9e7cb2175aae53f` |
 | `trg_check_hydrant_node` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_check_hydrant_node()` | `05d8911999f5577d` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `d7ab73fbb95480f6` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `1ffd73bcac69b060` |
 
 ### `evidence.KAMERY`
 
@@ -931,30 +1180,55 @@ Typ: **table**; vlastník: `tra`.
 | `výrobní_číslo` | `character varying` | False | — | — | — |
 | `množství_chladiva_(kg)` | `numeric` | False | — | — | — |
 | `druh` | `character varying(50)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `foto` | `character varying` | False | — | — | — |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
+| `mimo_provoz` | `boolean` | False | — | — | — |
+| `bez_chladu` | `boolean` | False | — | — | — |
+| `chladivovy_okruh_id` | `text` | False | — | — | — |
+| `node_id_privod_chladivo` | `bigint` | False | — | — | — |
+| `node_id_zpatecka_chladivo` | `bigint` | False | — | — | — |
 
 Omezení:
 
 | Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `KLIMATIZACE_chladivovy_okruh_id_fkey` | FK | `chladivovy_okruh_id` | `evidence.CHLADIVOVE_OKRUHY(chladivovy_okruh_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `f9c4f8c4977f7f21` |
+| `KLIMATIZACE_chladivovy_okruh_id_node_id_privod_chladivo_fkey` | FK | `chladivovy_okruh_id, node_id_privod_chladivo` | `evidence.chladivove_uzly(chladivovy_okruh_id, node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `2b866c67d2952efc` |
+| `KLIMATIZACE_chladivovy_okruh_id_node_id_zpatecka_chladivo_fkey` | FK | `chladivovy_okruh_id, node_id_zpatecka_chladivo` | `evidence.chladivove_uzly(chladivovy_okruh_id, node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `d496b0a90786658c` |
 | `KLIMATIZACE_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `KLIMATIZACE_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `klimatizace_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
+| `klimatizace_chlazeni_okruh` | CHECK | `chladivovy_okruh_id, node_id_privod_chladivo, node_id_zpatecka_chladivo, bez_chladu` | — | True | — | `8d08ed4b9a784dd7` |
+| `klimatizace_chlazeni_ruzne_uzly` | CHECK | `node_id_privod_chladivo, node_id_zpatecka_chladivo` | — | True | — | `b74b1246b8521934` |
+| `klimatizace_druh` | CHECK | `druh` | — | True | — | `69bda2ca0d6a5bdd` |
+| `klimatizace_odstaveni` | CHECK | `mimo_provoz, druh` | — | True | — | `f735e2e41e36da6b` |
 
 Indexy:
 
 | Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `KLIMATIZACE_pkey` | `btree` | `fid` | True | True | True | — |
+| `klimatizace_chladivo_privod_idx` | `btree` | `chladivovy_okruh_id, node_id_privod_chladivo` | False | False | True | — |
+| `klimatizace_chladivo_zpatecka_idx` | `btree` | `chladivovy_okruh_id, node_id_zpatecka_chladivo` | False | False | True | — |
 
 Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84949` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `52fa46e2e8b88c45` |
-| `RI_ConstraintTrigger_c_84950` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `5cb5edd6c0747dd2` |
+| `RI_ConstraintTrigger_c_181713` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `81a8b345161f1dd2` |
+| `RI_ConstraintTrigger_c_181714` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `c6c2a24c6a5f69f8` |
+| `RI_ConstraintTrigger_c_181722` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b8555aecce86331d` |
+| `RI_ConstraintTrigger_c_181723` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `b8407f14a918bc46` |
+| `RI_ConstraintTrigger_c_181727` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `31e44ea7f5597547` |
+| `RI_ConstraintTrigger_c_181728` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `3b2a6f8cfa516553` |
+| `RI_ConstraintTrigger_c_188487` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `5b45f4145ea6b5de` |
+| `RI_ConstraintTrigger_c_188488` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `0a5497fe57eb39be` |
+| `chladivo_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `d3825aae1feb0838` |
+| `chladivo_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `7a2dfa3af0802ab4` |
+| `chladivo_odvozene` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_chladivo_odvozene()` | `bffe916e6c6c187b` |
+| `chladivo_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `e644a350712f14c3` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `42c8506c36b9ce29` |
 
 ### `evidence.MAR CPU a převodníky`
 
@@ -1006,7 +1280,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying(15)` | False | — | — | — |
 | `označení` | `character varying(15)` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
 
 Omezení:
@@ -1015,7 +1289,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `MAR SKŘÍNĚ_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `MAR SKŘÍNĚ_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `mar_skříně_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -1027,8 +1301,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84954` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `20f5669f76e0562b` |
-| `RI_ConstraintTrigger_c_84955` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `51b29d563de28544` |
+| `RI_ConstraintTrigger_c_188492` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `e87ceb7d03ba3019` |
+| `RI_ConstraintTrigger_c_188493` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `d6835e58f26fab48` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `f3715e3d19359435` |
 
 ### `evidence.MÍSTNOSTI`
 
@@ -1043,7 +1318,7 @@ Typ: **table**; vlastník: `tra`.
 | `nájemce` | `character varying(35)` | False | — | — | — |
 | `popis` | `character varying` | False | — | — | — |
 | `plocha` | `real` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `foto` | `character varying` | False | — | — | — |
 | `geom` | `postgis.geometry(MultiPolygon,3857)` | False | — | — | — |
 
@@ -1054,6 +1329,9 @@ Omezení:
 | `MÍSTNOSTI_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `MÍSTNOSTI_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `MÍSTNOSTI_unique` | UNIQUE | `mistnost_id` | — | True | — | `79d4985a927eb637` |
+| `mistnosti_budova_oznaceni` | UNIQUE | `budova, místnost` | — | True | — | `2c399a7bba538a63` |
+| `mistnosti_oznaceni_bez_oddelovace` | CHECK | `budova, místnost` | — | True | — | `4a7876b9cc2ad4a6` |
+| `mistnosti_umisteni_klic` | UNIQUE | `budova, místnost, mistnost_id` | — | True | — | `ca46f860ac483216` |
 | `místnosti_budovy_fk` | FK | `budova` | `evidence.BUDOVY(budova)` | True | DELETE NO ACTION; UPDATE NO ACTION | `6cbc9e7c6739e5f6` |
 
 Indexy:
@@ -1062,39 +1340,79 @@ Indexy:
 | --- | --- | --- | --- | --- | --- | --- |
 | `MÍSTNOSTI_pkey` | `btree` | `fid` | True | True | True | — |
 | `MÍSTNOSTI_unique` | `btree` | `mistnost_id` | True | False | True | — |
+| `mistnosti_budova_oznaceni` | `btree` | `budova, "místnost"` | True | False | True | — |
+| `mistnosti_umisteni_klic` | `btree` | `budova, "místnost", mistnost_id` | True | False | True | — |
 
 Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_a_168744` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `e11583cbdb3746b0` |
-| `RI_ConstraintTrigger_a_168745` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `3eb8f5b87b535f72` |
-| `RI_ConstraintTrigger_a_84685` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `ac6dbe42f477828b` |
-| `RI_ConstraintTrigger_a_84686` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `d88c6b613518623d` |
-| `RI_ConstraintTrigger_a_84695` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `6f094ee943ccda32` |
-| `RI_ConstraintTrigger_a_84696` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `856c259c0dc3742d` |
-| `RI_ConstraintTrigger_a_84700` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `fc987ae31666d13f` |
-| `RI_ConstraintTrigger_a_84701` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `69e0048f64c3fc3a` |
-| `RI_ConstraintTrigger_a_84705` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `589d182856e1af42` |
-| `RI_ConstraintTrigger_a_84706` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `3d28f31a37446f8b` |
-| `RI_ConstraintTrigger_a_84710` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `eff14c062421dadc` |
-| `RI_ConstraintTrigger_a_84711` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `7b4f25568a21edf5` |
-| `RI_ConstraintTrigger_a_84715` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `7334bfbc23cbd0e6` |
-| `RI_ConstraintTrigger_a_84716` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `02e416d2cb19a443` |
-| `RI_ConstraintTrigger_a_84720` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `9c4ffe15d4334995` |
-| `RI_ConstraintTrigger_a_84721` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `4f7fd7ff15b39da0` |
-| `RI_ConstraintTrigger_a_84731` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `80bb56d5439068d9` |
-| `RI_ConstraintTrigger_a_84732` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `942698cbe55d993a` |
-| `RI_ConstraintTrigger_a_84736` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `2f3fa88d830d5b2d` |
-| `RI_ConstraintTrigger_a_84737` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `acac8d330ca87592` |
-| `RI_ConstraintTrigger_a_84923` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `166f2a28fa0d10fd` |
-| `RI_ConstraintTrigger_a_84924` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `b5f9282a03128b3e` |
-| `RI_ConstraintTrigger_a_84947` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `2f03b0ec32350064` |
-| `RI_ConstraintTrigger_a_84948` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `177ebe9bd6a9f405` |
-| `RI_ConstraintTrigger_a_84952` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `27c35ce725396d16` |
-| `RI_ConstraintTrigger_a_84953` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `4f66e4daffd07130` |
+| `RI_ConstraintTrigger_a_188355` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `b150df3a6cac04a8` |
+| `RI_ConstraintTrigger_a_188356` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `c967b65bbcc6874e` |
+| `RI_ConstraintTrigger_a_188400` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `858a565fe3b1d907` |
+| `RI_ConstraintTrigger_a_188401` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `8e3b95c07a621d1a` |
+| `RI_ConstraintTrigger_a_188405` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `e8172a24c0a3619a` |
+| `RI_ConstraintTrigger_a_188406` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `035cc11a78210d55` |
+| `RI_ConstraintTrigger_a_188410` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `668c0f5cb0c383c3` |
+| `RI_ConstraintTrigger_a_188411` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `a33334c008ec992f` |
+| `RI_ConstraintTrigger_a_188415` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `518f6cb45e47adfd` |
+| `RI_ConstraintTrigger_a_188416` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `8fae8e58e4bf2325` |
+| `RI_ConstraintTrigger_a_188420` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a8d7661de1e71432` |
+| `RI_ConstraintTrigger_a_188421` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `60aaab026ff6dbdc` |
+| `RI_ConstraintTrigger_a_188425` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `71d8565a668ec24e` |
+| `RI_ConstraintTrigger_a_188426` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `8ad87ca54d3d1352` |
+| `RI_ConstraintTrigger_a_188430` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `24979b8dfce2e23a` |
+| `RI_ConstraintTrigger_a_188431` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `6925c0d009d8fcd5` |
+| `RI_ConstraintTrigger_a_188455` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `6b5f795ca8f8baac` |
+| `RI_ConstraintTrigger_a_188456` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `6c0f8258f9d38353` |
+| `RI_ConstraintTrigger_a_188460` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `b3745d1b5702ec4a` |
+| `RI_ConstraintTrigger_a_188461` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `907f8187e760e6a8` |
+| `RI_ConstraintTrigger_a_188465` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `717ea9860275785a` |
+| `RI_ConstraintTrigger_a_188466` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `f3f142a19ec53a3d` |
+| `RI_ConstraintTrigger_a_188470` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `8a855b3848ca0c59` |
+| `RI_ConstraintTrigger_a_188471` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `ed08d40b9b68487c` |
+| `RI_ConstraintTrigger_a_188475` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `ad5e860948b1c0c0` |
+| `RI_ConstraintTrigger_a_188476` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `b513c85ee2461ab8` |
+| `RI_ConstraintTrigger_a_188480` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a8b3776e805bcc30` |
+| `RI_ConstraintTrigger_a_188481` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `e689d936f926fd07` |
+| `RI_ConstraintTrigger_a_188485` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `366305fd91cc2930` |
+| `RI_ConstraintTrigger_a_188486` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `26dd056675baba9f` |
+| `RI_ConstraintTrigger_a_188490` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `0ba42d4626ac3488` |
+| `RI_ConstraintTrigger_a_188491` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `e61ed932345526b3` |
+| `RI_ConstraintTrigger_a_188495` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `4c8af7e827d1a94c` |
+| `RI_ConstraintTrigger_a_188496` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `1ef09b0d25511776` |
+| `RI_ConstraintTrigger_a_188500` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `841725aad68e0f8d` |
+| `RI_ConstraintTrigger_a_188501` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `9e2939c95928652d` |
+| `RI_ConstraintTrigger_a_188505` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `2c635a1c59cfb678` |
+| `RI_ConstraintTrigger_a_188506` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `5126512e143b5bc8` |
+| `RI_ConstraintTrigger_a_188510` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `5286113e48188fce` |
+| `RI_ConstraintTrigger_a_188511` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `a2e168b4c67f118a` |
+| `RI_ConstraintTrigger_a_188515` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `2eb899350e574164` |
+| `RI_ConstraintTrigger_a_188516` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `66d9521480de6b5c` |
+| `RI_ConstraintTrigger_a_188520` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `ca1ee24798dd0ba2` |
+| `RI_ConstraintTrigger_a_188521` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `872fe62a1e664e1d` |
+| `RI_ConstraintTrigger_a_188525` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a5eb23bf3cb76bf5` |
+| `RI_ConstraintTrigger_a_188526` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `d1232556b40ac6cc` |
+| `RI_ConstraintTrigger_a_188530` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `ad0cd6ff22052584` |
+| `RI_ConstraintTrigger_a_188531` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `9296af1e16e4377e` |
+| `RI_ConstraintTrigger_a_188535` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `32167d8bb2c5e08d` |
+| `RI_ConstraintTrigger_a_188536` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `b23573e4df57f135` |
+| `RI_ConstraintTrigger_a_188540` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `3515e66293f982d9` |
+| `RI_ConstraintTrigger_a_188541` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `65ee4d696a21e37d` |
+| `RI_ConstraintTrigger_a_188545` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a3863da568d21efe` |
+| `RI_ConstraintTrigger_a_188546` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `26fe3d92bf06378a` |
+| `RI_ConstraintTrigger_a_188550` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `cb20c4ef11c4c09f` |
+| `RI_ConstraintTrigger_a_188551` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `012f79660413e193` |
+| `RI_ConstraintTrigger_a_188555` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `910e21604dbedbdd` |
+| `RI_ConstraintTrigger_a_188556` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `d837163420faa422` |
+| `RI_ConstraintTrigger_a_188560` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `bbf70bd7b1321190` |
+| `RI_ConstraintTrigger_a_188561` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `976c2acb237fd1a3` |
 | `RI_ConstraintTrigger_c_84773` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `557b315da1ed3e57` |
 | `RI_ConstraintTrigger_c_84774` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `4c230895b86ed0a1` |
+| `mistnosti_prirad_cekajici` | AFTER | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prirad_cekajici_umisteni()` | `93a925c6a2a3dad8` |
+| `mistnosti_zamkni_parovani` | BEFORE | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `293ee0a8a6f86d34` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `334862d13c1f561c` |
+| `prejmenuj_mistnost_plosiny` | AFTER | UPDATE | ROW | `O` | False | `evidence.trg_prejmenuj_mistnost_plosiny()` | `de62170d9285d66e` |
 
 ### `evidence.OPTICKÉ VANY`
 
@@ -1193,7 +1511,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying(10)` | False | — | — | — |
 | `spalinova_cesta_id` | `character varying(10)` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `node_id` | `bigint` | False | — | — | — |
 | `bez_plynu` | `boolean` | False | — | — | `b5bea41b6c623f7c` |
 | `zdroj_tepla_id` | `text` | False | — | — | — |
@@ -1205,7 +1523,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `PLYNOVÁ ZAŘÍZENÍ_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `PLYNOVÁ ZAŘÍZENÍ_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `plynová_zařízení_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 | `plynová_zařízení_plynovodni_uzly_fk` | FK | `node_id` | `evidence.plynovodni_uzly(node_id)` | True | DELETE SET NULL; UPDATE CASCADE | `73121d88665b2186` |
 | `plynová_zařízení_spalinové_cesty_fk` | FK | `spalinova_cesta_id` | `evidence.SPALINOVÉ CESTY(spalinova_cesta_id)` | True | DELETE SET NULL; UPDATE CASCADE | `1aa42b1864b5e9ae` |
 | `plynová_zařízení_zdroje_tepla_fk` | FK | `zdroj_tepla_id` | `evidence.ZDROJE_TEPLA(zdroj_tepla_id)` | True | DELETE SET NULL; UPDATE CASCADE | `27f2eb839abd2b6b` |
@@ -1225,16 +1543,56 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84925` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `a2a41f6443359dc1` |
-| `RI_ConstraintTrigger_c_84926` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `1c503a6c982b47a9` |
+| `RI_ConstraintTrigger_c_188497` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `edadaa6958f5d773` |
+| `RI_ConstraintTrigger_c_188498` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `1f75b28b157fccec` |
 | `RI_ConstraintTrigger_c_91845` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `9854c8e10601b9ac` |
 | `RI_ConstraintTrigger_c_91846` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `4e2e91a4f93dd688` |
 | `RI_ConstraintTrigger_c_91853` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `f55ad9d4ab2754bc` |
 | `RI_ConstraintTrigger_c_91854` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `e0c5116903d07dc3` |
 | `RI_ConstraintTrigger_c_91858` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `5010101e471b0684` |
 | `RI_ConstraintTrigger_c_91859` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `e31e63136a842efb` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `c4b0b596519a359b` |
 | `trg_recompute_plynova_zarizeni_from_zarizeni` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_plynova_zarizeni_from_zarizeni()` | `cde59ac3468133ad` |
 | `trg_recompute_topeni_from_plynova_zarizeni` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_network()` | `24cb08f63eb91fb2` |
+
+### `evidence.POSUVNÉ DVEŘE`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | — | — | `3ef5a18b2e6d4e3e` |
+| `výrobní_číslo` | `character varying` | False | — | — | — |
+| `místnost` | `character varying` | False | — | — | — |
+| `patro` | `character varying` | False | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
+| `servisní_číslo` | `bigint` | False | — | — | — |
+| `foto` | `character varying` | False | — | — | — |
+| `výrobce` | `character varying(100)` | False | — | — | — |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
+| `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `POSUVNÉ DVEŘE_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `SEKČNÍ VRATA_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `POSUVNÉ DVEŘE_pkey` | `btree` | `fid` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_188502` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `7ad32d1ddc521614` |
+| `RI_ConstraintTrigger_c_188503` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `20b091f94513377c` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `cc5643bce4922f96` |
 
 ### `evidence.POŽÁRNÍ ROLETY`
 
@@ -1253,7 +1611,7 @@ Typ: **table**; vlastník: `tra`.
 | `foto` | `character varying` | False | — | — | — |
 | `výrobce` | `character varying(20)` | False | — | — | — |
 | `požární odolnost` | `character varying(50)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 
 Omezení:
 
@@ -1261,7 +1619,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `POŽÁRNÍ ROLETY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `POŽÁRNÍ ROLETY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `požární_rolety_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -1273,8 +1631,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_168746` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `748527202e0bc403` |
-| `RI_ConstraintTrigger_c_168747` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `b8a5b5f33f90be1e` |
+| `RI_ConstraintTrigger_c_188507` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `e34ab54c92e61c9c` |
+| `RI_ConstraintTrigger_c_188508` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `517826e656a3abc5` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `5e105648382ece78` |
 
 ### `evidence.RACKY`
 
@@ -1291,7 +1650,7 @@ Typ: **table**; vlastník: `tra`.
 | `patro` | `character varying` | False | — | — | — |
 | `budova` | `character varying` | False | — | — | — |
 | `foto` | `text` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `dokumenty` | `text` | False | — | — | — |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
 
@@ -1302,6 +1661,7 @@ Omezení:
 | `RACKY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `RACKY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `racky_unique` | UNIQUE | `označení` | — | True | — | `b93529ae51a83c6e` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
@@ -1320,9 +1680,13 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_a_84978` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `75286f47c5a243b9` |
 | `RI_ConstraintTrigger_a_84982` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a572263bfcb00920` |
 | `RI_ConstraintTrigger_a_84983` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `1a93ed0c356e3a51` |
+| `RI_ConstraintTrigger_c_188357` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `c6cb1e8b84e90fdc` |
+| `RI_ConstraintTrigger_c_188358` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `b80fb4a293a35d20` |
 | `trg_racky_propagate_mar_cpu_prevodniky_location` | AFTER | UPDATE | ROW | `O` | False | `evidence.propagate_racky_location_to_mar_cpu_prevodniky()` | `ea1cf695719988c9` |
 | `trg_racky_propagate_opticke_vany_location` | AFTER | UPDATE | ROW | `O` | False | `evidence.propagate_racky_location_to_opticke_vany()` | `4b1b49943ac91076` |
 | `trg_racky_propagate_switche_location` | AFTER | UPDATE | ROW | `O` | False | `evidence.propagate_racky_location_to_switche()` | `3299112282f80405` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `b8241d2eba55b63b` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `8910d2bbd4f87688` |
 
 ### `evidence.RADIÁTORY`
 
@@ -1334,7 +1698,7 @@ Typ: **table**; vlastník: `tra`.
 | `místnost` | `character varying(15)` | False | — | — | — |
 | `patro` | `character varying(15)` | False | — | — | — |
 | `budova` | `character varying(15)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `topny_okruh` | `text` | False | — | — | — |
 | `node_id_privod` | `bigint` | False | — | — | — |
 | `node_id_zpatecka` | `bigint` | False | — | — | — |
@@ -1349,8 +1713,8 @@ Omezení:
 | `RADIÁTORY_bez_tepla_not_null` | NOT NULL | `bez_tepla` | — | True | — | `d300d5d8b4b8180d` |
 | `RADIÁTORY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `RADIÁTORY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 | `radiatory_privod_zpatecka_diff_chk` | CHECK | `node_id_privod, node_id_zpatecka` | — | True | — | `390c2a18d8f7baec` |
-| `radiátory_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
 | `radiátory_node_id_privod_fk` | FK | `node_id_privod` | `evidence.topeni_uzly(node_id)` | True | DELETE SET NULL; UPDATE CASCADE | `323fde045c414779` |
 | `radiátory_node_id_zpatecka_fk` | FK | `node_id_zpatecka` | `evidence.topeni_uzly(node_id)` | True | DELETE SET NULL; UPDATE CASCADE | `20f6a3b393f88df3` |
 | `radiátory_topne_okruhy_fk` | FK | `topny_okruh` | `evidence.TOPNE_OKRUHY(topny_okruh)` | True | DELETE SET NULL; UPDATE CASCADE | `2bd92b7e1a764825` |
@@ -1370,14 +1734,15 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84697` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `02102a03ceae8eec` |
-| `RI_ConstraintTrigger_c_84698` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `deab3a348e265134` |
+| `RI_ConstraintTrigger_c_188512` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `81bce591f4af3fcb` |
+| `RI_ConstraintTrigger_c_188513` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `bb78dafe2611adeb` |
 | `RI_ConstraintTrigger_c_91998` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `0816da4bb1a939a3` |
 | `RI_ConstraintTrigger_c_91999` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `0eb43d86d8e676f5` |
 | `RI_ConstraintTrigger_c_92003` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `303eecd58256255e` |
 | `RI_ConstraintTrigger_c_92004` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `dbe54a777ef22ed9` |
 | `RI_ConstraintTrigger_c_92008` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `87539d0c673fabd4` |
 | `RI_ConstraintTrigger_c_92009` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `740443012551564a` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `3536d1ca2e55eccd` |
 | `trg_fill_radiatory` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_fill_radiatory()` | `6e1101d04041c591` |
 | `trg_recompute_topeni_from_radiatory` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_network()` | `ea0fa1ac269a6639` |
 
@@ -1393,7 +1758,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying(15)` | False | — | — | — |
 | `označení` | `character varying(15)` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
 
 Omezení:
@@ -1402,7 +1767,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `ROZVODOVÉ SKŘÍNĚ_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `ROZVODOVÉ SKŘÍNĚ_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `rozvodové_skříně_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -1414,8 +1779,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84733` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `f7d297de65c9f582` |
-| `RI_ConstraintTrigger_c_84734` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `a72c2ff67cb0721a` |
+| `RI_ConstraintTrigger_c_188517` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `9e95b89f40b21404` |
+| `RI_ConstraintTrigger_c_188518` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `c58e92cbdec1d8fa` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `3736c82717a80d5a` |
 
 ### `evidence.RYCHLOBĚŽNÉ ROLETY`
 
@@ -1432,7 +1798,7 @@ Typ: **table**; vlastník: `tra`.
 | `typ` | `character varying(20)` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
 | `výrobce` | `character varying(20)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
 
 Omezení:
@@ -1441,7 +1807,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `RYCHLOBĚŽNÉ ROLETY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `RYCHLOBĚŽNÉ ROLETY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `rychloběžné_rolety_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -1453,8 +1819,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84702` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `94b576810f6ae695` |
-| `RI_ConstraintTrigger_c_84703` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `bb01ad82d51c79a4` |
+| `RI_ConstraintTrigger_c_188522` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `a1df09d0e3c9a053` |
+| `RI_ConstraintTrigger_c_188523` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `1ee7a5c9567195b8` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `fcfc9ce9f96f30a3` |
 
 ### `evidence.SEKČNÍ VRATA`
 
@@ -1470,7 +1837,7 @@ Typ: **table**; vlastník: `tra`.
 | `servisní_číslo` | `bigint` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
 | `výrobce` | `character varying(100)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `geom` | `postgis.geometry(Polygon,3857)` | False | — | — | — |
 
 Omezení:
@@ -1479,7 +1846,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `SEKČNÍ VRATA_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `SEKČNÍ VRATA_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `sekční_vrata_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -1491,8 +1858,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84707` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `85a56c5dbac672c5` |
-| `RI_ConstraintTrigger_c_84708` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `230abb8919cd2123` |
+| `RI_ConstraintTrigger_c_188527` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b2ebd1cb35343b7b` |
+| `RI_ConstraintTrigger_c_188528` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `8f59d36974b19912` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `2d7c73ea6bfd85d1` |
 
 ### `evidence.SPALINOVÉ CESTY`
 
@@ -1505,7 +1873,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying(15)` | False | — | — | — |
 | `patro` | `character varying(5)` | False | — | — | — |
 | `spalinova_cesta_id` | `character varying(10)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `foto` | `character varying` | False | — | — | — |
 | `geom` | `postgis.geometry(CurvePolygon,3857)` | False | — | — | — |
 
@@ -1515,7 +1883,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `SPALINOVÉ CESTY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `SPALINOVÉ CESTY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `spalinové_cesty_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 | `spalinové_cesty_unique` | UNIQUE | `spalinova_cesta_id` | — | True | — | `c9e1486bedc206d7` |
 
 Indexy:
@@ -1531,8 +1899,9 @@ Triggery včetně interních FK triggerů:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `RI_ConstraintTrigger_a_91856` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `4cdc80c6256449b8` |
 | `RI_ConstraintTrigger_a_91857` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `6cde53ea9052dce3` |
-| `RI_ConstraintTrigger_c_84712` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `82c29f1ef40cd66e` |
-| `RI_ConstraintTrigger_c_84713` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `ad8e2c23c7da72bb` |
+| `RI_ConstraintTrigger_c_188532` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `228f73bdee0dd2ee` |
+| `RI_ConstraintTrigger_c_188533` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `854e8aadff970334` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `fb20fd71873f7e16` |
 
 ### `evidence.SWITCHE`
 
@@ -1590,7 +1959,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying(20)` | False | — | — | — |
 | `patro` | `character varying(10)` | False | — | — | — |
 | `místnost` | `character varying(20)` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `geom` | `postgis.geometry(Point,3857)` | False | — | — | — |
 | `označení` | `character varying(20)` | False | — | — | — |
 
@@ -1600,7 +1969,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `TLAKOVÉ NÁDOBY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `TLAKOVÉ NÁDOBY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
-| `tlakové_nádoby_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
 
 Indexy:
 
@@ -1612,8 +1981,9 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `RI_ConstraintTrigger_c_84717` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `becb31021304c0f6` |
-| `RI_ConstraintTrigger_c_84718` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `46cb8c48b9dd71b5` |
+| `RI_ConstraintTrigger_c_188537` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `dcc54e54a70680ad` |
+| `RI_ConstraintTrigger_c_188538` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `3bbd0cca1b854b07` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `2e80e72307ba8eec` |
 
 ### `evidence.TOPNE_OKRUHY`
 
@@ -1662,6 +2032,8 @@ Triggery včetně interních FK triggerů:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `RI_ConstraintTrigger_a_105364` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `761a5bbb3b1cd7c1` |
 | `RI_ConstraintTrigger_a_105365` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `ee88da03e2e901fd` |
+| `RI_ConstraintTrigger_a_180147` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `3261ff90e63668ec` |
+| `RI_ConstraintTrigger_a_180148` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `ec3f09604d39844d` |
 | `RI_ConstraintTrigger_a_91930` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `9b757ea6086c9375` |
 | `RI_ConstraintTrigger_a_91931` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `a716368d42cc4894` |
 | `RI_ConstraintTrigger_a_91961` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `82e4489c426737ca` |
@@ -1692,30 +2064,52 @@ Typ: **table**; vlastník: `tra`.
 | `místnost` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `budova` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
 | `topny_okruh` | `text` | False | — | — | — |
 | `node_id_privod` | `bigint` | False | — | — | — |
 | `node_id_zpatecka` | `bigint` | False | — | — | — |
-| `bez_tepla` | `boolean` | False | — | — | `b5bea41b6c623f7c` |
+| `bez_tepla` | `boolean` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
 | `geom` | `postgis.geometry(MultiPolygon,3857)` | False | — | — | — |
+| `zpusob_ohrevu` | `text` | True | — | — | — |
+| `bez_chladu` | `boolean` | False | — | — | — |
+| `chladivovy_okruh_id` | `text` | False | — | — | — |
+| `node_id_privod_chladivo` | `bigint` | False | — | — | — |
+| `node_id_zpatecka_chladivo` | `bigint` | False | — | — | — |
+| `node_id_privod_zvenku` | `bigint` | False | — | — | — |
+| `node_id_vyfuk_ven` | `bigint` | False | — | — | — |
+| `node_id_vystup_do_prostoru` | `bigint` | False | — | — | — |
+| `node_id_zpatecka_z_prostoru` | `bigint` | False | — | — | — |
 
 Omezení:
 
 | Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `VZT_chladivovy_okruh_id_fkey` | FK | `chladivovy_okruh_id` | `evidence.CHLADIVOVE_OKRUHY(chladivovy_okruh_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `f9c4f8c4977f7f21` |
+| `VZT_chladivovy_okruh_id_node_id_privod_chladivo_fkey` | FK | `chladivovy_okruh_id, node_id_privod_chladivo` | `evidence.chladivove_uzly(chladivovy_okruh_id, node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `2b866c67d2952efc` |
+| `VZT_chladivovy_okruh_id_node_id_zpatecka_chladivo_fkey` | FK | `chladivovy_okruh_id, node_id_zpatecka_chladivo` | `evidence.chladivove_uzly(chladivovy_okruh_id, node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `d496b0a90786658c` |
 | `VZT_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `VZT_node_id_privod_zvenku_fkey` | FK | `node_id_privod_zvenku` | `evidence.vzt_rozvody_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `747558a78dd78e60` |
+| `VZT_node_id_vyfuk_ven_fkey` | FK | `node_id_vyfuk_ven` | `evidence.vzt_rozvody_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `38100c90f592bed9` |
+| `VZT_node_id_vystup_do_prostoru_fkey` | FK | `node_id_vystup_do_prostoru` | `evidence.vzt_rozvody_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `3c6e7f4d5ffa04b9` |
+| `VZT_node_id_zpatecka_z_prostoru_fkey` | FK | `node_id_zpatecka_z_prostoru` | `evidence.vzt_rozvody_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `e79afe6d30590a96` |
 | `VZT_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `VZT_zpusob_ohrevu_not_null` | NOT NULL | `zpusob_ohrevu` | — | True | — | `cf605ca733455bef` |
 | `fk_vzt_node_id_privod` | FK | `node_id_privod` | `evidence.topeni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `23d9d92a7e3bac11` |
 | `fk_vzt_node_id_zpatecka` | FK | `node_id_zpatecka` | `evidence.topeni_uzly(node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `d65e94ae99bd92b4` |
 | `fk_vzt_topny_okruh` | FK | `topny_okruh` | `evidence.TOPNE_OKRUHY(topny_okruh)` | True | DELETE NO ACTION; UPDATE NO ACTION | `3e6b2b3665560dfa` |
-| `vzt_místnosti_fk` | FK | `mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `78ebe0afede1265b` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
+| `vzt_chlazeni_okruh` | CHECK | `chladivovy_okruh_id, node_id_privod_chladivo, node_id_zpatecka_chladivo, bez_chladu` | — | True | — | `8d08ed4b9a784dd7` |
+| `vzt_chlazeni_ruzne_uzly` | CHECK | `node_id_privod_chladivo, node_id_zpatecka_chladivo` | — | True | — | `b74b1246b8521934` |
+| `vzt_pripojeni_ohrevu` | CHECK | `zpusob_ohrevu, node_id_privod, node_id_zpatecka, topny_okruh, bez_tepla` | — | True | — | `ddf44a3c7fd4e3f7` |
 
 Indexy:
 
 | Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `VZT_pkey` | `btree` | `fid` | True | True | True | — |
+| `vzt_chladivo_privod_idx` | `btree` | `chladivovy_okruh_id, node_id_privod_chladivo` | False | False | True | — |
+| `vzt_chladivo_zpatecka_idx` | `btree` | `chladivovy_okruh_id, node_id_zpatecka_chladivo` | False | False | True | — |
 
 Triggery včetně interních FK triggerů:
 
@@ -1727,9 +2121,68 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_c_105372` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `765f72e981997dd3` |
 | `RI_ConstraintTrigger_c_105376` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b6e5c51bc0272e29` |
 | `RI_ConstraintTrigger_c_105377` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `d4b844f086f6339c` |
-| `RI_ConstraintTrigger_c_84722` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `aa3fe2801c242eb5` |
-| `RI_ConstraintTrigger_c_84723` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `9137d5aec352eb3b` |
-| `trg_fill_vzt` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_fill_vzt()` | `46a29943d19e8042` |
+| `RI_ConstraintTrigger_c_181696` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b0389a23dd47f888` |
+| `RI_ConstraintTrigger_c_181697` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `ec499830dce092b3` |
+| `RI_ConstraintTrigger_c_181703` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `416ba546df50d7c9` |
+| `RI_ConstraintTrigger_c_181704` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `333438aa0dfeaca1` |
+| `RI_ConstraintTrigger_c_181708` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `c708a6a4f999b247` |
+| `RI_ConstraintTrigger_c_181709` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `05c7fa27c7c16ec1` |
+| `RI_ConstraintTrigger_c_182789` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `5b5b5256ce216d89` |
+| `RI_ConstraintTrigger_c_182790` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `9c3e9d647aad9cdc` |
+| `RI_ConstraintTrigger_c_182794` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `a72c6d935eb22375` |
+| `RI_ConstraintTrigger_c_182795` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `d2e9272875c020d6` |
+| `RI_ConstraintTrigger_c_182799` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `4173e7a1e8f1a773` |
+| `RI_ConstraintTrigger_c_182800` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `3341fd7ccdf408e8` |
+| `RI_ConstraintTrigger_c_182804` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `8eb7cdf4131effec` |
+| `RI_ConstraintTrigger_c_182805` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `fd7d96ce99b2d06c` |
+| `RI_ConstraintTrigger_c_188542` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `2eac63644a9eb139` |
+| `RI_ConstraintTrigger_c_188543` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `c810281a39a73583` |
+| `chladivo_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `0af21b97a25b8f5e` |
+| `chladivo_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `870a03bc59a6efc8` |
+| `chladivo_odvozene` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_chladivo_odvozene()` | `e8a00ef156fe1794` |
+| `chladivo_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `8d1abcb0cf8fadd3` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `c4bda54dad10d15d` |
+| `trg_fill_vzt` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_fill_vzt()` | `0f958c43c52580fa` |
+| `trg_vzt_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_from_bojlery()` | `d00a477ab1f2b75b` |
+| `trg_vzt_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_from_bojlery()` | `c8e77db0facb15c5` |
+| `trg_vzt_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_from_bojlery()` | `cc5f77cb28bba820` |
+| `vzt_over_pripojky_vzduchu` | AFTER | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_vzt_over_pripojky_vzduchu()` | `ab37895b82422aef` |
+
+### `evidence.VZT ROZVODY`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | — | — | `4b69ec2de28223f2` |
+| `geometry` | `postgis.geometry(MultiLineString,3857)` | False | — | — | — |
+| `typ` | `character varying` | False | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
+| `patro` | `character varying` | False | — | — | — |
+| `místnost` | `character varying` | False | — | — | — |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `VZT ROZVODY_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `VZT ROZVODY_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `VZT ROZVODY_pkey` | `btree` | `fid` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_188547` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `82b3c42c5a47ae83` |
+| `RI_ConstraintTrigger_c_188548` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `26427296e4d2e7e6` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `c6c611b0be88cfc7` |
 
 ### `evidence.VÝTAHY`
 
@@ -1884,6 +2337,173 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_c_131395` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `e437f391fca1f4e8` |
 | `RI_ConstraintTrigger_c_131396` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `9a0b9e1f6179bc67` |
 
+### `evidence.chladivove_potrubi`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | `d` | — | — |
+| `edge_id` | `bigint` | True | — | — | `fd2cf6621b91a762` |
+| `chladivovy_okruh_id` | `text` | True | — | — | — |
+| `start_node_id` | `bigint` | False | — | — | — |
+| `end_node_id` | `bigint` | False | — | — | — |
+| `vetev` | `text` | False | — | — | — |
+| `otevreno` | `boolean` | True | — | — | `b5bea41b6c623f7c` |
+| `DN` | `integer` | False | — | — | — |
+| `materiál` | `text` | False | — | — | — |
+| `popis` | `text` | False | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
+| `patro` | `character varying` | False | — | — | — |
+| `místnost` | `character varying` | False | — | — | — |
+| `mistnost_id` | `text` | False | — | — | — |
+| `bez_chladu` | `boolean` | False | — | — | — |
+| `geom` | `postgis.geometry(MultiLineString,3857)` | False | — | — | — |
+| `smer` | `bigint` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chladivove_potrubi_check` | CHECK | `start_node_id, end_node_id` | — | True | — | `7683868444aa9b92` |
+| `chladivove_potrubi_chladivovy_okruh_id_end_node_id_fkey` | FK | `chladivovy_okruh_id, end_node_id` | `evidence.chladivove_uzly(chladivovy_okruh_id, node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `2867f5b82bda522b` |
+| `chladivove_potrubi_chladivovy_okruh_id_fkey` | FK | `chladivovy_okruh_id` | `evidence.CHLADIVOVE_OKRUHY(chladivovy_okruh_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `f9c4f8c4977f7f21` |
+| `chladivove_potrubi_chladivovy_okruh_id_not_null` | NOT NULL | `chladivovy_okruh_id` | — | True | — | `74a059b070baa79f` |
+| `chladivove_potrubi_chladivovy_okruh_id_start_node_id_fkey` | FK | `chladivovy_okruh_id, start_node_id` | `evidence.chladivove_uzly(chladivovy_okruh_id, node_id)` | True | DELETE NO ACTION; UPDATE NO ACTION | `fd686b96e3eacd99` |
+| `chladivove_potrubi_edge_id_key` | UNIQUE | `edge_id` | — | True | — | `ab00ea0ad4660a99` |
+| `chladivove_potrubi_edge_id_not_null` | NOT NULL | `edge_id` | — | True | — | `eb362595e96a3a69` |
+| `chladivove_potrubi_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `chladivove_potrubi_otevreno_not_null` | NOT NULL | `otevreno` | — | True | — | `a6ad9b3f45a27942` |
+| `chladivove_potrubi_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `chladivove_potrubi_smer_check` | CHECK | `smer` | — | True | — | `a7bd8d4e7bf7abfe` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
+
+Odložitelná omezení:
+
+| Omezení | Výchozí okamžik kontroly |
+| --- | --- |
+| `chladivove_potrubi_chladivovy_okruh_id_end_node_id_fkey` | konec transakce |
+| `chladivove_potrubi_chladivovy_okruh_id_start_node_id_fkey` | konec transakce |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chladivove_potrubi_edge_id_key` | `btree` | `edge_id` | True | False | True | — |
+| `chladivove_potrubi_end_idx` | `btree` | `chladivovy_okruh_id, end_node_id` | False | False | True | — |
+| `chladivove_potrubi_geom_idx` | `gist` | `geom` | False | False | True | — |
+| `chladivove_potrubi_pkey` | `btree` | `fid` | True | True | True | — |
+| `chladivove_potrubi_start_idx` | `btree` | `chladivovy_okruh_id, start_node_id` | False | False | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_181681` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `7953cbfb667d1dc2` |
+| `RI_ConstraintTrigger_c_181682` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `89c7d0bfb092a446` |
+| `RI_ConstraintTrigger_c_181686` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b7bb12b50dfda6c7` |
+| `RI_ConstraintTrigger_c_181687` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `2304cbc28990d6c2` |
+| `RI_ConstraintTrigger_c_181691` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `48cba6a2d1faef0f` |
+| `RI_ConstraintTrigger_c_181692` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `5bca9dfbf3d3ffad` |
+| `RI_ConstraintTrigger_c_188422` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `f0e18ccec49fd3db` |
+| `RI_ConstraintTrigger_c_188423` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `947b222b545861df` |
+| `chladivo_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `18b1a9032b4c8b44` |
+| `chladivo_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `a23571ecb92dbd9a` |
+| `chladivo_odvozene` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_chladivo_odvozene()` | `70eee4916f0e751d` |
+| `chladivo_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `a96a8628a9c07e2c` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `fcfb3f6227bcfca6` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `afcbfb948ab62b2b` |
+
+### `evidence.chladivove_uzly`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | `d` | — | — |
+| `node_id` | `bigint` | True | — | — | `31b1b15b6c95f7db` |
+| `chladivovy_okruh_id` | `text` | True | — | — | — |
+| `typ` | `text` | True | — | — | — |
+| `otevreno` | `boolean` | True | — | — | `b5bea41b6c623f7c` |
+| `popis` | `text` | False | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
+| `patro` | `character varying` | False | — | — | — |
+| `místnost` | `character varying` | False | — | — | — |
+| `mistnost_id` | `text` | False | — | — | — |
+| `geom` | `postgis.geometry(Point,3857)` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chladivove_uzly_chladivovy_okruh_id_fkey` | FK | `chladivovy_okruh_id` | `evidence.CHLADIVOVE_OKRUHY(chladivovy_okruh_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `f9c4f8c4977f7f21` |
+| `chladivove_uzly_chladivovy_okruh_id_node_id_key` | UNIQUE | `chladivovy_okruh_id, node_id` | — | True | — | `676933308fa14fd8` |
+| `chladivove_uzly_chladivovy_okruh_id_not_null` | NOT NULL | `chladivovy_okruh_id` | — | True | — | `74a059b070baa79f` |
+| `chladivove_uzly_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `chladivove_uzly_node_id_key` | UNIQUE | `node_id` | — | True | — | `56b2ce2fe4e0923a` |
+| `chladivove_uzly_node_id_not_null` | NOT NULL | `node_id` | — | True | — | `24386470cd1107b2` |
+| `chladivove_uzly_otevreno_not_null` | NOT NULL | `otevreno` | — | True | — | `a6ad9b3f45a27942` |
+| `chladivove_uzly_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `chladivove_uzly_typ_not_null` | NOT NULL | `typ` | — | True | — | `a9ae62df7a537b13` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chladivove_uzly_chladivovy_okruh_id_node_id_key` | `btree` | `chladivovy_okruh_id, node_id` | True | False | True | — |
+| `chladivove_uzly_geom_idx` | `gist` | `geom` | False | False | True | — |
+| `chladivove_uzly_node_id_key` | `btree` | `node_id` | True | False | True | — |
+| `chladivove_uzly_pkey` | `btree` | `fid` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_a_181684` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `8cff97b953b9c43a` |
+| `RI_ConstraintTrigger_a_181685` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `584913d5879e4561` |
+| `RI_ConstraintTrigger_a_181689` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `d17077f6144bad29` |
+| `RI_ConstraintTrigger_a_181690` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `326d0bdcb370044b` |
+| `RI_ConstraintTrigger_a_181701` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a2f8d5752cd43a75` |
+| `RI_ConstraintTrigger_a_181702` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `d7f91fabdd24154e` |
+| `RI_ConstraintTrigger_a_181706` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `528dcadd7968027a` |
+| `RI_ConstraintTrigger_a_181707` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `60ce0d576bb4f4cb` |
+| `RI_ConstraintTrigger_a_181720` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `c81ef37eeb716178` |
+| `RI_ConstraintTrigger_a_181721` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `e097b58164f92f3a` |
+| `RI_ConstraintTrigger_a_181725` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `be1069fcab2f9ef2` |
+| `RI_ConstraintTrigger_a_181726` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `6fb1731abf41afe3` |
+| `RI_ConstraintTrigger_c_181657` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `81559f32e28ffea7` |
+| `RI_ConstraintTrigger_c_181658` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `a55688b34dd8f3ee` |
+| `RI_ConstraintTrigger_c_188427` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `a032d60ceb1d9795` |
+| `RI_ConstraintTrigger_c_188428` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `93b2172ef4333590` |
+| `chladivo_delete` | AFTER | DELETE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `4d6e842e21bb13ef` |
+| `chladivo_insert` | AFTER | INSERT | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `1cc4d58b31540c42` |
+| `chladivo_update` | AFTER | UPDATE | STATEMENT | `O` | False | `evidence.trg_chladivo_prepocet()` | `e2c3d620ee34249c` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `4c48bc61de6a5c6c` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `bfac9446e62b05d6` |
+
+### `evidence.mistnosti_zamek_parovani`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `boolean` | True | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mistnosti_zamek_parovani_id_check` | CHECK | `id` | — | True | — | `cb1fe0a9f570761c` |
+| `mistnosti_zamek_parovani_id_not_null` | NOT NULL | `id` | — | True | — | `6d7506d8233cbea9` |
+| `mistnosti_zamek_parovani_pkey` | PK | `id` | — | True | — | `8c8464f42472e42e` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mistnosti_zamek_parovani_pkey` | `btree` | `id` | True | True | True | — |
+
 ### `evidence.plynovod`
 
 Typ: **table**; vlastník: `tra`.
@@ -1896,7 +2516,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `páteřní rozvod` | `boolean` | False | — | — | — |
 | `vnitřní rozvod` | `boolean` | False | — | — | — |
 | `geom` | `postgis.geometry(MultiLineString,3857)` | False | — | — | — |
@@ -1907,12 +2527,22 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `plynovod_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `plynovod_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
 | Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `plynovod_pkey` | `btree` | `fid` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_188432` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `fd884c0d499ef202` |
+| `RI_ConstraintTrigger_c_188433` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `c47fcb776ecd1551` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `ca65b31d7344b4f6` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `be15de78c97a64cb` |
 
 ### `evidence.plynovod GASNET`
 
@@ -1962,7 +2592,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `vnitřní rozvod` | `boolean` | False | — | — | — |
 | `páteřní rozvod` | `boolean` | False | — | — | — |
 | `neovereno` | `boolean` | False | — | — | — |
@@ -1974,6 +2604,7 @@ Omezení:
 | --- | --- | --- | --- | --- | --- | --- |
 | `plynovodni_potrubi_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `plynovodni_potrubi_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
@@ -1988,8 +2619,12 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_188457` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `5bf303bb6236d08b` |
+| `RI_ConstraintTrigger_c_188458` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `d48f50f66437ba7e` |
 | `set_nodes_plynovodni_potrubi_trg` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.set_nodes_plynovodni_potrubi()` | `3bb25be80ab577ea` |
 | `trg_recompute_network_plyn_potrubi` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_network_plyn()` | `0577d31e8c374798` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `47931aa2fabca51d` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `559e2889c17f09f5` |
 
 ### `evidence.plynovodni_uzly`
 
@@ -2006,7 +2641,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `vnitřní rozvod` | `boolean` | False | — | — | — |
 | `páteřní rozvod` | `boolean` | False | — | — | — |
 | `geom` | `postgis.geometry(Point,3857)` | False | — | — | — |
@@ -2019,6 +2654,7 @@ Omezení:
 | `plynovodni_uzly_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `plynovodni_uzly_typ_check` | CHECK | `typ` | — | True | — | `a1df01e9e0208101` |
 | `plynovodny_uzly_unique` | UNIQUE | `node_id` | — | True | — | `56b2ce2fe4e0923a` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
@@ -2033,8 +2669,12 @@ Triggery včetně interních FK triggerů:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `RI_ConstraintTrigger_a_91851` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `41a8646a0fcb289b` |
 | `RI_ConstraintTrigger_a_91852` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `7c26c55d0e793f4a` |
+| `RI_ConstraintTrigger_c_188402` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `c8d1988215e723f6` |
+| `RI_ConstraintTrigger_c_188403` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `6c113de37545c34d` |
 | `trg_recompute_network_plyn_uzly` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_network_plyn()` | `6450c2ed1118f4fc` |
 | `trg_recompute_plynova_zarizeni_from_uzly` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_plynova_zarizeni_from_uzly()` | `1892e8f12927bbc8` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `5940f7de5cb14c2a` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `cc0c6213e04e4138` |
 
 ### `evidence.topeni_potrubi`
 
@@ -2046,7 +2686,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `popis` | `character varying(100)` | False | — | — | — |
 | `topny_okruh` | `character varying(100)` | False | — | — | — |
 | `edge_id` | `bigint` | False | — | — | `ec1b7f2e99920d27` |
@@ -2079,6 +2719,7 @@ Omezení:
 | `topení_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `topení_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `topení_topne_okruhy_fk` | FK | `topny_okruh` | `evidence.TOPNE_OKRUHY(topny_okruh)` | True | DELETE SET NULL; UPDATE CASCADE | `2bd92b7e1a764825` |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 
 Indexy:
 
@@ -2097,6 +2738,8 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_c_188462` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b056affaf03919dd` |
+| `RI_ConstraintTrigger_c_188463` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `62e54d8dc2018228` |
 | `RI_ConstraintTrigger_c_91963` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `d982bf683f4eac76` |
 | `RI_ConstraintTrigger_c_91964` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `f36364da360ee2ab` |
 | `RI_ConstraintTrigger_c_91971` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `3964f59d4e94b486` |
@@ -2107,6 +2750,8 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_c_93192` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `9f2877b144577c85` |
 | `trg_fill_topeni_potrubi` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_fill_topeni_potrubi()` | `e1dfb917e3406fb1` |
 | `trg_recompute_topeni_from_topeni_potrubi` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_network()` | `4f8a8fea17b9ceb9` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `3b4c52b1c4527a1e` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `33629d8c8d00f4da` |
 
 ### `evidence.topeni_uzly`
 
@@ -2130,6 +2775,7 @@ Omezení:
 
 | Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `fyzicka_mistnost_fk` | FK | `budova, mistnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `dbb172d06498538f` |
 | `topeni_uzly_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `topeni_uzly_node_id_key` | UNIQUE | `node_id` | — | True | — | `56b2ce2fe4e0923a` |
 | `topeni_uzly_node_id_not_null` | NOT NULL | `node_id` | — | True | — | `24386470cd1107b2` |
@@ -2159,6 +2805,10 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_a_105370` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `ee882968e1801aa9` |
 | `RI_ConstraintTrigger_a_105374` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `58f9da093fc706af` |
 | `RI_ConstraintTrigger_a_105375` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `5a6174b352c8103b` |
+| `RI_ConstraintTrigger_a_180137` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `2d070dbd8849b51a` |
+| `RI_ConstraintTrigger_a_180138` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `52b0708abde6e35f` |
+| `RI_ConstraintTrigger_a_180142` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `a7d5679e0506e7a7` |
+| `RI_ConstraintTrigger_a_180143` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `bf360f17c3889f4b` |
 | `RI_ConstraintTrigger_a_91969` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `593958b6d21de48f` |
 | `RI_ConstraintTrigger_a_91970` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `316a97d879a653e5` |
 | `RI_ConstraintTrigger_a_91974` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `59798dcfb5decb88` |
@@ -2171,12 +2821,14 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_a_92018` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `2d7c76e9f8dc88a6` |
 | `RI_ConstraintTrigger_a_92025` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_setnull_del()` | `fc615efb9da66e2a` |
 | `RI_ConstraintTrigger_a_92026` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `dced358c1027dc61` |
+| `RI_ConstraintTrigger_c_188557` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `ea4f5ee69763eac4` |
+| `RI_ConstraintTrigger_c_188558` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `b8189ee017e2eff6` |
 | `RI_ConstraintTrigger_c_91932` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `2b48180f5dc36ef0` |
 | `RI_ConstraintTrigger_c_91933` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `e84f6ebbfc8a542d` |
 | `RI_ConstraintTrigger_c_93864` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `87c0a233749f812d` |
 | `RI_ConstraintTrigger_c_93865` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `4b582d1cab005f41` |
-| `trg_recompute_topeni_from_topeni_uzly` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_topeni_network()` | `20840d10706e66a4` |
-| `trg_update_topeni_potrubi_otevreno_from_uzly` | AFTER | UPDATE | ROW | `O` | False | `evidence.trg_update_topeni_potrubi_otevreno_from_uzly()` | `691de861e77a06c3` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `5a7975cdc671ab8a` |
+| `trg_recompute_topeni_from_topeni_uzly` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_refresh_topeni_potrubi_from_uzly()` | `db7426d8ddbc00a0` |
 
 ### `evidence.vodomery_identifikace`
 
@@ -2314,7 +2966,7 @@ Typ: **table**; vlastník: `tra`.
 | `budova` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `vnitřní rozvod` | `boolean` | False | — | — | — |
 | `páteřní rozvod` | `boolean` | False | — | — | — |
 | `požární voda` | `boolean` | False | — | — | — |
@@ -2323,13 +2975,16 @@ Typ: **table**; vlastník: `tra`.
 | `za_filtrem` | `boolean` | True | — | — | `fcbcf165908dd18a` |
 | `neovereno` | `boolean` | False | — | — | — |
 | `geom` | `postgis.geometry(MultiLineString,3857)` | False | — | — | — |
+| `stav_tuv` | `text` | False | — | — | — |
 
 Omezení:
 
 | Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 | `vodovodni_potrubi_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `vodovodni_potrubi_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `vodovodni_potrubi_stav_tuv_check` | CHECK | `stav_tuv` | — | True | — | `0b76a194301d77eb` |
 | `vodovodni_potrubi_za_filtrem_not_null` | NOT NULL | `za_filtrem` | — | True | — | `a9bb8fc452b8327d` |
 | `vodovodni_potrubi_za_redukcnim_ventilem_not_null` | NOT NULL | `za_redukcnim_ventilem` | — | True | — | `9418769a33d7f6b5` |
 
@@ -2346,8 +3001,12 @@ Triggery včetně interních FK triggerů:
 
 | Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `trg_recompute_network_potrubi` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_network()` | `e33e59bcbc1ef1a6` |
+| `RI_ConstraintTrigger_c_188467` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `580dfe66a144734f` |
+| `RI_ConstraintTrigger_c_188468` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `2aed2ab9aa12f25a` |
+| `trg_recompute_network_potrubi` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_network()` | `abb3886e3fec9435` |
 | `trg_set_nodes` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.set_nodes_vodovodni_potrubi()` | `e0cd251edc3e4413` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `b4968317d978c891` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `851715a4d9851eea` |
 
 ### `evidence.vodovodni_uzly`
 
@@ -2359,12 +3018,12 @@ Typ: **table**; vlastník: `tra`.
 | `větev` | `character varying(30)` | False | — | — | — |
 | `popis` | `character varying(30)` | False | — | — | — |
 | `node_id` | `bigint` | False | — | — | `5f1044c4f8ec9de2` |
-| `typ` | `character varying(20)` | False | — | — | — |
+| `typ` | `character varying(20)` | True | — | — | — |
 | `otevřeno` | `boolean` | False | — | — | — |
 | `budova` | `character varying` | False | — | — | — |
 | `patro` | `character varying` | False | — | — | — |
 | `místnost` | `character varying` | False | — | — | — |
-| `mistnost_id` | `text` | False | — | `s` | `9a18f1bae8f7c7d1` |
+| `mistnost_id` | `text` | False | — | — | — |
 | `vnitřní rozvod` | `boolean` | False | — | — | — |
 | `páteřní rozvod` | `boolean` | False | — | — | — |
 | `geom` | `postgis.geometry(Point,3857)` | False | — | — | — |
@@ -2373,7 +3032,9 @@ Omezení:
 
 | Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `umisteni_mistnosti_fk` | FK | `budova, místnost, mistnost_id` | `evidence.MÍSTNOSTI(budova, místnost, mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `718dadc8f1f5bb08` |
 | `vodovodni_uzly_typ_check` | CHECK | `typ` | — | True | — | `e9ff6f109e3cf7b3` |
+| `vodovodni_uzly_typ_not_null` | NOT NULL | `typ` | — | True | — | `a9ae62df7a537b13` |
 | `vodovodní uzly_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
 | `vodovodní uzly_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
 | `vodovodní_uzly_unique` | UNIQUE | `node_id` | — | True | — | `56b2ce2fe4e0923a` |
@@ -2393,8 +3054,79 @@ Triggery včetně interních FK triggerů:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `RI_ConstraintTrigger_a_130932` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_restrict_del()` | `52be7da1517ce001` |
 | `RI_ConstraintTrigger_a_130933` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_cascade_upd()` | `497a925254a614c1` |
+| `RI_ConstraintTrigger_a_180775` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `d480a05b033157b5` |
+| `RI_ConstraintTrigger_a_180776` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `49d5602947dc385f` |
+| `RI_ConstraintTrigger_a_180780` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `62bb55477590e321` |
+| `RI_ConstraintTrigger_a_180781` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `7ec20775af2aa576` |
+| `RI_ConstraintTrigger_a_180785` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `6fbd548cd8245a81` |
+| `RI_ConstraintTrigger_a_180786` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `899401bd87a7e180` |
+| `RI_ConstraintTrigger_c_188407` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `b3edf821e10ec2ea` |
+| `RI_ConstraintTrigger_c_188408` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `963a4538678e8ded` |
 | `trg_recompute_network` | AFTER | INSERT, DELETE, UPDATE | STATEMENT | `O` | False | `evidence.trg_recompute_network()` | `665c4d3cc4aa41c1` |
 | `trg_validate_hydrant_node_type` | BEFORE | UPDATE | ROW | `O` | False | `evidence.trg_validate_hydrant_node_type()` | `18f832d3cff5b433` |
+| `umisteni_dopln_mistnost_id` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_dopln_mistnost_id()` | `313dc9be996ef6e0` |
+| `umisteni_zamkni_parovani` | BEFORE | INSERT, UPDATE | STATEMENT | `O` | False | `evidence.trg_zamkni_parovani_mistnosti()` | `1da8d15cce77a137` |
+
+### `evidence.vzt_rozvody_uzly`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | True | `d` | — | — |
+| `node_id` | `bigint` | True | — | — | `bf959ebecc7bc820` |
+| `typ` | `text` | True | — | — | — |
+| `geom` | `postgis.geometry(Point,3857)` | True | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
+| `patro` | `character varying` | False | — | — | — |
+| `místnost` | `character varying` | False | — | — | — |
+| `mistnost_id` | `text` | False | — | `s` | `efd19b27b7e70aa5` |
+| `obsluhovana_mistnost_id` | `text` | False | — | — | — |
+| `otevreno` | `boolean` | False | — | — | — |
+| `popis` | `text` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fyzicka_mistnost_fk` | FK | `budova, místnost` | `evidence.MÍSTNOSTI(budova, místnost)` | True | DELETE NO ACTION; UPDATE CASCADE | `72d7bdd6fcab913b` |
+| `obsluhovana_mistnost_fk` | FK | `obsluhovana_mistnost_id` | `evidence.MÍSTNOSTI(mistnost_id)` | True | DELETE NO ACTION; UPDATE CASCADE | `b388af172066486a` |
+| `vzt_rozvody_uzly_fid_not_null` | NOT NULL | `fid` | — | True | — | `3be7c61652b10307` |
+| `vzt_rozvody_uzly_geom_not_null` | NOT NULL | `geom` | — | True | — | `3ed5d6b874eef267` |
+| `vzt_rozvody_uzly_node_id_key` | UNIQUE | `node_id` | — | True | — | `56b2ce2fe4e0923a` |
+| `vzt_rozvody_uzly_node_id_not_null` | NOT NULL | `node_id` | — | True | — | `24386470cd1107b2` |
+| `vzt_rozvody_uzly_pkey` | PK | `fid` | — | True | — | `908d57b295dd44b8` |
+| `vzt_rozvody_uzly_typ_not_null` | NOT NULL | `typ` | — | True | — | `a9ae62df7a537b13` |
+| `vzt_uzly_obsluhovana_mistnost` | CHECK | `typ, obsluhovana_mistnost_id` | — | True | — | `89fb13c3116728c4` |
+| `vzt_uzly_otevreno` | CHECK | `typ, otevreno` | — | True | — | `49e00001de8dcbb3` |
+| `vzt_uzly_typ` | CHECK | `typ` | — | True | — | `4937c778e542ac84` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `vzt_rozvody_uzly_geom_idx` | `gist` | `geom` | False | False | True | — |
+| `vzt_rozvody_uzly_node_id_key` | `btree` | `node_id` | True | False | True | — |
+| `vzt_rozvody_uzly_pkey` | `btree` | `fid` | True | True | True | — |
+
+Triggery včetně interních FK triggerů:
+
+| Název | Čas | Událost | Úroveň | Režim | Interní | Funkce | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RI_ConstraintTrigger_a_182787` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `b0fdd8addd3a7fc9` |
+| `RI_ConstraintTrigger_a_182788` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `a52d3c3d9e2843cf` |
+| `RI_ConstraintTrigger_a_182792` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `4b5e0d7139b4d881` |
+| `RI_ConstraintTrigger_a_182793` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `437099c283a3ca76` |
+| `RI_ConstraintTrigger_a_182797` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `06b7e8ccc6af52b3` |
+| `RI_ConstraintTrigger_a_182798` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `d9a8a84397f11446` |
+| `RI_ConstraintTrigger_a_182802` | AFTER | DELETE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_del()` | `22cf82f837d9465b` |
+| `RI_ConstraintTrigger_a_182803` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_noaction_upd()` | `8832ac297e11142a` |
+| `RI_ConstraintTrigger_c_188552` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `bf33b542574610d9` |
+| `RI_ConstraintTrigger_c_188553` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `5538279956d644c0` |
+| `RI_ConstraintTrigger_c_188562` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `f7731663f1de6207` |
+| `RI_ConstraintTrigger_c_188563` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `29ed4f3aecc97efb` |
+| `prazdne_umisteni_na_null` | BEFORE | INSERT, UPDATE | ROW | `O` | False | `evidence.trg_prazdne_umisteni_na_null()` | `41a215355ee7b91c` |
+| `vzt_over_zmenu_typu_uzlu` | BEFORE | UPDATE | ROW | `O` | False | `evidence.trg_vzt_over_zmenu_typu_uzlu()` | `0ae43c7710bccdab` |
 
 ### `evidence.v_DVEŘE`
 
@@ -2441,6 +3173,26 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `bcce39121e71fd3b`; zdroj
 | `budova` | `character varying(10)` | False | — | — | — |
 | `foto` | `text` | False | — | — | — |
 | `mistnost_id` | `text` | False | — | — | — |
+| `revize_id` | `integer` | False | — | — | — |
+| `revize_datum` | `date` | False | — | — | — |
+| `revize_delka_platnosti` | `numeric(4,2)` | False | — | — | — |
+| `revize_datum_platnosti` | `date` | False | — | — | — |
+| `revize_typ_zarizeni` | `character varying(100)` | False | — | — | — |
+| `revize_nazev` | `character varying(255)` | False | — | — | — |
+| `revize_dodavatel` | `character varying(200)` | False | — | — | — |
+| `revize_servisni_smlouva` | `character varying(500)` | False | — | — | — |
+| `revize_soubor` | `character varying(500)` | False | — | — | — |
+| `revize_poznamka` | `text` | False | — | — | — |
+
+### `evidence.v_HROMOSVODY`
+
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `4423c20186d4f113`; zdrojové relace: `evidence.HROMOSVODY`, `revize.v_aktualni_revize`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | False | — | — | — |
+| `geom` | `postgis.geometry(MultiLineString,3857)` | False | — | — | — |
+| `budova` | `character varying` | False | — | — | — |
 | `revize_id` | `integer` | False | — | — | — |
 | `revize_datum` | `date` | False | — | — | — |
 | `revize_delka_platnosti` | `numeric(4,2)` | False | — | — | — |
@@ -2515,7 +3267,7 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `8df5c235e2d3feff`; zdroj
 
 ### `evidence.v_KLIMATIZACE`
 
-Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `a13b2c110b9f857a`; zdrojové relace: `evidence.KLIMATIZACE`, `revize.v_aktualni_revize`.
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `90b152b20426dbbf`; zdrojové relace: `evidence.KLIMATIZACE`, `revize.v_aktualni_revize`.
 
 | Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -2544,6 +3296,11 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `a13b2c110b9f857a`; zdroj
 | `revize_soubor` | `character varying(500)` | False | — | — | — |
 | `revize_poznamka` | `text` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
+| `mimo_provoz` | `boolean` | False | — | — | — |
+| `bez_chladu` | `boolean` | False | — | — | — |
+| `chladivovy_okruh_id` | `text` | False | — | — | — |
+| `node_id_privod_chladivo` | `bigint` | False | — | — | — |
+| `node_id_zpatecka_chladivo` | `bigint` | False | — | — | — |
 
 ### `evidence.v_MANOMETRY`
 
@@ -2820,7 +3577,7 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `cdfceb88ed012040`; zdroj
 
 ### `evidence.v_VZT`
 
-Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `5c3f23ca5ae913cf`; zdrojové relace: `evidence.VZT`, `revize.v_aktualni_revize`.
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `80131087e645937d`; zdrojové relace: `evidence.VZT`, `revize.v_aktualni_revize`.
 
 | Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -2849,6 +3606,15 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `5c3f23ca5ae913cf`; zdroj
 | `revize_soubor` | `character varying(500)` | False | — | — | — |
 | `revize_poznamka` | `text` | False | — | — | — |
 | `foto` | `character varying` | False | — | — | — |
+| `zpusob_ohrevu` | `text` | False | — | — | — |
+| `bez_chladu` | `boolean` | False | — | — | — |
+| `chladivovy_okruh_id` | `text` | False | — | — | — |
+| `node_id_privod_chladivo` | `bigint` | False | — | — | — |
+| `node_id_zpatecka_chladivo` | `bigint` | False | — | — | — |
+| `node_id_privod_zvenku` | `bigint` | False | — | — | — |
+| `node_id_vyfuk_ven` | `bigint` | False | — | — | — |
+| `node_id_vystup_do_prostoru` | `bigint` | False | — | — | — |
+| `node_id_zpatecka_z_prostoru` | `bigint` | False | — | — | — |
 
 ### `evidence.v_VÝTAHY`
 
@@ -2927,6 +3693,29 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `e2ba66585df500f6`; zdroj
 | `foto` | `character varying` | False | — | — | — |
 | `tel_číslo` | `bigint` | False | — | — | — |
 
+### `evidence.v_bojlery_s_privodem_vody`
+
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `a5fe1872aea1102d`; zdrojové relace: `evidence.BOJLERY`, `evidence.vodovodni_potrubi`, `evidence.vodovodni_uzly`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `fid` | `bigint` | False | — | — | — |
+| `node_id_studena` | `bigint` | False | — | — | — |
+| `node_id_tepla` | `bigint` | False | — | — | — |
+| `node_id_cirkulace` | `bigint` | False | — | — | — |
+| `zpusob_ohrevu` | `text` | False | — | — | — |
+| `bez_tepla` | `boolean` | False | — | — | — |
+
+### `evidence.v_hrany_vodovodni_site`
+
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `1b29fd15826a4a9b`; zdrojové relace: `evidence.v_bojlery_s_privodem_vody`, `evidence.vodovodni_potrubi`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `start_node_id` | `bigint` | False | — | — | — |
+| `end_node_id` | `bigint` | False | — | — | — |
+| `edge_id` | `bigint` | False | — | — | — |
+
 ### `evidence.v_kontrola_topeni_potrubi`
 
 Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `cb48e42af82c05ef`; zdrojové relace: `evidence.topeni_potrubi`, `evidence.topeni_uzly`.
@@ -2951,6 +3740,24 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `cb48e42af82c05ef`; zdroj
 | `bez_tepla` | `boolean` | False | — | — | — |
 | `kontrola` | `text` | False | — | — | — |
 
+### `evidence.v_pripojeni_vzt_a_bojleru`
+
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `5abc3e387a571578`; zdrojové relace: `evidence.BOJLERY`, `evidence.VZT`, `evidence.topeni_uzly`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `topny_okruh` | `text` | False | — | — | — |
+| `node_id_privod` | `bigint` | False | — | — | — |
+| `node_id_zpatecka` | `bigint` | False | — | — | — |
+
+### `evidence.BOJLERY_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.BOJLERY.fid` |
+
 ### `evidence.budovy_fid_seq`
 
 Typ: **sequence**; vlastník: `tra`.
@@ -2958,6 +3765,38 @@ Typ: **sequence**; vlastník: `tra`.
 | Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | — |
+
+### `evidence.chladivove_potrubi_edge_id_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.chladivove_potrubi.edge_id` |
+
+### `evidence.chladivove_potrubi_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.chladivove_potrubi.fid` |
+
+### `evidence.chladivove_uzly_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.chladivove_uzly.fid` |
+
+### `evidence.chladivove_uzly_node_id_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.chladivove_uzly.node_id` |
 
 ### `evidence.dvere_fid_seq`
 
@@ -2990,6 +3829,14 @@ Typ: **sequence**; vlastník: `tra`.
 | Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | — |
+
+### `evidence.hromosvody_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 2 | 1 | 1 | 9223372036854775807 | 1 | False | — |
 
 ### `evidence.hydranty_fid_seq`
 
@@ -3110,6 +3957,14 @@ Typ: **sequence**; vlastník: `tra`.
 | Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | — |
+
+### `evidence.posuvne_dvere_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.POSUVNÉ DVEŘE.fid` |
 
 ### `evidence.pozarni_rolety_fid_seq`
 
@@ -3287,6 +4142,30 @@ Typ: **sequence**; vlastník: `tra`.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | — |
 
+### `evidence.vzt_rozvody_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | — |
+
+### `evidence.vzt_rozvody_uzly_fid_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.vzt_rozvody_uzly.fid` |
+
+### `evidence.vzt_rozvody_uzly_node_id_seq`
+
+Typ: **sequence**; vlastník: `tra`.
+
+| Datový typ | Start | Krok | Min | Max | Cache | Cyklus | Vlastněný sloupec |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bigint` | 1 | 1 | 1 | 9223372036854775807 | 1 | False | `evidence.vzt_rozvody_uzly.node_id` |
+
 ### `evidence.zavory_fid_seq`
 
 Typ: **sequence**; vlastník: `tra`.
@@ -3323,15 +4202,20 @@ Typ: **sequence**; vlastník: `tra`.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `check_vodomer_node_typ()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `c3c17d047d7bbc4c` |
 | `check_zdroje_tepla_zarizeni()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `390ca1eb12d39896` |
+| `chladivo_konce(p evidence.chladivove_potrubi)` | function | `TABLE(a bigint, b bigint)` | `sql` | stable | False | `tra` | — | `d444505867371d20` |
+| `chladivo_vysledky(okruh text)` | function | `TABLE(druh text, id bigint, bez boolean, vetev text, smer bigint)` | `sql` | stable | False | `tra` | — | `64fc165d1c06e2ea` |
+| `kod_mistnosti(b text, r text)` | function | `text` | `sql` | immutable | False | `tra` | — | `01ba4719c80b6fe9` |
+| `prepocet_chladiva(okruh text)` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `3a2786a7e950906c` |
 | `propagate_racky_location_to_mar_cpu_prevodniky()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `310e3611bc6c00a3` |
 | `propagate_racky_location_to_opticke_vany()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `f8015755fae918d8` |
 | `propagate_racky_location_to_switche()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `d8e9c0955f1699bc` |
 | `recompute_hydranty()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `b574e1a86f7e4e6f` |
-| `recompute_network()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `ff9e4a0d6e016f20` |
+| `recompute_network()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `f4ca98ae64468ded` |
 | `recompute_network_plyn()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `1190fa3418346edd` |
 | `recompute_plynova_zarizeni_bez_plynu()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `dd1a6a9ff1d3640f` |
-| `recompute_topeni_network()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `0f0863f26f7890b4` |
+| `recompute_topeni_network()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `bddfcfb50157a442` |
 | `refresh_hydranty_bez_vody()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `8bc259871b7406fe` |
+| `refresh_stav_tuv()` | function | `void` | `plpgsql` | volatile | False | `tra` | — | `96db964f526ebdf5` |
 | `set_nodes_plynovodni_potrubi()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `124dc17e5e43ee2e` |
 | `set_nodes_vodovodni_potrubi()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `0df8dc39cfb1299a` |
 | `sync_mar_cpu_prevodniky_location_from_rack()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `6fc147bcc0869796` |
@@ -3339,16 +4223,29 @@ Typ: **sequence**; vlastník: `tra`.
 | `sync_switche_location_from_rack()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `53bd5345e3af79cc` |
 | `sync_vodomer_geom_from_node()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `34278f36bcf841f1` |
 | `trg_check_hydrant_node()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `08552d7bef679745` |
+| `trg_chladivo_odvozene()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `261da7e583e0c539` |
+| `trg_chladivo_prepocet()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `65daf76e4619a11b` |
+| `trg_dopln_mistnost_id()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `ac89cbd197eaf43f` |
+| `trg_fill_bojler()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `e094efe46fa003ae` |
 | `trg_fill_radiatory()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `3123e883af5a0bcd` |
 | `trg_fill_topeni_potrubi()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `65f235b9db71fce8` |
-| `trg_fill_vzt()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `19efb7bb789183c2` |
+| `trg_fill_vzt()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `40c364548e2f6708` |
+| `trg_prazdne_umisteni_na_null()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `0028765e53bc06b6` |
+| `trg_prejmenuj_mistnost_plosiny()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `2aecc1bed5b6b6e5` |
+| `trg_prirad_cekajici_umisteni()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `7267a9340fd6faf6` |
 | `trg_recompute_network()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `d8e15c29ba3fabd6` |
 | `trg_recompute_network_plyn()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `e72c64019237a46d` |
 | `trg_recompute_plynova_zarizeni_from_uzly()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `e72c64019237a46d` |
 | `trg_recompute_plynova_zarizeni_from_zarizeni()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `688bb38a686cf5ba` |
+| `trg_recompute_topeni_from_bojlery()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `b842f3acfd6813fb` |
 | `trg_recompute_topeni_network()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `fdbd7f36e0a01d43` |
+| `trg_refresh_topeni_potrubi_from_uzly()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `c7729e7d77695bd4` |
 | `trg_update_topeni_potrubi_otevreno_from_uzly()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `e32637c96d047529` |
 | `trg_validate_hydrant_node_type()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `b66407435ced0bf7` |
+| `trg_voda_bojlery()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `d26d36d34a6a4ce6` |
+| `trg_vzt_over_pripojky_vzduchu()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `c23a92764a21b4c0` |
+| `trg_vzt_over_zmenu_typu_uzlu()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `0c51c295cd7169eb` |
+| `trg_zamkni_parovani_mistnosti()` | function | `trigger` | `plpgsql` | volatile | False | `tra` | — | `357d7203c44ae705` |
 
 ## Schéma `monitoring`
 
@@ -5909,6 +6806,45 @@ Triggery včetně interních FK triggerů:
 | `RI_ConstraintTrigger_c_63269` | AFTER | INSERT | ROW | `O` | True | `pg_catalog.RI_FKey_check_ins()` | `1d3a2d8ea4e4b71a` |
 | `RI_ConstraintTrigger_c_63270` | AFTER | UPDATE | ROW | `O` | True | `pg_catalog.RI_FKey_check_upd()` | `9856fd7d04e51080` |
 
+### `monitoring.vodomery_daily_limit_evaluations`
+
+Typ: **table**; vlastník: `tra`.
+
+| Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `report_date` | `date` | True | — | — | — |
+| `branch_key` | `character varying(40)` | True | — | — | — |
+| `status` | `character varying(24)` | True | — | — | — |
+| `daily_limit` | `numeric(12,3)` | False | — | — | — |
+| `scvk_consumption` | `numeric(12,3)` | False | — | — | — |
+| `exceedance` | `numeric(12,3)` | False | — | — | — |
+| `reason_code` | `character varying(40)` | False | — | — | — |
+| `evaluated_at` | `timestamp with time zone` | True | — | — | `28a4dae0461e17af` |
+| `predicted_areal_consumption` | `numeric(12,3)` | False | — | — | — |
+| `actual_areal_consumption` | `numeric(12,3)` | False | — | — | — |
+| `prediction_absolute_error_percent` | `numeric(12,3)` | False | — | — | — |
+
+Omezení:
+
+| Název | Typ | Sloupce | Odkazuje na | Validováno | Akce FK | DDL SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `vodomery_daily_limit_evaluations_branch_key_not_null` | NOT NULL | `branch_key` | — | True | — | `08be101e6e4b1184` |
+| `vodomery_daily_limit_evaluations_evaluated_at_not_null` | NOT NULL | `evaluated_at` | — | True | — | `8f3338e6d460de50` |
+| `vodomery_daily_limit_evaluations_pkey` | PK | `report_date, branch_key` | — | True | — | `c50b69e6711ea853` |
+| `vodomery_daily_limit_evaluations_report_date_not_null` | NOT NULL | `report_date` | — | True | — | `2ec0f1c83fafcdcf` |
+| `vodomery_daily_limit_evaluations_status_not_null` | NOT NULL | `status` | — | True | — | `777d325c7cfc2c75` |
+| `vodomery_daily_limit_nonnegative_check` | CHECK | `daily_limit` | — | True | — | `85db28d358fe02b2` |
+| `vodomery_daily_limit_result_check` | CHECK | `status, exceedance, reason_code, daily_limit, scvk_consumption` | — | True | — | `48da30aeb9061134` |
+| `vodomery_daily_limit_status_check` | CHECK | `status` | — | True | — | `6483ce2abcf295ba` |
+| `vodomery_daily_prediction_values_check` | CHECK | `predicted_areal_consumption, actual_areal_consumption, prediction_absolute_error_percent` | — | True | — | `cb3af43c6a96a9e9` |
+| `vodomery_daily_scvk_nonnegative_check` | CHECK | `scvk_consumption` | — | True | — | `9cc33a6fa1bc359b` |
+
+Indexy:
+
+| Název | Metoda | Klíče/výrazy | UNIQUE | PK | Platný | Predikát SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `vodomery_daily_limit_evaluations_pkey` | `btree` | `report_date, branch_key` | True | True | True | — |
+
 ### `monitoring.vodomery_event_engine_state`
 
 Typ: **table**; vlastník: `tra`.
@@ -8069,7 +9005,7 @@ Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `ed795491f43eb1ac`; zdroj
 
 ### `revize.v_mapa_terminy_zarizeni`
 
-Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `4deeeb910a64e8cb`; zdrojové relace: `evidence.v_DVEŘE`, `evidence.v_HASÍCÍ PŘÍSTROJE`, `evidence.v_HYDRANTY`, `evidence.v_KALORIMETRY`, `evidence.v_KLIMATIZACE`, `evidence.v_PLYNOMĚRY`, `evidence.v_PLYNOVÁ ZAŘÍZENÍ`, `evidence.v_RYCHLOBĚŽNÉ ROLETY`, `evidence.v_SEKČNÍ VRATA`, `evidence.v_SPALINOVÉ CESTY`, `evidence.v_TLAKOVÉ NÁDOBY`, `evidence.v_VODOMĚRY`, `evidence.v_VZT`, `evidence.v_VÝTAHY`, `evidence.v_ZDVIHACÍ PLOŠINY`, `evidence.v_ZÁVORY`.
+Typ: **view**; vlastník: `tra`; definice SQL: SHA-256 `6ed7ca13d692d988`; zdrojové relace: `evidence.v_DVEŘE`, `evidence.v_HASÍCÍ PŘÍSTROJE`, `evidence.v_HROMOSVODY`, `evidence.v_HYDRANTY`, `evidence.v_KALORIMETRY`, `evidence.v_KLIMATIZACE`, `evidence.v_PLYNOMĚRY`, `evidence.v_PLYNOVÁ ZAŘÍZENÍ`, `evidence.v_POŽÁRNÍ ROLETY`, `evidence.v_RYCHLOBĚŽNÉ ROLETY`, `evidence.v_SEKČNÍ VRATA`, `evidence.v_SPALINOVÉ CESTY`, `evidence.v_TLAKOVÉ NÁDOBY`, `evidence.v_VODOMĚRY`, `evidence.v_VZT`, `evidence.v_VÝTAHY`, `evidence.v_ZDVIHACÍ PLOŠINY`, `evidence.v_ZÁVORY`.
 
 | Sloupec | Typ | NOT NULL | Identita | Generovaný | Default SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -8240,7 +9176,7 @@ Typ: **sequence**; vlastník: `tra`.
 
 ## Ověření inventáře
 
-Počty vycházejí z jednoho katalogového snímku. Otisk souhrnných počtů: `bd45f567d64ce573`.
+Počty vycházejí z jednoho katalogového snímku. Otisk souhrnných počtů: `94d1c122b12c15d3`.
 
 Zkratky režimu triggerů: `O` běžně aktivní, `D` vypnutý, `R` jen replica, `A` vždy. Poznámka: zápis `NOT NULL` a defaultu u view odráží katalog pohledu, nikoli přímo zdrojovou tabulku.
 
@@ -8250,7 +9186,7 @@ Zápis `—` u závislostí pohledu znamená žádnou vazbu na inventorované ne
 
 # MSSQL: katalogový snímek
 
-Katalogový snímek: 2026-10-20T13:19:17+00:00; databáze: `monitoring`; SQL Server `16.0.4255.1` (Standard Edition (64-bit)).
+Katalogový snímek: 2026-11-24T14:12:20+00:00; databáze: `monitoring`; SQL Server `16.0.4295.3` (Standard Edition (64-bit)).
 
 Zdroj: systémové katalogy SQL Serveru, jen čtení. Neobsahuje řádky tabulek, hesla, připojení, texty SQL modulů, výrazy defaultů ani oprávnění. Otisky SHA-256 slouží k rozpoznání změny definice, ne k její obnově.
 

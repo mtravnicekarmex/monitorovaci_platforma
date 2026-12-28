@@ -41,6 +41,20 @@ OUTLIER_P90_SPREAD_MULTIPLIER = 25.0
 OUTLIER_STD_MULTIPLIER = 12.0
 OUTLIER_P99_MULTIPLIER = 8.0
 
+# First AREAL readings after the confirmed December 2026 counter adjustments.
+# Both import and review replay must start a new baseline at these readings.
+AREAL_COUNTER_ADJUSTMENTS = {
+    "Bk_P1": datetime(2026, 12, 1, 13, 45, 10),
+    "K_P1": datetime(2026, 12, 1, 12, 30, 11),
+    "K_P5": datetime(2026, 12, 4, 11, 15, 14),
+    "L2-L3_P1": datetime(2026, 12, 7, 10, 0, 4),
+    "L2-L3_P2": datetime(2026, 12, 7, 10, 15, 5),
+    "L2-L3_P3": datetime(2026, 12, 7, 10, 30, 6),
+    "L2-L3_P4": datetime(2026, 12, 7, 10, 45, 7),
+    "L2-L3_P5": datetime(2026, 12, 7, 11, 0, 8),
+    "L2-L3_P8": datetime(2026, 12, 7, 10, 0, 3),
+}
+
 
 def chunked(items, size: int = CHUNK_SIZE):
     for start in range(0, len(items), size):
@@ -659,7 +673,9 @@ def prepare_rows(
         delta = None
         gap_detected = False
         is_valid_row = bool(row.get("platne", True))
-        reset_detected = bool(row.get("reset_detected", False))
+        reset_detected = bool(row.get("reset_detected", False)) or (
+            source_name == "AREAL" and dt == AREAL_COUNTER_ADJUSTMENTS.get(ident)
+        )
 
         if is_valid_row and not reset_detected and prev and prev.get("date") is not None:
             expected_interval = timedelta(minutes=interval)

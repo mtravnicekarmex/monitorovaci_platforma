@@ -42,6 +42,28 @@ def test_mssql_gas_relationship_joins_without_declaring_database_fk():
     assert "dbo.[Zarizeni_plynomery].identifikace = dbo.[Mereni_plynomery].identifikace" in reverse_sql
 
 
+def test_confirmed_counter_adjustment_sets_baseline_even_on_review_replay(monkeypatch):
+    ident = "L2-L3_P8"
+    first = datetime.datetime(2026, 12, 7, 10, 0, 3)
+    step = datetime.timedelta(minutes=15)
+    previous = SimpleNamespace(objem=100, date=first - step, seriove_cislo=1)
+    monkeypatch.setattr(plynomery_db_vse, "get_last_measurements", lambda *a, **k: {ident: previous})
+    monkeypatch.setattr(plynomery_db_vse, "get_recent_delta_stats", lambda *a, **k: {})
+    source = [
+        dict(recid=i + 1, identifikace=ident, date=first + i * step, objem=value,
+             seriove_cislo=1, interval_minutes=15, platne=True)
+        for i, value in enumerate([5000.0, 5000.2, 5000.2])
+    ]
+    rows, reviews = plynomery_db_vse.prepare_rows(
+        None, source, "AREAL", include_outlier_reviews=True,
+        review_overrides={(ident, first, "AREAL"): "CONFIRMED_OUTLIER"},
+    )
+    assert [r["delta"] for r in rows] == [None, 0.2, 0.0]
+    assert [r["reset_detected"] for r in rows] == [True, False, False]
+    assert all(r["platne"] and not r["synthetic"] for r in rows)
+    assert reviews == []
+
+
 def test_prepare_rows_distributes_gap_delta_without_losing_terminal_delta(monkeypatch):
     last_valid = SimpleNamespace(
         objem=100.0,

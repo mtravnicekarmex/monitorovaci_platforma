@@ -87,7 +87,7 @@ class Mereni_manometry_vse(Base):
     time_fold: Mapped[int | None] = mapped_column(Integer, nullable=True)
     timestamp_position: Mapped[str | None] = mapped_column(String(20), nullable=True)
     hodnota: Mapped[float] = mapped_column(Float, nullable=False)
-    platne: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    platne: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
     zdroj: Mapped[str] = mapped_column(String(20), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=False), server_default=func.now(), nullable=False)
 

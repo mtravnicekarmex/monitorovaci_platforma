@@ -8,20 +8,25 @@ from __future__ import annotations
 
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKBElement
-from sqlalchemy import BigInteger, Computed, ForeignKey, String, Text, text
+from sqlalchemy import BigInteger, Computed, ForeignKeyConstraint, String, Text, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from moduly.evidence.catalog.database.models import EvidenceMistnosti, ROOM_CODE_EXPRESSION
 
 class Base(DeclarativeBase):
     pass
 
 
-_ROOM_KEY = Computed('budova::text || "místnost"::text', persisted=True)
+def _physical_room_fk():
+    return ForeignKeyConstraint(
+        ["budova", "místnost"], [EvidenceMistnosti.budova, EvidenceMistnosti.mistnost],
+        name="fyzicka_mistnost_fk", onupdate="CASCADE",
+    )
 
 
 class RychlobezneRolety(Base):
     __tablename__ = "RYCHLOBĚŽNÉ ROLETY"
-    __table_args__ = {"schema": "evidence"}
+    __table_args__ = (_physical_room_fk(), {"schema": "evidence"})
 
     fid: Mapped[int] = mapped_column(
         BigInteger, primary_key=True, autoincrement=False,
@@ -36,7 +41,7 @@ class RychlobezneRolety(Base):
     foto: Mapped[str | None] = mapped_column(String, nullable=True)
     vyrobce: Mapped[str | None] = mapped_column("výrobce", String(20), nullable=True)
     mistnost_id: Mapped[str | None] = mapped_column(
-        Text, _ROOM_KEY, ForeignKey("evidence.MÍSTNOSTI.mistnost_id"), nullable=True
+        Text, Computed(ROOM_CODE_EXPRESSION, persisted=True), nullable=True
     )
     geom: Mapped[WKBElement | None] = mapped_column(
         Geometry(geometry_type="POLYGON", srid=3857, spatial_index=False), nullable=True
@@ -45,7 +50,7 @@ class RychlobezneRolety(Base):
 
 class PozarniRolety(Base):
     __tablename__ = "POŽÁRNÍ ROLETY"
-    __table_args__ = {"schema": "evidence"}
+    __table_args__ = (_physical_room_fk(), {"schema": "evidence"})
 
     fid: Mapped[int] = mapped_column(
         BigInteger, primary_key=True, autoincrement=False,
@@ -64,6 +69,5 @@ class PozarniRolety(Base):
     vyrobce: Mapped[str | None] = mapped_column("výrobce", String(20), nullable=True)
     pozarni_odolnost: Mapped[str | None] = mapped_column("požární odolnost", String(50), nullable=True)
     mistnost_id: Mapped[str | None] = mapped_column(
-        Text, Computed('budova::text || "místnost"::text', persisted=True),
-        ForeignKey("evidence.MÍSTNOSTI.mistnost_id"), nullable=True,
+        Text, Computed(ROOM_CODE_EXPRESSION, persisted=True), nullable=True,
     )

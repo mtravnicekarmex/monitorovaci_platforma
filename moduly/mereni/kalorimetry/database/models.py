@@ -113,13 +113,13 @@ class Mereni_kalorimetry(Base):
     interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False)
     slot: Mapped[int] = mapped_column(Integer, nullable=False)
-    nocni_odber: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    platne: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    gap_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    nocni_odber: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    platne: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
+    gap_detected: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
     zdroj: Mapped[str] = mapped_column(String(20), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=False), server_default=func.now(), nullable=False)
-    reset_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    reset_detected: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
 
 
 class KalorimetryProfilesAnomaly(Base):
@@ -493,7 +493,7 @@ class KalorimetryOutlierReview(Base):
         {"schema": "monitoring"},
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     identifikace: Mapped[str] = mapped_column(String(250), nullable=False)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
     zdroj: Mapped[str] = mapped_column(String(20), nullable=False)

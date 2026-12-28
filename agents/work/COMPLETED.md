@@ -3,6 +3,17 @@
 This is a concise index, not a duplicate session log. Detailed evidence remains
 in the relevant plan, decision record, inventory, or session history.
 
+## 2026-11-27 – Přeznačení místností podle pasportu
+
+Nasazena databázová migrace pro všech 29 tabulek s `mistnost_id`. Porovnání
+původní příslušnosti místností, mapových služeb a 15 pohledů je v
+[záznamu nasazení](../plans/database/MISTNOST_ID_PREZNACENI_2026-11-27.md).
+
+## 2026-11-24 – Project instruction reorganization
+
+Codex loads the complete root instructions under its default 32 KiB budget.
+The [documentation index](../README.md) links the component and domain references.
+
 ## REVIZE-MAP-NEW-LAYERS-20261021 - HROMOSVODY and fire doors
 
 - Status: done 2026-10-21. Added both evidence views to the shared revision

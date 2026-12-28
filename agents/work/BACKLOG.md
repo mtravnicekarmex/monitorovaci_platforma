@@ -7,6 +7,11 @@ This file is a single operator-facing index. Detailed designs and durable
 decisions remain in the linked plans, decisions, security checklist, and
 session notes.
 
+## Kontrola formulářů v desktopovém projektu QGIS
+
+- 2026-11-27. Po [nasazení kódů místností](../plans/database/MISTNOST_ID_PREZNACENI_2026-11-27.md)
+  zbývá ověřit lokální výrazy a filtry v používaném souboru projektu QGIS.
+
 ## EVIDENCE-TYPES-20261020 - Review repeated column names and types
 
 - Status: manufacturing serials in rapid doors, sectional gates, VZT and
@@ -50,6 +55,16 @@ session notes.
 
 ## VOD-BRANCH-DB-001 - Move SCVK branch history from Python to PostgreSQL
 
+- 2026-11-13: Defer the broader topology and aggregation redesign. Extend the
+  existing branch-history work to distinguish time-valid branch membership,
+  upstream/downstream meter relationships and inclusion in branch totals.
+  See `../plans/vodomery/VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md`.
+  A_V1 is currently counted for building A; A_V2/A_V3 are downstream and
+  are excluded from the current total. Review all readers and the history
+  backfill before changing schema or adding such rows. B1_V1 has no branch;
+  SCVK_S1 is a separate supply. Historical effective dates remain unconfirmed.
+  The water alert agent continues with existing membership and explicitly
+  reports unmapped meters until this separate work is undertaken.
 - Source plan:
   `../plans/vodomery/VODOMERY_BRANCH_HISTORY_DB_PLAN.md`
 - Related code:

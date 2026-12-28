@@ -1,5 +1,194 @@
 # Active work
 
+## WATER-CONSUMPTION-AGENT-20261111 - Runtime verified; late-data policy pending
+
+- 2026-11-18. The water email pilot is active. Outlook accepted the synthetic
+  review sample and the first daily digest from actual water alerts. Follow up
+  on inbox review and the first 08:00 trigger on 2026-11-19.
+  [Pilot record](../plans/monitoring/WATER_CONSUMPTION_SUPERVISION_AGENT_DESIGN_2026-11-11.md)
+
+- 2026-11-18. The empty-environment trial excluded the synthetic workspace
+  instruction from the first request. The smallest tested catalog still had
+  15 declarations. Execution isolation is open. A real synthetic draft with
+  two situations awaits human review, including its cut-off event summary.
+  [Review record](../plans/monitoring/WATER_AI_INTERPRETATION_REVIEW_CASES_2026-11-13.md)
+- 2026-11-18. Four local request captures verified that switching off the
+  image tool removes its model-facing declaration. With the tool enabled,
+  file-level `read` and `deny` yielded the same catalog. The synthetic
+  adapter configuration still advertised 19 declarations in the loopback
+  fixture. Effective access through the remaining tools is open before
+  live evidence integration.
+- 2026-11-18 follow-up. Synthetic image positive controls passed inside and
+  outside the workspace after correcting instruction loading at thread startup.
+  Deny cases returned `ACCESS_DENIED` with no completed image calls. Direct
+  evidence of enforcement by the image tool is still open for live integration.
+  The water agent design records all six outcomes.
+- 2026-11-18: Codex 0.169.0 Windows MXC synthetic command probe read an
+  allowed file and denied two explicitly restricted files, inside and outside
+  the workspace. Initial SDK `view_image` positive and denied cases both
+  returned `InternalRpcError`. The same-day follow-up above resolved startup.
+- 2026-11-13: Synthetic Codex isolation follow-up found `view_image` could
+  read an image outside the temporary workspace. Disabling it prevented that
+  synthetic image test, though built-in MCP listing tools remain. Adapter now
+  checks same-thread MCP inventory before prompt submission and refuses any
+  server, pagination, error or SDK version other than 0.169.0. Real inventory
+  had zero servers; a configured unreachable test server was listed. Real
+  synthetic draft passed validation; 45 focused tests passed. These checks do
+  not prove all possible reads are disabled; live input remains disconnected.
+- 2026-11-13: Added fixed-synthetic-only Codex adapter with bounded JSON,
+  ephemeral read-only thread and output validation. Real SDK produced a valid
+  draft for one synthetic case; 43 focused tests passed. An adversarial
+  harmless file probe did not return its canary, but invoked built-in MCP
+  resource-list tools despite shell/apps/plugins being disabled. Output
+  rejection occurs after calls, so this is not proof of pre-execution isolation;
+  live evidence integration remains pending until access is enforced and tested.
+- 2026-11-13: User selected Codex, not the reference repository's current
+  Claude profiles, for this station. Codex CLI and isolated Python SDK
+  0.169.0 found a signed-in account; an ephemeral read-only synthetic probe
+  returned OK. SDK is installed only under `artifacts/runtime/` for testing.
+  Actual water-data isolation, production dependency, chosen model, timeout,
+  adapter, shadow case review and scheduler integration remain pending.
+- 2026-11-13: User selected Tr5-base `agents/` as the AI integration pattern;
+  inspected commit `5bfcc2500140c195891665b525933ac29c6531ee`. Its current
+  profiles use Claude Agent SDK and account login; the abstraction also
+  supports Codex. Claude CLI reports logged in here, but neither referenced SDK
+  is installed in the project interpreter. Water-agent adaptation, model choice,
+  dependency verification and real shadow inference remain to be completed.
+- 2026-11-13: Prepared provider-neutral synthetic review cases and a human
+  evaluation rubric in
+  `../plans/monitoring/WATER_AI_INTERPRETATION_REVIEW_CASES_2026-11-13.md`.
+  AI provider and operation choice remain open; no actual inference has run.
+- 2026-11-13: User accepted the 90-day historical baseline window and asked
+  to continue towards actual AI interpretation and review.
+- 2026-11-13: Evidence v7 includes a 90-day pre-event historical baseline
+  aggregated by local weekday and day/night from stored active-output-model
+  scores, with counts, rejected samples, duration-weighted rates and explicitly
+  unverified coverage. Up to 20 distinct cases; ambiguous event starts fail
+  visibly. Read-only full-package sample: ten active cases available in 2.5 s;
+  focused tests: 40 passed. No real AI inference or delivery was run.
+- 2026-11-13: Initial read-only exploration of complete meter score history
+  sampled three meters: 6,228–20,473 active-output-version scores, versus
+  647 scores per meter in seven days. Full-history count/range queries took
+  292–3,227 ms; seven-day count queries took 13–26 ms. Query shapes and cache
+  differed; row loading, concurrent load and AI cost were not measured. See
+  the water-agent design before deciding how to extend the current bound.
+- 2026-11-13: User selected the recommended event-duration comparison as
+  first task. Evidence v6 summarizes active-model scores across up to seven
+  days per event, retaining completeness and truncation explicitly. Focused
+  tests passed (35); live read-only proof: 13 complete, one partial, none
+  truncated among 14 events. No AI provider was invoked. Longer event history
+  remains outside the bounded seven-day window.
+- 2026-11-13: User requested tracking the five remaining AI-agent tasks:
+  provider integration, real-case shadow review, model context across event
+  duration, scheduler/dashboard integration, and two agent-email forms. The
+  ordered working list and present status are in the water agent design:
+  `../plans/monitoring/WATER_CONSUMPTION_SUPERVISION_AGENT_DESIGN_2026-11-11.md`.
+  Suggested next step is event-duration model context, followed by first real
+  interpretation and review. Branch topology remains separately deferred.
+- 2026-11-13: Evidence contract 5 associates each event with its exact last
+  scored interval from the active alert model, including observed value,
+  expected mean and p10/p90, comparison, age and data-quality status. The
+  interpretation prompt uses this context. A read-only live snapshot found
+  matching context for 14 of 14 events; this covers each event's last interval,
+  not its full duration. Provider execution remains absent.
+- 2026-11-13: `local_monitoring_agents/water_interpretation.py` adds an offline
+  bounded Czech prompt and structured draft validator over water evidence v4.
+  Tests cover source references, important-evidence coverage, hypotheses,
+  uncertainty, size limits and missing evidence; 28 focused tests passed.
+  A live read-only snapshot built a prompt for 13 event and four daily records.
+  No actual AI inference was run; validation cannot establish factual truth.
+- 2026-11-13: Water evidence contract 4 enumerates expected report branches,
+  explicitly marks missing daily results and labels the current-configuration
+  basis. Read-only check for 2026-11-12 found four results within limit.
+  Rule edits overwrite current rows, with no user trigger on the rule table;
+  historical rule state remains explicitly unverified. Focused tests: 24 passed.
+- 2026-11-13: Water evidence contract 3 adds exact-coverage per-meter rolling
+  24-hour consumption and seven preceding windows, with anchor age and
+  explicit incomplete data. Live read-only proof: 13 event projections had
+  complete eight-window evidence; no branch aggregation is inferred. AI
+  execution and delivery remain unimplemented.
+- 2026-11-13: User deferred the branch-history topology and aggregation
+  redesign to backlog item VOD-BRANCH-DB-001. Continue the water alert agent
+  using existing membership; unmapped meters remain explicitly unresolved.
+- 2026-11-13: User clarified that A_V1 is the building A main meter and
+  A_V2/A_V3 are downstream; existing totals avoid double counting by listing
+  A_V1 only. A_V1 has current branch SCVK_DP. B1_V1 is outside branches;
+  SCVK_S1 is a new standalone supply. A topology and aggregation proposal is
+  in `../plans/vodomery/VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md`.
+  Effective dates and full downstream inventory are not yet known; no schema
+  or source data change has been made.
+- 2026-11-13: Water evidence now resolves event membership using the daily
+  report's time-aware branch history. Live read-only check mapped 11 of 16
+  events; five remain unresolved. Focused tests: 17 passed. Mapping reflects
+  the event's last score time, not its entire duration.
+- 2026-11-13: `local_monitoring_agents/water_evidence.py` adds a bounded,
+  read-only evidence projection for review, with package-local aliases and
+  explicit missing trend, branch mapping, expected-branch and historical-rule
+  evidence. Focused tests passed (15); a live read-only smoke returned 26
+  events and four daily rows. It is not connected to an AI provider or email.
+- 2026-11-13: The approved first AI interpretation scope is severity,
+  relationships between water alerts, and basic cause hypotheses. Two later
+  email forms are retained: material-change notice and daily summary.
+  DEC-244 and the water-agent design define bounded evidence, explicit
+  uncertainty, and shadow review. AI provider execution and agent email
+  delivery remain unimplemented; next work is the read-only evidence package
+  and reviewed cases.
+- 2026-11-12: After restart, the scheduler metrics report the next daily
+  water report for 2026-11-13 at 07:30:05 Prague time. Scheduler heartbeat
+  was current, today's old-time run succeeded, and API/dashboard health were
+  200. First scheduled run at the new time still needs observation.
+- 2026-11-12: Corrected the unactivated 10:20 daily-report proposal to the
+  user's specified 07:30:05 Prague time. The 07:16 import precedes it;
+  the observed late interval arrived at 06:46. Focused tests: 70 passed.
+  Runtime reload and first scheduled proof remain pending.
+- 2026-11-12: As the first mitigation for late SČVK intervals, the central
+  daily water report cron moved from 06:00:05 to 10:20:05 Prague time in
+  source. The new time follows the 10:16 import and the latest ordinary
+  next-day arrival seen in the 14-day sample (09:49). 70 focused schedule and
+  scheduler tests passed. Runtime reload and first scheduled proof remain.
+  Multi-day late data still needs a separate re-evaluation decision.
+  This unactivated proposal was superseded by 07:30; see the entry above.
+- 2026-11-12: Third restart and first following quarter-hour cycle verified
+  the active-model-only source in the running scheduler: model 2, 14 inspected
+  events, zero missing deliveries, eight informational no-rule findings, zero
+  current-day prediction alerts, and one retained daily finding. API/dashboard
+  health stayed 200. The false delivery candidates are closed; only late-data
+  re-evaluation policy remains open for this work item.
+- 2026-11-12: The eight delivery candidates were all from non-alerting
+  candidate model versions. Active-model-only read-only recomputation found
+  zero missing deliveries; the source filter and Prague wall-time handling
+  were corrected, with 321 focused tests passing. Running services need to
+  load this latest correction. The one daily `unevaluable` result came from a
+  single SČVK interval created after the daily evaluation; read-only replay
+  changes the result to `within_limit` when that interval is included.
+  Stored daily results and emails were not changed. Decide separately whether
+  and when late data should trigger a controlled daily re-evaluation.
+- 2026-11-12: The second workstation restart loaded the corrected source.
+  API/dashboard health stayed 200; a fresh quarter-hour job wrote zero active
+  prediction alerts for the current target day. A read-only daily source
+  check followed by an agent-owned recheck restored the one daily finding
+  that the prior version had evicted. Both check kinds now appear in state.
+  Eight older candidate delivery gaps remain for separate rule/history review.
+- 2026-11-12: After workstation restart, API live/ready and dashboard health
+  returned 200, the local-agent task returned 0, and the water agent recorded
+  both quarter-hour and daily checks. Its admin projection loaded with four
+  agents and the unauthenticated route returned 401. The first review found
+  eight candidate missing-delivery records plus many informational unmatched
+  events; these are not proof of undelivered email. It also exposed a summary
+  bug: the prediction count included historical keys and bounded quarter-hour
+  findings could displace the daily finding. Source and regression tests were
+  corrected; 319 focused tests pass. Running API/scheduler processes still
+  need to load the correction and produce a fresh post-fix cycle.
+- 2026-11-11: The first water-consumption supervision source evaluates
+  quarter-hour anomaly-alert evidence and stored daily limit results, writes
+  bounded agent-owned state, and appears in the admin agent overview. It
+  sends no email and does not change legacy alerts. Focused tests passed
+  (318 at the initial integration checkpoint; later focused verification is
+  recorded in the design). A read-only production-source preflight passed
+  without printing operational data. Scheduler/API restart and post-run
+  dashboard proof are still pending. See
+  `../plans/monitoring/WATER_CONSUMPTION_SUPERVISION_AGENT_DESIGN_2026-11-11.md`.
+
 ## MSSQL-BACKUP-20261020 - Weekly SYSTEM task verified; restore proof pending
 
 - 2026-10-20: Native full `COPY_ONLY`/`CHECKSUM` backup of the MSSQL database

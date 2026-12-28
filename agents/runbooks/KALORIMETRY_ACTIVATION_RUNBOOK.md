@@ -203,9 +203,10 @@ Complete pipeline step 28 only after all prior gates:
   jobs, current active snapshots, dashboard prediction availability, scoring
   checkpoints, event consistency, and delivery-disabled alert plans;
 - repeat aggregate reconciliation after restart;
-- update `AGENTS.md`, `agents/decisions/DECISIONS.md`,
-  `agents/history/SESSION_NOTES.md`, and the active plan
-  with concrete results.
+- record concrete results in `agents/history/SESSION_NOTES.md` and the active
+  plan. Record durable decisions in `agents/decisions/DECISIONS.md` and any
+  resulting changes to calorimetry rules in the
+  [kalorimetry reference](../architecture/MEASUREMENTS.md#kalorimetry).
 
 ## Hard stop conditions
 

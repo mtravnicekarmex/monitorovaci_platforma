@@ -7108,3 +7108,303 @@ Evidence and consequence:
 - Later on 2026-11-05, both corrected five-page PDFs were regenerated and
   sent as `[TEST] OPRAVENE PDF` emails to the single configured
   daily-billing-summary recipient. The recipient address was not logged.
+
+## DEC-239: Record daily water prediction error against area meters
+
+Date: 2026-11-11
+
+Status: Implemented in source; database schema migrated on 2026-11-11
+
+Decision:
+
+- Use the daily report's branch composition for its specific date. Store its
+  predicted and actual area-meter totals with each daily limit evaluation.
+- Store `prediction_absolute_error_percent` as
+  `100 * abs(actual_areal_consumption - predicted_areal_consumption) /
+  actual_areal_consumption`, rounded to three decimals. Leave it NULL when
+  the actual total is zero or either total is unavailable.
+- Keep SČVK consumption solely for the daily-limit evaluation. Historical
+  backfill without a contemporaneous report prediction leaves the new values
+  NULL and does not overwrite previously recorded prediction values.
+
+Implementation consequence:
+
+- Apply `scripts/database/add_vodomery_daily_prediction_columns.sql` after a
+  verified database backup, before deploying source that writes the columns.
+- The guarded migration completed after a fresh dual-verified full backup and
+  rollback rehearsal. Independent read-only verification retained all 1,252
+  existing rows and found the three new fields NULL in those rows.
+
+## DEC-240: Start consumption supervision with water and dashboard summaries
+
+Date: 2026-11-11
+
+Decision:
+
+- The first consumption-supervision agent covers water. The shared lifecycle
+  supports later meter-specific adapters without changing alert ownership.
+- Check anomaly-alert evidence after `quarter_hour_job` and stored daily water
+  results after `daily_vodomery_branch_report_job`.
+- The existing daytime prediction-limit email is the limit alert to observe.
+  The final daily exceedance is shown in the daily report; it does not require
+  a second standalone email alert.
+- Publish only a sanitized admin dashboard summary. Agentic email delivery is
+  a later decision. Existing alert routing and recipients stay authoritative.
+
+Implementation consequence:
+
+- The initial local source uses a read-only PostgreSQL transaction and its
+  own bounded state, with errors isolated from source jobs. Dashboard and
+  scheduler activation still require runtime verification.
+
+## DEC-241: Compare water deliveries only for the active alerting model
+
+Date: 2026-11-12
+
+Decision:
+
+- The water consumption supervisor evaluates expected anomaly-alert delivery
+  only for the runtime-selected water model version. Candidate model events
+  are scored for comparison but are not passed to the email alerting service.
+- Existing naive water-event timestamps follow Europe/Prague wall time; the
+  supervisor must not interpret them as naive UTC.
+
+Rationale: The first runtime review found eight apparent missing deliveries,
+all from candidate model versions. Read-only comparison with the scheduler's
+active model and current delivery records showed zero missing deliveries for
+the active model. No emails were sent or suppressed during this review.
+
+## DEC-242: Move the daily water report to 10:20 Prague time
+
+Date: 2026-11-12
+
+Status: Superseded by DEC-243 before runtime activation.
+
+Decision: Schedule `daily_vodomery_branch_report_job` at 10:20:05
+Europe/Prague instead of 06:00:05. Keep the report's target day and email
+recipients unchanged.
+
+Rationale: The 2026-11-11 daily result was unevaluable at 06:00 because a
+required SČVK interval arrived at 06:46. In a read-only review of 14 recent
+days, the latest ordinary next-day interval arrived by 09:49. The 10:20 slot
+also follows the 10:16 quarter-hour import. It cannot cover data arriving
+more than one day late; those cases remain visibly unevaluable until a
+separately approved re-evaluation policy exists.
+
+Implementation consequence: Change only the central cron specification and
+its schedule tests. No historical result is rewritten and no test email is
+sent by this schedule change.
+
+## DEC-243: Use 07:30 for the daily water report
+
+Date: 2026-11-12
+
+Decision: The user specified 07:30 Europe/Prague for the daily water report.
+The source cron is `07:30:05`, replacing the unactivated 10:20 proposal in
+DEC-242. Keep the target day and recipients unchanged.
+
+Rationale: The observed missing interval arrived at 06:46, and 07:30 follows
+the 07:16 quarter-hour import. This is an initial mitigation; a later interval
+can still leave a day unevaluable. No automatic re-evaluation or resend is
+authorized by this decision.
+
+## DEC-244: Define the first AI interpretation layer for water alerts
+
+Date: 2026-11-13
+
+Status: Design approved; implementation and email delivery pending
+
+Decision:
+
+- The first AI layer over water alerts evaluates severity, relationships
+  between alerts, and a basic likely cause. It separates verified evidence
+  from hypotheses and explicitly reports insufficient evidence.
+- Keep two planned agent-email forms: a notice for a material new or changed
+  situation and a daily summary. Existing consumption alerts and the daily
+  report remain authoritative.
+- Build a bounded, sanitized, versioned evidence package before AI
+  interpretation. The present dashboard aggregate alone cannot establish a
+  consumption trend or physical cause; these need additional read-only facts.
+- Evaluate the first version in shadow mode on reviewed cases. Provider
+  execution, automatic agent-email delivery, recipients, alert suppression,
+  and remediation are not authorized by this design decision.
+
+Detail: `agents/plans/monitoring/WATER_CONSUMPTION_SUPERVISION_AGENT_DESIGN_2026-11-11.md`.
+
+## DEC-245: Defer water-branch topology redesign
+
+Date: 2026-11-13
+
+Decision: Defer the broader branch-history and aggregation redesign to
+backlog item VOD-BRANCH-DB-001. Continue water alert-agent work with the
+current membership source and explicitly identify unresolved memberships.
+Existing totals already avoid double counting the building A main meter and
+its downstream meters by including the main meter only.
+
+Context and future scope: `agents/plans/vodomery/VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md`.
+
+## DEC-246: Use Codex for water-agent AI on the main station
+
+Date: 2026-11-13
+
+Decision: The user selected Codex on this station, using the SDK/thread
+integration pattern in Tr5-base. The reference repository's Claude profiles
+do not select Claude for this platform. Water evidence remains bounded and
+interpretations require review. A synthetic Codex SDK probe succeeded; the
+production adapter, model selection, runtime isolation and scheduling remain
+future work. A read-only sandbox alone does not prevent reading other files.
+
+## DEC-247: Run the water email pilot in the sender's mailbox
+
+On 2026-11-18 the user selected the configured Outlook sender as the single
+pilot recipient and requested recurring reports from real water alerts after
+the synthetic review sample. The main workstation sends one daily digest at
+08:00 Europe/Prague using locally rendered source facts. This extends DEC-244
+for pilot delivery. The Codex interpretation trial continues on synthetic input.
+
+## DEC-248 – Způsob ohřevu a napojení bojlerů
+
+2026-11-23. Nasazeno v PostgreSQL.
+
+- `evidence."BOJLERY".zpusob_ohrevu` rozlišuje `topny_okruh` a `elektrina`.
+  Výměník má dva různé uzly stejného topného okruhu. Přepočet používá
+  průchod z přívodu do zpátečky a odvozuje `topny_okruh` a `bez_tepla`.
+  Elektrický bojler má oba topné uzly, okruh i stav tepla NULL.
+- Volitelné sloupce `node_id_studena`, `node_id_tepla` a `node_id_cirkulace`
+  jsou připravené pro další etapu. Cirkulace se vrací přímo do bojleru.
+  Vyhodnocení dostupnosti TUV a model elektrické sítě se odkládají.
+
+## DEC-249 – Zásobování vodovodní sítě přes bojlery
+
+2026-11-23. Nasazeno v PostgreSQL. Navazuje na DEC-248.
+
+- Bojler s dosažitelným otevřeným vstupem a otevřeným výstupem přivádí
+  vodu jednosměrně do rozvodu TUV. Dostupnost vody určuje `bez_vody`.
+  Přívod, výstup a volitelný návrat cirkulace používají různé vodovodní uzly.
+- `vodovodni_potrubi.stav_tuv` má na teplém a cirkulačním potrubí hodnoty
+  `dostupna` při dostupném výměníku, `predpokladana` při napájení pouze
+  z elektrického ohřevu nebo `nedostupna` bez dostupného ohřevu či vody.
+  Při souběhu zdrojů rozhoduje nejlepší dostupný stav. Ostatní potrubí má NULL.
+- Vratná větev cirkulace nefunguje jako zdroj TUV. Uzavření jejího návratu
+  dovoluje odběr na přívodu. Model vyjadřuje dostupnost dodávky. Teplota
+  zásobníku, příkon elektrického bojleru ani činnost čerpadla se neměří.
+
+## DEC-250 – Úplná průtočná cesta v běžném topném okruhu
+
+2026-11-23. Nasazeno v PostgreSQL.
+
+- Úsek typu `topny_okruh` získá `bez_tepla = false`, pokud leží alespoň
+  na jedné cestě od otevřeného přívodu svého vytápěného okruhu k jeho
+  otevřené zpátečce. Cesta prochází otevřenými uzly a potrubím, každý uzel
+  navštíví nejvýše jednou a spotřebičem prochází z přívodu do zpátečky.
+- Paralelní průtočné větve mohou současně dodávat teplo. Slepá odbočka
+  napojená na společnou zpátečku má při odstaveném spotřebiči `bez_tepla = true`.
+  Kotelna nadále používá vlastní pravidla pro `zdrojovy_okruh`.
+
+## DEC-251 – Scope of the root project instructions
+
+2026-11-24. Keep cross-project operating rules and task-specific reading links
+in the root `AGENTS.md`, with a target of 24 KiB under the default 32 KiB
+project instruction budget. The [documentation index](../README.md) points to
+component inventories, domain rules, and rollout evidence. Continue to use the
+existing decision log, handoff, and work indexes at their established paths.
+
+## DEC-252 – Způsob ohřevu VZT
+
+2026-11-24. Nasazeno v PostgreSQL.
+
+- `evidence."VZT".zpusob_ohrevu` má stejné dvě hodnoty jako u bojlerů:
+  `elektrina` a `topny_okruh`. Způsob ohřevu je povinný bez výchozí hodnoty.
+- U elektrické jednotky jsou oba topné uzly, `topny_okruh` i `bez_tepla` NULL.
+  Dostupnost elektrického ohřevu se bude řešit s modelem elektrické sítě.
+- Pro teplovodní jednotku se zadávají dva různé uzly stejného okruhu.
+  Dostupnost se počítá podle DEC-250. Přepnutí na elektřinu v jednom zápisu
+  odpojí přívod i zpátečku a přepočítá dosavadní okruh.
+- Způsob ohřevu je dostupný také v `evidence."v_VZT"`. Vazba na externí
+  chlazení se bude navrhovat samostatně.
+
+## DEC-253 – Chladivové okruhy klimatizací a VZT
+
+2026-11-24. V PostgreSQL je nasazené schéma pro ruční evidenci.
+
+- Každá klimatizační jednotka patří do jednoho okruhu. Jeden okruh může
+  zahrnovat několik venkovních i vnitřních jednotek. Výměník VZT se připojuje
+  přímo k okruhu. Při prvotním mapování lze příslušnost i přípojky doplňovat postupně.
+- Uzly a úseky mají povinný okruh. Vyplněné přípojky zařízení a konce úseků
+  musí odkazovat na uzly stejného okruhu. Přívod a zpátečka mají různé uzly.
+- U venkovní jednotky se ručně zadává `mimo_provoz`. Hodnota TRUE označuje
+  odstavení, FALSE dostupnost a NULL nezjištěný stav.
+- Přepočet vznikne až po zadání prvních dat. Dohodnuté pravidlo pro okruh
+  je `bez_chladu = FALSE` při alespoň jedné dostupné venkovní jednotce a TRUE
+  při odstavení všech evidovaných zdrojů. Bez zdroje nebo při neúplných údajích
+  bez potvrzené dostupné jednotky zůstane stav NULL.
+
+## DEC-254 – Přepočet dostupnosti chlazení a směru potrubí
+
+2026-11-24. Nasazeno v PostgreSQL. Navazuje na DEC-253.
+
+- Konce linie se vážou přes přesnou shodu s jediným uzlem okruhu a se
+  slučitelnou budovou a patrem. Přerušená vícedílná geometrie, chybějící
+  nebo nejednoznačné napojení se ponechají k doplnění. Přívodní a vratnou
+  větev určují přípojky zařízení i při odstavení.
+- Okruh vychází z ručního `mimo_provoz` venkovních jednotek. Spotřebič
+  potřebuje otevřený přívod i návrat k témuž dostupnému zdroji. Potrubí musí
+  ležet na úplné cestě přes spotřebič. `smer` nabývá 1 ve směru geometrie
+  a −1 proti ní. Při neprokázaném nebo nejednoznačném proudění je NULL.
+- Změny vstupů přepočítávají dotčené okruhy po SQL příkazu. Při přeřazení
+  se vyhodnotí i původní okruh. Odvozené sloupce spravuje databáze.
+
+## DEC-255 – Uzly vzduchových rozvodů VZT
+
+2026-11-27. Nasazeno v PostgreSQL pro postupné ruční zakreslování v QGIS.
+
+- `evidence.vzt_rozvody_uzly` má povinný bod EPSG:3857, unikátní `node_id`
+  a čtyři typy uzlu (`spoj`, `klapka`, `venkovni_zakonceni`, `vyustka`).
+  Fyzická místnost se odvodí z budovy a místnosti uzlu. Vyústka může navíc
+  odkazovat na `MÍSTNOSTI.mistnost_id` obsluhované místnosti. Pouze u klapky
+  lze zadat `otevreno`. Výchozí NULL znamená nezjištěný stav klapky.
+- Jednotka v `evidence."VZT"` přebírá uzel typu `spoj` zadáním jeho `node_id`
+  do `node_id_privod_zvenku`, `node_id_vyfuk_ven`, `node_id_vystup_do_prostoru`
+  nebo `node_id_zpatecka_z_prostoru`. Každá přípojka je volitelná. Jeden uzel
+  smí být přiřazen nejvýše jednomu hrdlu napříč všemi jednotkami.
+- Budoucí propojení úseků využije uzly. Evidence zařízení klapek a míry
+  jejich zavření je samostatný navazující krok.
+
+## DEC-256 – Aktuální označení místností
+
+2026-11-27. Dohodnutý cílový stav pro PostgreSQL. Nasazení se připraví podle
+[migračního plánu](../plans/database/MISTNOST_ID_PREZNACENI_2026-11-27.md).
+
+- `mistnost_id` má podobu `budova_místnost`, například `S1_1.01`.
+  Při přečíslování pasportu převezmou aktuální označení všechny vazby na
+  příslušnou místnost, včetně odlišné obsluhované místnosti vyústky podle DEC-255.
+- Aplikace potřebuje jen aktuální stav. Dosavadní dočasné označení místnosti
+  `_venku` se má změnit na `venku`. Podrobná evidence venkovních prostor
+  v QGIS zůstává k dořešení.
+
+## DEC-257 – Postupné přiřazování zařízení k místnostem
+
+2026-11-27. Nasazeno pro `evidence."RACKY"`, `evidence.plynovodni_uzly` a
+`evidence.vodovodni_uzly`.
+
+- Zařízení lze zakreslit dříve než místnost. Zadaná budova a označení zůstávají
+  u zařízení i při neexistující místnosti. Vazba `mistnost_id` je v tom případě NULL.
+- Při zápisu umístění se ověřují obě neprázdné složky přesnou shodou. Při
+  pozdějším založení odpovídající místnosti se čekající řádky přiřadí automaticky.
+  Aktuální hodnotu kódu určuje číselník. Přejmenování spárované místnosti
+  přenese její označení i kód do těchto tří vrstev.
+- Zápisy umístění a změny klíčů číselníku používají společný transakční
+  zámek, aby souběžné zápisy nepřehlédly novou vazbu.
+
+## DEC-258 – Nasazení formátu budova_místnost
+
+2026-11-27. Provedení DEC-256 a rozšíření DEC-257. Místnost `1.01` budovy
+`S1` má klíč `S1_1.01`. Podtržítko je v číselníku vyhrazené pro oddělovač.
+Venkovní položky mají označení `venku`.
+
+- Při přeznačení zůstává místnosti její `fid`. Fyzická a obsluhovaná místnost
+  vyústky sledují každá svou vazbu. Mapové filtry pracují s aktuálním kódem.
+- Postupné zadávání je dostupné také u elektrických kotlů, hydrantů, uzlů
+  a potrubí chlazení a ve vrstvách `plynovod`, `plynovodni_potrubi`,
+  `topeni_potrubi` a `vodovodni_potrubi`. Dokud fyzická místnost chybí
+  v číselníku, zůstává v těchto vrstvách vazba NULL.

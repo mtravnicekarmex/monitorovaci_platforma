@@ -22,6 +22,460 @@ Date: 2026-09-09
 
 ## Active handoff
 
+### 2026-12-09 – Dávková oprava přenastavených čítačů plynoměrů
+
+- Po potvrzení správce byly porovnány zdrojové odečty AREAL a opravena
+  měření Bk_P1 a K_P1 z 1. prosince, K_P5 ze 4. prosince a L2-L3_P1
+  až P5 a P8 od 7. prosince. První odečet po každém zásahu má
+  `reset_detected=true`, `platne=true` a `delta=NULL`. Další intervaly
+  vycházejí z po sobě jdoucích fyzických odečtů. Přesné hranice zachovává
+  import i opakované sestavení při revizi v `plynomery_db_vse.py`.
+- V jedné transakci se uzavřelo 271 čekajících položek a opravily se i dva
+  předchozí verdikty o odběru při samotném skoku. Při kontrole z nového
+  spojení čekalo 0 položek plynu, 11 vody a 0 tepla. Přepočet dotčených
+  skóre a událostí zachoval všech 111 existujících záznamů o doručení
+  výstrah pro těchto devět měřidel.
+- Předchozí řádky jsou ve dvou ověřených kopiích v chráněných adresářích
+  záloh pod názvem `plynomery_counter_adjustments_before_20261209T080634Z.json.gz`.
+
+### 2026-12-09 – Kontrola stavů v reportech vodoměrných větví
+
+- Odeslaný denní report za 2026-12-08 obsahoval u Bk_V2 po návratu
+  z nulových odečtů celou hodnotu čítače v jediném intervalu. Ověřený
+  přepočet činí 0,018 m³ místo 64,088 m³.
+- Denní, týdenní i měsíční sestavení používá [kontrolu podle stavů](../architecture/MEASUREMENTS.md#vodomery).
+  Opravené PDF za 2026-12-08 je v `artifacts/reports/`. Produkční plánovač
+  načte změnu při příštím standardním restartu.
+- Prošlo 324 cílených testů. Kontrola zahrnula text opraveného PDF, sestavení
+  za týden od 2026-11-30 a za listopad 2026 i přenos opravy z 2026-12-08
+  do obou souhrnných sestav. Opakované odeslání ani zápis do databáze neproběhly.
+
+### 2026-11-27 – Nasazený formát místností s podtržítkem
+
+- Podle DEC-258 byla provedena [migrace](../plans/database/MISTNOST_ID_PREZNACENI_2026-11-27.md).
+  Zůstalo 123 položek číselníku, včetně dvou venkovních. Všech 11 vrstev
+  s postupným zadáním zařízení přijímá čekající umístění. Číselník a 17
+  vrstev mají generovaný kód.
+- Záloha má dvě ověřené kopie. Nácvik, kontrola po commitu, kontrola mapových
+  služeb a 343 cílených testů prošly. Kontrola lokálních formulářů v projektu
+  QGIS vyžaduje přístup k používanému projektu.
+
+### 2026-11-27 – Automatické párování postupně zakreslených místností
+
+- Po záloze se dvěma ověřenými kopiemi byla nasazena
+  `scripts/database/resolve_pending_room_locations.sql` podle DEC-257.
+  NULL nahradilo 22 kódů u racků, 26 u plynovodních a 54 u vodovodních
+  uzlů. Kontrola z nového spojení ověřila všechny vazby i zachování ostatních
+  údajů ve třech vrstvách a kontrolovaných návazných tabulkách a pohledech.
+- Nácvik s rollbackem ověřil postupné vložení a přejmenování místnosti.
+  Ve dvou spojeních na zkušebních tabulkách prošla obě pořadí zápisu při
+  READ COMMITTED i opakování transakce při REPEATABLE READ. Prošlo 69 cílených
+  testů a ověření pozdějšího přiřazení přes SQLAlchemy s rollbackem.
+
+### 2026-11-27 – Plán přeznačení místností
+
+- [Migrační plán](../plans/database/MISTNOST_ID_PREZNACENI_2026-11-27.md) podle DEC-256.
+  Čtecí projekce nad 29 tabulkami nenašla kolizi formátu s podtržítkem.
+  Zahrnuty jsou také vazby přes rack a místnosti v uzlech topení.
+- Před implementací zbývá posoudit 102 řádků mimo číselník ve třech tabulkách
+  s `mistnost_id` a další umístění zdvihací plošiny. Produkční schéma a data
+  stále používají původní označení.
+
+### 2026-11-27 – Vzduchové přípojky VZT
+
+- Po ověření dvou kopií zálohy a zkoušce s rollbackem byla nasazena
+  `scripts/database/create_vzt_rozvody_uzly.sql` podle DEC-255. Nová vrstva
+  je prázdná. Všechny tři jednotky mají čtyři vzduchové přípojky zatím NULL.
+- Nové spojení potvrdilo čtyři cizí klíče, zachování dosavadních hodnot VZT,
+  pohledu i rozvodů. Zkouška ověřila oba významy místnosti, stav klapky,
+  odmítnutí dvojího obsazení uzlu, odpojení a nové přiřazení. Přes SQLAlchemy
+  prošel zápis s rollbackem. Prošlo 40 testů mapových služeb a hygieny repozitáře.
+
+### 2026-11-24 – Revize mapy databáze a modelů SQLAlchemy
+
+- Obě části [mapy databáze](../inventories/database.md) jsou obnovené z živých
+  katalogů. PostgreSQL má 123 běžných a 5 zahraničních tabulek, MSSQL 16 tabulek.
+  Export PostgreSQL zachovává připojenou část MSSQL. Mapa uvádí odloženou kontrolu
+  obou vazeb z konců chladivového potrubí na uzly při dokončení transakce.
+- Revize 17 modulů našla chybějící model `evidence."VZT ROZVODY"` a dvě
+  nerozřešitelné vazby rolet na místnost. Po opravě prošlo čtení přes všech
+  127 aplikačních modelů PostgreSQL a 16 modelů MSSQL. Sloupce, jejich typy,
+  povinnost vyplnění a fyzické primární klíče odpovídají katalogům.
+  `postgis.spatial_ref_sys` je výjimka podle DEC-222.
+- Modely chlazení označují hodnoty vyplňované triggery. Pro přímý zápis přes
+  ORM se jejich načtení odkládá za dokončení příkazu. U již načteného zařízení,
+  které přepočet ovlivnil zápisem do jiné tabulky, lze použít `Session.refresh()`.
+  Kontrola obou okruhů, osmi uzlů a čtyř úseků potvrdila shodu konců,
+  větví, směrů a dostupnosti s výpočtem. Všech 16 triggerů chlazení je aktivních.
+- Modely rozvodů doplňují katalogová omezení pro uzly, větve a směry. Modely
+  měření doplňují serverové výchozí hodnoty a generování identity u revizí
+  odlehlých hodnot kalorimetrů. Prošlo 80 cílených testů. Audit databáze byl čtecí.
+- Rozdíly mimo nové vrstvy: pět zahraničních tabulek PostgreSQL a čtyři tabulky
+  MSSQL používají identitu mapperu bez fyzického primárního klíče. Celkem 19
+  pojmenovaných kontrol PostgreSQL nemá stejně pojmenovaný protějšek v ORM
+  (identifikace a synchronizace vodoměrů, historie větví SČVK, mapové vrstvy
+  a revize). Katalog MSSQL navíc vynucuje sedm unikátních kombinací sloupců
+  u šesti tabulek zařízení a míst měření, které jejich modely nedeklarují.
+
+### 2026-11-24 – Automatický přepočet chladivové sítě
+
+- Po ověření dvou kopií zálohy a zkouškách s rollbackem byla nasazena migrace
+  `scripts/database/recompute_chladivova_sit.sql` podle DEC-254.
+- Všechny čtyři pilotní úseky dostaly obě přípojky a větev. VZT 5 i oba
+  úseky jejího okruhu mají `bez_chladu = TRUE` kvůli uzavřenému úseku 1.
+  Vnitřní jednotka 7 a její potrubí mají NULL při nezadaném stavu zdroje.
+- Ověřeny byly záložní zdroj, paralelní potrubí, slepá odbočka, otočení
+  geometrie, uzávěry, nejednoznačné napojení i přesun zařízení. Nové spojení
+  po commitu potvrdilo výsledky i zachování vstupů a stavů topení a vody.
+
+### 2026-11-24 – Chladivová síť pro ruční zadávání
+
+- Po záloze se dvěma ověřenými kopiemi byla nasazena migrace
+  `scripts/database/create_chladivova_sit.sql`. Tři nové tabulky jsou prázdné.
+  VZT i klimatizace mají okruh, přívodní a vratný uzel a stav chlazení.
+  Venkovní jednotka má navíc ruční příznak `mimo_provoz`. Viz DEC-253.
+- Zkouška s rollbackem ověřila postupné vyplnění, odmítnutí cizího nebo
+  shodného uzlu, změnu označení okruhu i zachování výsledků topení.
+  Po commitu proběhla kontrola obou pohledů a pěti mapování SQLAlchemy.
+- Další krok je zadání prvních okruhů, uzlů, úseků a přípojek v QGIS.
+  Automatické přepočty chlazení přijdou až poté.
+
+### 2026-11-24 – Ohřev VZT
+
+- Po ověření dvou kopií zálohy byla nasazena migrace
+  `scripts/database/add_vzt_zpusob_ohrevu.sql`. Obě existující VZT mají
+  `topny_okruh`; hodnoty dosavadních sloupců i výsledky sítí byly shodné
+  před migrací a po kontrolním přepočtu. Nové spojení ověřilo stav i přes ORM.
+- Nácvik s rollbackem ověřil elektrickou VZT s `bez_tepla = NULL` při
+  přepočtu, neplatné kombinace, ztrátu tepla po zavření uzlu a odpojení
+  i obnovení okruhu při změně režimu. Viz DEC-252.
+
+### 2026-11-24 – Project instruction reorganization
+
+The root instructions now fit the default 32 KiB Codex budget. For component
+paths and domain rules, use the [documentation index](../README.md).
+The history index below links the two rollout records moved from the root.
+
+### 2026-11-23 – Průtočné cesty v topných okruzích
+
+- Nasazena migrace `scripts/database/require_complete_heating_paths.sql`
+  podle DEC-250. Se zavřeným přívodem bojleru 3 mají jeho úseky 287 a 288
+  `bez_tepla = true`, společná zpátečka 285 má `false`. Otevření přívodu
+  i uzavření samotné zpátečky prošlo zkouškou s rollbackem.
+- V `F_UT1` je na úplných cestách 194 z 208 úseků. Ke kontrole jsou
+  radiátory s fid 1, 8, 9, 15 a 29. Jejich evidované přívody leží na
+  dosavadních zpátečkových větvích. Dočasné prohození přípojek při zkoušce
+  obnovilo všech 208 úseků. V provozních datech se přípojky neměnily.
+
+### 2026-11-23 – Vodovodní přípojky bojlerů
+
+- Nasazena migrace `scripts/database/connect_bojlery_to_water.sql`. Po commitu
+  mělo všech 33 teplých úseků a jeden cirkulační úsek `bez_vody = false`.
+  Elektrický bojler zásoboval 11 úseků s předpokládanou TUV, výměník 22
+  s dostupnou TUV a cirkulaci. Úsek 226 má oba konce v uzlu 189 a směr NULL.
+- Nácvik s rollbackem ověřil odpojení, změnu zdroje, uzavření vstupu,
+  výstupu i vratné větve a výpadek ohřevu. Studené a požární potrubí mělo
+  při nasazení shodné hodnoty všech dosavadních sloupců.
+
+### 2026-11-23 – Povinný typ vodovodního uzlu
+
+- Sloupec `evidence.vodovodni_uzly.typ` má omezení `NOT NULL`. Všech 339
+  stávajících uzlů mělo typ vyplněný. Po nasazení PostgreSQL v novém spojení
+  odmítl testovací vložení s `typ = NULL` s kódem `23502`.
+
+### 2026-11-23 – Bojlery a topná síť
+
+- Nasazena migrace `scripts/database/create_bojlery.sql` podle DEC-248.
+  Nové připojení ověřilo prázdnou tabulku, všech 19 sloupců přes ORM,
+  čtyři cizí klíče, čtyři aktivní triggery a vazby používané při průchodu sítí.
+- V transakci s rollbackem samotný výměník obnovil cestu do zpátečky.
+  Zavření uzlu změnilo jeho stav na bez tepla. Přepnutí na elektřinu
+  odebralo cestu z okruhu a nastavilo stav na NULL. Vložení elektrického
+  bojleru nepřepočítalo potrubí.
+
+### 2026-11-23 – Přepočet topné sítě při přepojení VZT
+
+- Na `evidence."VZT"` je aktivní `trg_recompute_topeni_from_vzt`. Po vložení,
+  smazání nebo aktualizaci `node_id_privod` či `node_id_zpatecka` spouští
+  stávající přepočet jednou za SQL příkaz.
+- Při nácviku s rollbackem obě přepojení, vložení i smazání přepočítaly
+  všech 230 úseků. Aktualizace `typ` přepočet nespustila. Nasazení uložilo
+  pouze definici triggeru a nové spojení ověřilo jeho aktivní stav.
+
+### 2026-11-20 - Posuvné dveře
+
+- V PostgreSQL vznikla prázdná tabulka `evidence."POSUVNÉ DVEŘE"` podle
+  `evidence."SEKČNÍ VRATA"`. Po commitu čtecí kontrola potvrdila všech deset
+  sloupců v pořadí předlohy, PK, vlastní sekvenci `posuvne_dvere_fid_seq`,
+  vypočtený `mistnost_id`, FK na místnosti a polygonovou geometrii SRID 3857.
+- Migrace `scripts/database/create_posuvne_dvere.sql` prošla nácvikem
+  s rollbackem. Před nasazením byly ověřeny dvě kopie plné zálohy.
+  ORM model `EvidencePosuvneDvere` prošel čtením z nové tabulky.
+
+### 2026-11-18 - Water email pilot deployed on the main station
+
+- Outlook SMTP accepted the selected synthetic review attachment and the
+  first daily water-alert report for 2026-11-17. The registered Windows task
+  returned 0. Repeating the daily command returned `already_accepted`.
+- `WaterAlertPilotDaily` runs at 08:00 Prague time under the interactive
+  local account and sends only to `O_EMAIL`. The first clock-triggered run
+  is due 2026-11-19. Production alert data is rendered locally.
+  [Pilot operation](../plans/monitoring/WATER_CONSUMPTION_SUPERVISION_AGENT_DESIGN_2026-11-11.md)
+
+### 2026-11-18 - Water AI isolation: MXC file probe
+
+- Four loopback controls compared the default environment to an explicitly
+  empty selection in SDK/runtime 0.169.0. With zero environments the
+  synthetic workspace instruction marker disappeared. Turning off goals and
+  sleep reduced declarations from 19 to 15. Empty client tools and capability
+  roots left the same 15, with automatic tool choice. One separate real
+  synthetic turn produced a structurally valid draft for human review. Its
+  500-character event summary ends mid-word. The draft is linked from the
+  water AI review cases. Live evidence integration remains open.
+- A loopback receiver inspected the synthetic adapter's first Responses
+  request in four SDK 0.169.0 runs. Switching off `view_image` removed its
+  declaration from `functions.exec` (20 declarations to 19). With the tool
+  enabled, MXC file rules `read` and `deny` produced the same tool catalog.
+  Other declarations include patch, MCP resource and collaboration tools.
+  The fixture stopped before inference. Enforcement at execution remains
+  unverified. See the water agent design for the results and probe.
+- Follow-up with SDK 0.169.0 located error `-32603` at `thread/start`
+  while loading `AGENTS.md` (Windows error 5). Setting
+  `project_doc_max_bytes=0` for the synthetic thread restored startup.
+  All six subsequent image checks completed. Both explicitly readable files
+  (inside and outside the workspace) yielded the exact synthetic number.
+  Both deny cases returned `ACCESS_DENIED` with zero completed image calls.
+  Switching the image tool off on a readable fixture returned `UNAVAILABLE`.
+  The layer responsible for the deny result remains unverified.
+- Codex CLI 0.169.0 started a synthetic Windows MXC sandbox command. With a
+  named filesystem profile, the allowed synthetic file was readable and two
+  explicitly denied files (one inside and one outside the workspace) returned
+  access denied. This tests those paths for sandboxed commands, not blanket
+  denial of every other path or tools running in the app server.
+- In the initial test, two synthetic SDK `view_image` probes both
+  ended in `InternalRpcError`; neither produced an image-access result. The
+  intended positive control therefore failed at that checkpoint. Live
+  water evidence remains disconnected. See the water
+  agent design for test details and the retained synthetic probe location.
+
+### 2026-11-13 - First water-alert AI interpretation design
+
+- Synthetic isolation follow-up: `view_image` accessed an external test image
+  before it was explicitly disabled; the same test did not obtain it after.
+  Same-thread MCP inventory is now checked before the prompt, rejecting any
+  server, pagination, error or unverified SDK version. Actual inventory had
+  zero servers and a deliberately unreachable configured test server was
+  detected. A synthetic draft passed; 45 focused tests passed. Built-in MCP
+  listings remain and full read/tool isolation is not established: live water
+  data remains disconnected.
+- `local_monitoring_agents/water_codex_synthetic.py` supports only a fixed
+  synthetic case. Real Codex returned a structurally valid draft; 43 focused
+  tests passed. A harmless file-access challenge did not return its marker,
+  but invoked built-in MCP resource-list tools despite disabled shell/apps/
+  plugins. The post-hoc tool-item check cannot prevent such calls. Do not wire
+  live water evidence until pre-execution tool/resource isolation is verified.
+- User specified Codex for the main station. Isolated `openai-codex` 0.169.0
+  SDK and its runtime under `artifacts/runtime/water-codex-sdk-test/` found a
+  signed-in account and completed an ephemeral read-only synthetic OK probe.
+  This is not yet a production dependency or water-evidence integration.
+  Restrict and verify actual tool/file access before using live evidence;
+  read-only mode alone does not prove read isolation. See DEC-246.
+- User selected the `agents/` approach from GitHub Tr5-base, inspected at
+  commit `5bfcc2500140c195891665b525933ac29c6531ee`. It supports Claude and
+  Codex SDKs; its current profiles use Claude. Claude CLI reports logged in,
+  while both SDK packages are missing from the project Python. Plan the water
+  agent's narrowly scoped SDK adapter and verify its runtime before inference.
+- Prepared seven provider-neutral synthetic review cases and a human review
+  rubric in `../plans/monitoring/WATER_AI_INTERPRETATION_REVIEW_CASES_2026-11-13.md`.
+  User was asked whether to use an external AI API, a local model, or first
+  compare options. Provider choice remains pending. The inspected process and
+  local `.env` had no OPENAI_API_KEY, ANTHROPIC_API_KEY or OLLAMA_HOST key;
+  `ollama` was not found on PATH. No secret values were shown.
+- User confirmed the 90-day baseline window for the first version; continue
+  with actual AI interpretation preparation and human review.
+- User requested a longer historical usual-behavior summary. Evidence v7
+  includes up to 90 days before each active alert, grouped by weekday and
+  day/night, based on historical active-output-model scores. Coverage remains
+  unverified and invalid samples are counted. Ten active summaries were
+  available in a 2.5-second read-only full-package sample; 40 focused tests
+  passed. This does not evaluate the entire meter history or call an AI model.
+- User suggested evaluating complete meter history. A read-only three-meter
+  count sample found 6,228–20,473 scored intervals per meter versus 647 in
+  seven days. Full-history count/range queries took 292–3,227 ms; seven-day
+  counts took 13–26 ms. The unequal query shapes and uncontrolled cache limit
+  comparison; Python loading, concurrent load and model cost remain untested.
+  Results and distinction between event history and meter history are recorded
+  in the water-agent design. No runtime bound was changed.
+- User selected event-duration model comparison as next work. Evidence v6
+  summarizes valid active-model scores over at most seven days with explicit
+  coverage and truncation. Focused tests: 35 passed; read-only live sample:
+  13 complete and one partial of 14 events, no truncation. No AI was called.
+- The five remaining AI water-agent tasks are tracked in the water-agent
+  design and `../work/ACTIVE.md`. Suggested next work: extend active-model
+  comparison across event duration, then conduct actual inference and human
+  review. Branch-topology redesign remains a separate deferred item.
+- User requested alert interpretation against each meter's usual behavior.
+  Water evidence v5 now uses the exact last event score for the active model,
+  with expected range, actual value, age and quality checks. A read-only live
+  snapshot found 14 of 14 events with available score context. The context is
+  one interval, not evidence of the full event; no real AI was called.
+- Offline water interpretation prompt and structured draft validation now
+  exist in `local_monitoring_agents/water_interpretation.py`; 28 focused tests
+  passed and a current read-only snapshot produced a bounded prompt. No real
+  provider was called and schema validation cannot verify the truth of a draft.
+- Water evidence contract 4 enumerates expected daily branches using current
+  report configuration and marks missing results. Read-only check for
+  2026-11-12 found four results within limit. Current rule rows are overwritten
+  on edit and no user trigger was present; prior rule values remain unverified.
+  Focused water-agent tests: 24 passed.
+- Water evidence contract 3 adds eight rolling 24-hour meter windows ending
+  at the latest available reading, with age and exact coverage checks. A live
+  read-only proof returned complete evidence for 13 event projections. This
+  does not establish physical causes or sum branch meters.
+- User deferred branch-history topology and aggregation changes to
+  VOD-BRANCH-DB-001 and requested that water alert-agent work continue with
+  current membership. Unmapped meters stay visible as unresolved.
+- The user identified A_V1 as the building A main meter and A_V2/A_V3 as
+  downstream meters; current branch totals already avoid double counting by
+  including A_V1 alone. A_V1 currently belongs to SCVK_DP. B1_V1 has no branch;
+  SCVK_S1 is a separate supply. A design for time-aware physical topology and
+  independent inclusion in sums is in the water topology plan. Historical
+  effective dates and the full list of downstream meters remain unknown.
+- Water evidence contract 2 uses the daily report's branch history source and
+  resolves membership at each event's latest score time, sharing anonymous
+  branch aliases with daily results. Live read-only verification mapped 11 of
+  16 events; five remained explicitly unresolved. Focused tests: 17 passed.
+- A standalone bounded read-only evidence projection is now available in
+  `local_monitoring_agents/water_evidence.py`. Focused tests passed (15) and
+  a live read-only smoke returned 26 events and four daily rows; measurement
+  trends, event-to-branch mapping, expected daily branches, and historical
+  rule state remain explicit evidence gaps. It is not wired to AI or email.
+- The user approved severity assessment, alert correlation, and basic cause
+  hypotheses as the first AI layer over water alerts. Two future email forms
+  remain: material-change notice and daily summary. DEC-244 and the water
+  agent design now specify bounded sanitized evidence, explicit uncertainty,
+  and shadow review. No provider execution or agent-email delivery was added.
+- Next: define the read-only situation evidence package from actual source
+  data and review representative cases before implementing interpretation.
+
+### 2026-11-12 - Water report 07:30 schedule loaded after restart
+
+- After the workstation restart, API live/ready and dashboard health were
+  200. The running scheduler reported `scheduler_running=true`, a recent
+  heartbeat, last daily-water-report run on 2026-11-12 at the former 06:00
+  slot with `success`, and its next run on 2026-11-13 at 07:30:05
+  Europe/Prague. The new schedule is active; first execution at the new
+  time remains to be observed. No report was manually run or resent.
+
+
+### 2026-11-12 - Daily water report corrected to requested 07:30
+
+- The user clarified that the requested time was 07:30, not 10:20. The
+  central schedule and its tests now use 07:30:05 Europe/Prague. DEC-243
+  supersedes the unactivated 10:20 proposal. Focused scheduler tests:
+  70 passed. No report was run, no email sent, and no stored evaluation
+  changed. Running scheduler reload and first scheduled proof remain.
+
+
+### 2026-11-12 - Daily water report moved to 10:20 in source
+
+- Historical proposal only; superseded by the user's 07:30 clarification
+  before runtime activation. See DEC-243.
+- The central scheduler spec now runs the daily water branch report at
+  10:20:05 Europe/Prague. The triggering incident was one SČVK interval
+  created at 06:46 after the 06:00 evaluation. A read-only 14-day review
+  found the latest ordinary next-day interval at 09:49; the new slot follows
+  the 10:16 quarter-hour import. Scheduler/schedule tests: 70 passed. The
+  running scheduler still needs to reload this source change. No report was
+  run, no email sent, and no stored daily result changed.
+
+
+### 2026-11-12 - Active-model water correction runtime-verified
+
+- After the third workstation restart, API live/ready and dashboard health
+  returned 200. The first new quarter-hour cycle completed successfully and
+  wrote `active_model_version=2`, 14 inspected events, zero missing delivery
+  records, eight informational no-rule findings, zero prediction alerts for
+  the current target day, and one retained daily finding. This verifies the
+  corrected running scheduler and resolves the false eight-delivery finding.
+  The stored 2026-11-11 daily result remains unevaluable despite a later
+  complete read-only recomputation; policy for late data is still open.
+
+
+### 2026-11-12 - Water alert candidates resolved by active-model filter
+
+- The routine quarter-hour cycle retained the daily finding after the
+  second restart. Read-only analysis of all eight missing-delivery candidates
+  found they belonged to model versions 1, 3, 4, and 5; the runtime-selected
+  alerting model was version 2. Scheduler source confirms only version 2
+  events enter the email service. The supervisor now filters to that model
+  and treats naive event times as Prague wall time. Fresh read-only evaluation
+  found zero missing delivery records for the active model; 321 focused tests
+  passed. Running services have not yet loaded this latest correction.
+- The 2026-11-11 daily result remained `unevaluable` from its 06:00 local
+  evaluation. One SČVK interval was created later. Replaying the same pure
+  evaluator without that interval reproduces `incomplete_scvk_measurement`;
+  with it, current source data evaluates `within_limit`. No database row was
+  updated and no report or email was sent. A deliberate daily re-evaluation
+  policy is separate follow-up work.
+
+
+### 2026-11-12 - Water-agent correction verified after second restart
+
+- API live/ready and dashboard health returned 200 after restart. The first
+  subsequent quarter-hour job completed and wrote the corrected prediction
+  summary: zero active alerts for its target day. The daily source for
+  2026-11-11 was checked read-only (three within limit, one unevaluable, no
+  missing branch); an agent-owned recheck restored its single daily finding
+  previously evicted by the old retention logic. The resulting agent snapshot
+  retains both check kinds and reports eight older candidate missing-delivery
+  records without claiming failed email delivery. No source data or email was
+  changed. The next routine quarter-hour cycle will continue normal checks.
+
+
+### 2026-11-12 - First water-agent runtime observation
+
+- Workstation restart loaded the first water agent: API and dashboard health
+  were 200, the local-agent task returned 0, and both checks wrote state.
+  The admin projection showed the fourth agent and the unauthenticated API
+  route returned 401. Eight candidate missing-delivery findings require
+  historical rule/alert review before treating them as delivery failures.
+  A live summary defect was corrected in source: prediction counts now use
+  the current target day and bounded quarter-hour findings no longer evict
+  the daily result. Focused tests: 319 passed. The corrected source still
+  requires service reload and a fresh cycle for runtime proof.
+  Read-only follow-up found all eight delivery candidates were active events
+  started more than one day before the review; four started more than seven
+  days earlier. The corrected prediction projection reported zero active
+  alerts for the current target day, versus 17 retained keys shown by the
+  pre-fix process. No message-delivery conclusion was drawn.
+
+
+### 2026-11-11 - Water consumption supervision source prepared
+
+- Added a local water agent that reads alert and daily-limit evidence after
+  completed scheduler jobs, keeps bounded agent-owned state, and projects a
+  sanitized summary through the admin agent overview. The shared lifecycle
+  merge is separate for future meter adapters. No agent email sending or
+  legacy-alert change was added. Focused tests: 318 passed; both source-query
+  paths passed a read-only preflight without displaying operational data.
+  Runtime scheduler/API restart and dashboard observation remain pending.
+  See DEC-240 and the monitoring design plan.
+
+### 2026-11-11 - Daily water prediction error prepared
+
+- Source now carries the daily report's date-specific area-meter prediction
+  and actual total into daily-limit evaluation rows, computing absolute
+  percentage error when actual consumption is positive. Historical backfill
+  preserves existing prediction fields. The PostgreSQL schema migration was
+  applied after a fresh dual-verified backup and rollback rehearsal. A new
+  read-only connection verified the three nullable columns, new check,
+  unchanged 1,252 rows, and NULL values in the new fields. No report email
+  was sent and no prediction row was populated during migration.
+  Migration sequence is in
+  `../plans/database/VODOMERY_DAILY_PREDICTION_ERROR_2026-11-11.md`.
+  Focused tests: 10 passed. See DEC-239.
+
 ### 2026-11-05 - Daily water-limit evaluation table created
 
 - The approved per-branch, per-Europe/Prague-day rule compares complete SČVK
@@ -4400,6 +4854,11 @@ The supervision-center verification completed on 2026-08-06:
 Treat these as dated observations, not guarantees of current runtime health.
 
 ## History index
+
+- [Monitoring-agent rollout through 2026-09-09](archive/MONITORING_AGENT_ROLLOUT_THROUGH_2026-09-09.md)
+  records the observer deployments, contracts, and standalone repository proofs.
+- [Water-meter reference rollout on 2026-10-12](archive/VODOMERY_REFERENCE_2026-10-12.md)
+  records the rehearsal, migration, approvals, and first live cycle.
 
 - `archive/LEGACY_PREAMBLE.md`: original baseline, architecture snapshot,
   cleanup list, completed shared-prediction checklist, and templates that

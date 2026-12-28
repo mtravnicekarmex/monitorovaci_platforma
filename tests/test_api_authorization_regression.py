@@ -65,6 +65,23 @@ PUBLIC_OPERATIONS = {
     ("DELETE", "/api/v1/auth/browser-session"),
 }
 
+
+@pytest.mark.parametrize("options", [False, True], ids=["features", "filter-options"])
+def test_room_code_filter_requires_access_to_map_context(monkeypatch, options):
+    from services.api.routes import map as routes
+    from services.api.services import map_layers
+    from services.api.services.device_map import MISTNOSTI_MAP_LAYER
+
+    monkeypatch.setattr(map_layers, "list_enabled_map_layer_configs", lambda *a, **kw: (MISTNOSTI_MAP_LAYER,))
+    user = SimpleNamespace(is_admin=False, allowed_sections=(), allowed_devices=())
+    layers = [{"layer_id": "mistnosti", "filters": {"mistnost_id": ["S1_1.01"]}}]
+    with pytest.raises(HTTPException) as denied:
+        if options:
+            routes.post_map_filter_options(routes.MapFilterOptionsRequest(layers=layers), user, "evidence")
+        else:
+            routes.post_map_features(routes.MapFeaturesRequest(layers=layers), user, "evidence")
+    assert denied.value.status_code == 403
+
 EXPECTED_ADMIN_OPERATIONS = {
     ("POST", "/api/v1/admin/smartfuelpass/excel-import/preview"),
     ("POST", "/api/v1/admin/smartfuelpass/excel-import/import"),
@@ -126,6 +143,12 @@ def test_admin_scheduler_health_declares_current_metric_classification():
     assert ("GET", "/health/scheduler") in _operations_with_dependency(get_current_admin_user)
     assert ("GET", "/health/system/scheduler") in _operations_with_dependency(get_current_admin_user)
     assert ("GET", "/api/v1/admin/monitoring-agents") in _operations_with_dependency(get_current_admin_user)
+
+
+def test_water_consumption_overview_uses_admin_only_route():
+    operations = _operations_with_dependency(get_current_admin_user)
+    assert ("GET", "/api/v1/admin/monitoring-agents") in operations
+    assert ("GET", "/api/v1/admin/monitoring-agents") not in PUBLIC_OPERATIONS
 
 
 EXPECTED_SCOPED_OPERATIONS = {

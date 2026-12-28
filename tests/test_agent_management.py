@@ -14,6 +14,15 @@ from services.api.schemas.admin import (
 from services.api.services import agent_management
 
 
+@pytest.fixture(autouse=True)
+def _isolate_water_agent_state(monkeypatch):
+    monkeypatch.setattr(agent_management, "water_consumption_snapshot", lambda: {
+        "status": "unavailable", "checked_at": "2026-09-09T08:30:00+00:00",
+        "state_updated_at": None, "state_age_seconds": None,
+        "summary": {}, "evidence_gaps": ["quarter_hour_check_missing"],
+    })
+
+
 def _db_snapshot(now: datetime) -> SimpleNamespace:
     return SimpleNamespace(
         agent_key="database_availability",
@@ -97,7 +106,8 @@ def test_agent_management_overview_projects_safe_agent_activity(monkeypatch, tmp
     )
     rows = {agent.agent_key: agent for agent in payload.agents}
 
-    assert payload.total == 3
+    assert payload.total == 4
+    assert rows["water_consumption"].status == "unavailable"
     assert payload.status == "unavailable"
     assert rows["external_health"].status == "unavailable"
     assert rows["external_health"].summary["state_source_connected"] is False

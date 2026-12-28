@@ -12,6 +12,7 @@ from local_monitoring_agents.database_availability import (
 from local_monitoring_agents.scheduler_metrics import (
     load_scheduler_metrics_local_agent_facade_snapshot,
 )
+from local_monitoring_agents.consumption import dashboard_snapshot as water_consumption_snapshot
 from services.api.schemas.admin import (
     AdminMonitoringAgentRecord,
     AdminMonitoringAgentsResponse,
@@ -58,6 +59,7 @@ def collect_monitoring_agents_overview(
         ),
         _database_availability_agent(),
         _scheduler_metrics_agent(),
+        _water_consumption_agent(),
     ]
     return AdminMonitoringAgentsResponse(
         checked_at=resolved_checked_at,
@@ -519,6 +521,29 @@ def _scheduler_metrics_agent() -> AdminMonitoringAgentRecord:
             "agent_owned_state",
             "safe_facade_projection",
         ],
+    )
+
+
+def _water_consumption_agent() -> AdminMonitoringAgentRecord:
+    snapshot = water_consumption_snapshot()
+    return AdminMonitoringAgentRecord(
+        agent_key="water_consumption",
+        name="Dohled nad spotrebou vody",
+        kind="local_agent",
+        location="main_workstation",
+        mode="local_agent",
+        status=str(snapshot["status"]),
+        checked_at=datetime.fromisoformat(str(snapshot["checked_at"])),
+        state_updated_at=(
+            datetime.fromisoformat(str(snapshot["state_updated_at"]))
+            if snapshot["state_updated_at"] else None
+        ),
+        state_age_seconds=snapshot["state_age_seconds"],
+        stale_after_seconds=1200.0,
+        activity="Kontroluje vodomerne alerty po ctvrt hodinovem jobu a denni vysledky spotreby.",
+        summary=snapshot["summary"],
+        evidence_gaps=snapshot["evidence_gaps"],
+        capabilities=["read_only_water_evidence", "agent_owned_state", "dashboard_summary"],
     )
 
 

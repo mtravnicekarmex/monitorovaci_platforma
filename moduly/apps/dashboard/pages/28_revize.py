@@ -89,7 +89,7 @@ def render_revize_header() -> None:
         <div class="vodomery-hero">
             <div class="vodomery-eyebrow">Evidence</div>
             <h1 style="margin: 0;">Revize</h1>
-            <div class="vodomery-subtitle">Přehled platností, dodavatelů a návazných dokumentů pro budovy F a G.</div>
+            <div class="vodomery-subtitle">Přehled platností, dodavatelů a návazných dokumentů revizí a kontrol.</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -163,12 +163,7 @@ def _dataframe_option_values(df: pd.DataFrame, column: str) -> list[str]:
     )
 
 
-def init_overview_state(prepared_df: pd.DataFrame) -> None:
-    building_options = _dataframe_option_values(prepared_df, "budova")
-    type_options = _dataframe_option_values(prepared_df, "typ_zarizeni")
-
-    st.session_state.setdefault(BUILDINGS_KEY, building_options)
-    st.session_state.setdefault(DEVICE_TYPES_KEY, type_options)
+def init_overview_state() -> None:
     st.session_state.setdefault(STATUS_KEY, REVIZE_STATUS_ALL)
     st.session_state.setdefault(RECORD_SCOPE_KEY, REVIZE_RECORD_SCOPE_ACTIVE)
     st.session_state.setdefault(SEARCH_KEY, "")
@@ -176,14 +171,10 @@ def init_overview_state(prepared_df: pd.DataFrame) -> None:
 
     if st.session_state.get(RECORD_SCOPE_KEY) not in REVIZE_RECORD_SCOPE_OPTIONS:
         st.session_state[RECORD_SCOPE_KEY] = REVIZE_RECORD_SCOPE_ACTIVE
-    if not st.session_state.get(BUILDINGS_KEY):
-        st.session_state[BUILDINGS_KEY] = building_options
-    if not st.session_state.get(DEVICE_TYPES_KEY):
-        st.session_state[DEVICE_TYPES_KEY] = type_options
 
 
 def render_sidebar_filters(prepared_df: pd.DataFrame) -> tuple[list[str], list[str], str, str, str]:
-    init_overview_state(prepared_df)
+    init_overview_state()
 
     building_options = _dataframe_option_values(prepared_df, "budova")
     type_options = _dataframe_option_values(prepared_df, "typ_zarizeni")

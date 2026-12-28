@@ -63,6 +63,9 @@ def test_build_schedule_runs_returns_expected_next_24h_runs():
     assert not any(run.job_id == "hourly_job" for run in runs)
     assert any(run.job_id == "daily_job" for run in runs)
     assert any(run.job_id == "daily_vodomery_branch_report_job" for run in runs)
+    daily_water = [run.scheduled_at for run in runs if run.job_id == "daily_vodomery_branch_report_job"]
+    assert len(daily_water) == 1
+    assert daily_water[0] == datetime(2026, 4, 11, 7, 30, 5, tzinfo=ZoneInfo("Europe/Prague"))
     assert not any(run.job_id == "daily_elektromery_branch_report_job" for run in runs)
     assert any(run.job_id == "daily_seven_and_two_job" for run in runs)
     assert not any(run.job_id == "weekly_job" for run in runs)

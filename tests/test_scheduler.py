@@ -2047,8 +2047,8 @@ def test_main_scheduler_registers_monthly_and_daily_report_jobs(monkeypatch, fak
     assert "minute='55'" in str(smartfuelpass_job["trigger"])
     assert "second='5'" in str(smartfuelpass_job["trigger"])
     assert daily_branch_job["fn"] is scheduler.daily_vodomery_branch_report_job
-    assert "hour='6'" in str(daily_branch_job["trigger"])
-    assert "minute='0'" in str(daily_branch_job["trigger"])
+    assert "hour='7'" in str(daily_branch_job["trigger"])
+    assert "minute='30'" in str(daily_branch_job["trigger"])
     assert "second='5'" in str(daily_branch_job["trigger"])
     assert fake_metrics_store.started == 1
     assert fake_metrics_store.heartbeat_calls == 1

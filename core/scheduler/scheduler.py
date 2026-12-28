@@ -12,7 +12,7 @@ import re
 import socket
 import sys
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from dataclasses import dataclass
 from functools import wraps
 from itertools import groupby
@@ -1181,12 +1181,31 @@ def _deliver_scheduler_alert(**kwargs) -> None:
         )
 
 
+def _run_consumption_supervision(event, *, successful: bool) -> None:
+    """Observe completed water jobs without changing their result or alerts."""
+    if event.job_id not in {"quarter_hour_job", "daily_vodomery_branch_report_job"}:
+        return
+    try:
+        from local_monitoring_agents.consumption import PRAGUE, record_check
+
+        scheduled = event.scheduled_run_time
+        kind = "quarter_hour" if event.job_id == "quarter_hour_job" else "daily"
+        report_date = (scheduled.astimezone(PRAGUE).date() - timedelta(days=1)) if kind == "daily" else None
+        record_check(
+            kind, f"{event.job_id}:{scheduled.isoformat()}",
+            successful=successful, report_date=report_date,
+        )
+    except Exception:
+        logger.exception("WATER CONSUMPTION SUPERVISION FAILED | id=%s", event.job_id)
+
+
 def job_success_listener(event):
     metrics = get_metrics_store()
     try:
         if isinstance(event.retval, SkippedJobResult):
             metrics.record_job_skipped(event.job_id, event.retval.reason)
             _sync_job_next_run(event.job_id)
+            _run_consumption_supervision(event, successful=False)
             logger.warning(
                 "JOB SKIPPED | id=%s | scheduled=%s | reason=%s | locks=%s",
                 event.job_id,
@@ -1197,6 +1216,7 @@ def job_success_listener(event):
             return
         metrics.record_job_success(event.job_id)
         _sync_job_next_run(event.job_id)
+        _run_consumption_supervision(event, successful=True)
         logger.info(
             "JOB SUCCESS | id=%s | scheduled=%s",
             event.job_id,
@@ -1212,6 +1232,7 @@ def job_error_listener(event):
     if event.exception:
         metrics.record_job_error(event.job_id)
         _sync_job_next_run(event.job_id)
+        _run_consumption_supervision(event, successful=False)
         reason = _format_scheduler_reason(event.exception)
         targets = _extract_scheduler_targets(event.exception)
         log_message = "JOB ERROR | id=%s | scheduled=%s | reason=%s"
@@ -1243,6 +1264,7 @@ def job_error_listener(event):
     elif event.code == EVENT_JOB_MISSED:
         metrics.record_job_error(event.job_id)
         _sync_job_next_run(event.job_id)
+        _run_consumption_supervision(event, successful=False)
         logger.error(
             "JOB MISSED | id=%s | scheduled=%s",
             event.job_id,

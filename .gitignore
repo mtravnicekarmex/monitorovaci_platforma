@@ -39,6 +39,13 @@ frontend_next/tsconfig.tsbuildinfo
 /artifacts/scheduler/
 /artifacts/security/
 
+# Local report exports, runtime files, and imported data.
+/artifacts/reports/*.xlsx
+/artifacts/reports/*.pdf
+/artifacts/runtime/
+/data/.ts/
+/data/import/
+
 # Runtime monitoring-agent audit imports and canonical snapshots.
 data/monitoring_agents/*
 !data/monitoring_agents/.gitkeep

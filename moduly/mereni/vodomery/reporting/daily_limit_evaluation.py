@@ -32,6 +32,32 @@ class DailyLimitEvaluation:
     scvk_consumption: Decimal | None
     exceedance: Decimal | None
     reason_code: str | None
+    predicted_areal_consumption: Decimal | None = None
+    actual_areal_consumption: Decimal | None = None
+    prediction_absolute_error_percent: Decimal | None = None
+
+
+def with_areal_prediction(
+    result: DailyLimitEvaluation, *, predicted: object, actual: object,
+) -> DailyLimitEvaluation:
+    """Attach the daily report's branch-specific area values to a limit result."""
+    from dataclasses import replace
+
+    predicted_volume = _volume(predicted)
+    actual_volume = _volume(actual)
+    predicted_volume = predicted_volume.quantize(VOLUME_PRECISION, rounding=ROUND_HALF_UP) if predicted_volume is not None else None
+    actual_volume = actual_volume.quantize(VOLUME_PRECISION, rounding=ROUND_HALF_UP) if actual_volume is not None else None
+    error = None
+    if predicted_volume is not None and actual_volume is not None and actual_volume > 0:
+        error = (abs(actual_volume - predicted_volume) * 100 / actual_volume).quantize(
+            VOLUME_PRECISION, rounding=ROUND_HALF_UP,
+        )
+    return replace(
+        result,
+        predicted_areal_consumption=predicted_volume,
+        actual_areal_consumption=actual_volume,
+        prediction_absolute_error_percent=error,
+    )
 
 
 def _volume(value: object) -> Decimal | None:

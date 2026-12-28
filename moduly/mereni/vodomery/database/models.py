@@ -18,6 +18,14 @@ class VodomeryDailyLimitEvaluation(Base):
         CheckConstraint("daily_limit IS NULL OR daily_limit >= 0", name="vodomery_daily_limit_nonnegative_check"),
         CheckConstraint("scvk_consumption IS NULL OR scvk_consumption >= 0", name="vodomery_daily_scvk_nonnegative_check"),
         CheckConstraint(
+            "(predicted_areal_consumption IS NULL OR predicted_areal_consumption >= 0) AND "
+            "(actual_areal_consumption IS NULL OR actual_areal_consumption >= 0) AND "
+            "(prediction_absolute_error_percent IS NULL OR "
+            "(predicted_areal_consumption IS NOT NULL AND actual_areal_consumption > 0 "
+            "AND prediction_absolute_error_percent >= 0))",
+            name="vodomery_daily_prediction_values_check",
+        ),
+        CheckConstraint(
             "(status = 'unevaluable' AND exceedance IS NULL AND reason_code IS NOT NULL) OR "
             "(status = 'within_limit' AND daily_limit IS NOT NULL AND scvk_consumption IS NOT NULL "
             "AND exceedance = 0 AND scvk_consumption <= daily_limit AND reason_code IS NULL) OR "
@@ -33,6 +41,9 @@ class VodomeryDailyLimitEvaluation(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     daily_limit: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
     scvk_consumption: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    predicted_areal_consumption: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    actual_areal_consumption: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    prediction_absolute_error_percent: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
     exceedance: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
     reason_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -519,7 +530,7 @@ class VodomeryOutlierEmailDelivery(Base):
     identifikace: Mapped[str] = mapped_column(String(250), nullable=False)
     review_date: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
     zdroj: Mapped[str] = mapped_column(String(20), nullable=False)
-    severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'HIGH'"))
     detection_kind: Mapped[str] = mapped_column(String(20), nullable=False)
     recipient_email: Mapped[str] = mapped_column(String(250), nullable=False)
     summary_group_key: Mapped[str | None] = mapped_column(String(100), nullable=True)

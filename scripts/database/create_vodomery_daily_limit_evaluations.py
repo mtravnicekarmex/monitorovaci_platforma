@@ -24,6 +24,9 @@ EXPECTED_COLUMNS = {
     "status": ("varchar(24)", False),
     "daily_limit": ("numeric(12, 3)", True),
     "scvk_consumption": ("numeric(12, 3)", True),
+    "predicted_areal_consumption": ("numeric(12, 3)", True),
+    "actual_areal_consumption": ("numeric(12, 3)", True),
+    "prediction_absolute_error_percent": ("numeric(12, 3)", True),
     "exceedance": ("numeric(12, 3)", True),
     "reason_code": ("varchar(40)", True),
     "evaluated_at": ("timestamp with time zone", False),
@@ -32,6 +35,7 @@ EXPECTED_CHECKS = {
     "vodomery_daily_limit_status_check",
     "vodomery_daily_limit_nonnegative_check",
     "vodomery_daily_scvk_nonnegative_check",
+    "vodomery_daily_prediction_values_check",
     "vodomery_daily_limit_result_check",
 }
 

@@ -14,6 +14,7 @@ from moduly.mereni.vodomery.reporting.daily_limit_evaluation import (
     DailyLimitEvaluation,
     ScvkMeasurementInterval,
     evaluate_daily_limit,
+    with_areal_prediction,
 )
 
 
@@ -76,11 +77,21 @@ def evaluate_daily_limits(
 def evaluate_and_store_daily_limits(
     report_date: date,
     branches: tuple[tuple[str, str, float | None], ...],
+    *,
+    areal_prediction_by_branch: dict[str, tuple[object, object]] | None = None,
 ) -> dict[str, DailyLimitEvaluation]:
     """Evaluate from source intervals and upsert atomically before delivery."""
     table = VodomeryDailyLimitEvaluation.__table__
     with ENGINE_PG.begin() as conn:
         results = _evaluate_daily_limits_on_connection(conn, report_date, branches)
+        if areal_prediction_by_branch is not None:
+            if set(areal_prediction_by_branch) != set(results):
+                raise ValueError("areal_prediction_branches_mismatch")
+            results = {
+                key: with_areal_prediction(result, predicted=areal_prediction_by_branch[key][0],
+                                            actual=areal_prediction_by_branch[key][1])
+                for key, result in results.items()
+            }
         for result in results.values():
             values = {
                 "report_date": result.report_date,
@@ -88,13 +99,20 @@ def evaluate_and_store_daily_limits(
                 "status": result.status,
                 "daily_limit": result.daily_limit,
                 "scvk_consumption": result.scvk_consumption,
+                "predicted_areal_consumption": result.predicted_areal_consumption,
+                "actual_areal_consumption": result.actual_areal_consumption,
+                "prediction_absolute_error_percent": result.prediction_absolute_error_percent,
                 "exceedance": result.exceedance,
                 "reason_code": result.reason_code,
                 "evaluated_at": datetime.now(timezone.utc),
             }
             statement = insert(table).values(**values)
+            update_values = {key: value for key, value in values.items() if key not in {"report_date", "branch_key"}}
+            if areal_prediction_by_branch is None:
+                for key in ("predicted_areal_consumption", "actual_areal_consumption", "prediction_absolute_error_percent"):
+                    update_values.pop(key)
             conn.execute(statement.on_conflict_do_update(
                 index_elements=[table.c.report_date, table.c.branch_key],
-                set_={key: value for key, value in values.items() if key not in {"report_date", "branch_key"}},
+                set_=update_values,
             ))
     return results

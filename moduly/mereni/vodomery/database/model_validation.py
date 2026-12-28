@@ -41,6 +41,15 @@ def ensure_vodomery_model_validation_tables() -> None:
         )
 
 
+def read_active_vodomery_model_version(session, *, default: int) -> int:
+    """Read the runtime selection using only the caller's transaction."""
+    selected = session.execute(text(
+        "SELECT selected_model_version FROM monitoring.vodomery_model_selection_runs "
+        "ORDER BY created_at DESC, id DESC LIMIT 1"
+    )).scalar_one_or_none()
+    return default if selected is None else int(selected)
+
+
 def get_active_vodomery_model_version(*, session=None, default: int = 1) -> int:
     ensure_vodomery_model_validation_tables()
     owns_connection = session is None
@@ -49,19 +58,7 @@ def get_active_vodomery_model_version(*, session=None, default: int = 1) -> int:
         db_session = ENGINE_PG.connect()
 
     try:
-        selected_model_version = db_session.execute(
-            text(
-                """
-                SELECT selected_model_version
-                FROM monitoring.vodomery_model_selection_runs
-                ORDER BY created_at DESC, id DESC
-                LIMIT 1
-                """
-            )
-        ).scalar_one_or_none()
-        if selected_model_version is None:
-            return default
-        return int(selected_model_version)
+        return read_active_vodomery_model_version(db_session, default=default)
     finally:
         if owns_connection:
             db_session.close()

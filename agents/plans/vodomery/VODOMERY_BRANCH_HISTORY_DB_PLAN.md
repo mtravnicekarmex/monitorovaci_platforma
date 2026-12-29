@@ -6,6 +6,19 @@ Purpose: future plan for replacing the hand-maintained water branch membership
 history in `moduly/mereni/vodomery/SCVK/historie_vetve.py` with an auditable
 PostgreSQL source of truth in schema `monitoring`.
 
+## Two history layers — 2026-12-29
+
+The [revised design and regression cases](VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md)
+supersede the original row-trigger proposal and its acceptance criteria.
+Keep an independent valve event log for leak and reading investigations,
+including physical interventions without a GIS flag change. Derive billing
+membership intervals only from confirmed changes after a complete operation.
+Test both a zero-change event (97) and a grouped transfer (390 and 63).
+The [SQLAlchemy proposal](VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md#návrh-sqlalchemy-20-pro-budoucí-implementaci-2026-12-29)
+separates physical event time, effective time and database insertion time.
+Network topology history is out of scope. Automatic writes and billing
+cutover remain deferred.
+
 ## Deferred topology and aggregation work — 2026-11-13
 
 The user deferred the broader change to a dedicated future effort. Its scope
@@ -222,6 +235,12 @@ Validation:
 
 ### Phase 3 - Trigger-driven change capture from `vodovodni_uzly`
 
+**2026-12-28 revision.** The original row-level proposal below is historical.
+Use the [revised topology plan](VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md)
+for valve operations, meter roles and the December regression cases.
+Compare final assignments after the existing network recomputation completes.
+Its intermediate resets must never create membership intervals.
+
 Add PostgreSQL trigger logic on `vodovodni_uzly` for rows where
 `typ = 'vodoměr'`.
 
@@ -294,8 +313,9 @@ Compatibility strategy:
 - New monitoring table exists and passes constraints.
 - Migrated DB history matches `historie_vetve.py` for all current branch
   intervals.
-- Trigger rejects `typ = 'vodoměr'` rows with null branch.
-- Trigger creates and closes membership intervals correctly on branch changes.
+- Valve interventions remain traceable even when membership is unchanged.
+- Only confirmed assignment changes create intervals linked to the operation.
+  Ambiguous results are flagged for review without overwriting history.
 - Dashboard branch overview matches previous output for reviewed historical
   dates.
 - Daily/weekly/monthly branch reports match previous output for reviewed

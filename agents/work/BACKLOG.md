@@ -55,6 +55,15 @@ session notes.
 
 ## VOD-BRANCH-DB-001 - Move SCVK branch history from Python to PostgreSQL
 
+- 2026-12-29: [Two history layers](../plans/vodomery/VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md).
+  Retain every valve intervention for diagnostics. Derive billing intervals
+  only for confirmed meter assignment changes after each completed operation.
+
+- 2026-12-28: [Revised GIS and meter role plan](../plans/vodomery/VODOMERY_BRANCH_METER_TOPOLOGY_2026-11-13.md).
+  History capture remains deferred. Verify the B fire and service connections
+  and replay the December valve changes before enabling automatic history.
+  Separate meter role from parent and inclusion in totals.
+
 - 2026-11-13: Defer the broader topology and aggregation redesign. Extend the
   existing branch-history work to distinguish time-valid branch membership,
   upstream/downstream meter relationships and inclusion in branch totals.
@@ -73,19 +82,18 @@ session notes.
 - Intent: replace the hand-maintained Python interval lists in
   `historie_vetve.py` with an auditable PostgreSQL source of truth in
   `monitoring`.
-- Expected shape: create `monitoring.vodomery_branch_membership_history`,
-  migrate current intervals exactly, capture future changes from
-  `vodovodni_uzly.větev` for `typ='vodoměr'`, and switch application
-  consumers through one shared service layer.
+- Expected shape: link derived intervals to valve operations. Record physical
+  and database insertion times separately. Keep only the current GIS network.
+  Preserve existing `monitoring.historie_vetvi_scvk` totals and
+  historical boundaries through a shared lookup service.
 - Initial consumers to review: `Přehled větve`, daily/weekly/monthly branch
   reports, scheduler prediction-limit alerts, and any branch allocation or
   billing summary code.
 - Safety notes: preserve interval boundaries exactly, build parity checks
   against `ziskej_vetev_*`, and do not switch billing calculations until a
   separate before/after comparison and billing redesign are reviewed.
-- Next safe step: resolve the mapping between `vodovodni_uzly` rows and
-  measurement `identifikace`, then prepare the table DDL and migration parity
-  tests.
+- Next safe step: define initial valve positions and QGIS event entry,
+  then replay the 2026-12-29 interventions at 11:30 and 11:40 separately.
 
 ## METER-REPLACEMENT-001 - Authoritative meter replacement table
 

@@ -13,15 +13,22 @@ from decimal import Decimal
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKBElement
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, Computed, Date, DateTime, FetchedValue, Float, ForeignKeyConstraint,
-    Identity, Index, Integer, Numeric, REAL, SmallInteger, String, Text, Unicode, UniqueConstraint, text,
+    BigInteger, Boolean, CheckConstraint, Computed, Date, DateTime, FetchedValue, Float, ForeignKey, ForeignKeyConstraint,
+    Identity, Index, Integer, Numeric, REAL, PrimaryKeyConstraint, SmallInteger, String, Text, Unicode, UniqueConstraint, literal_column, text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, DOUBLE_PRECISION
+from sqlalchemy.dialects.postgresql import ARRAY, DOUBLE_PRECISION, JSONB, ExcludeConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column, relationship
 
 
 ROOM_CODE_EXPRESSION = 'evidence.kod_mistnosti(budova, "místnost")'
 PIPE_LENGTH_EXPRESSION = "postgis.st_length(postgis.st_transform(geom, 4326)::postgis.geography)"
+
+
+ELEKTRINA_DOKLAD_DELKY_CHECK = (
+    "(dolozena_delka_m IS NULL AND delka_podklad IS NULL) OR"
+    " (dolozena_delka_m IS NOT NULL AND dolozena_delka_m > 0"
+    " AND dolozena_delka_m <> 'NaN'::numeric AND nullif(btrim(delka_podklad), '') IS NOT NULL)"
+)
 
 
 def _physical_room_fk(room_column="místnost"):
@@ -720,6 +727,10 @@ class EvidenceRozvodoveSkrine(Base):
         Text, Computed("'rozvodova_skrin'::text", persisted=True)
     )
     privody: Mapped[list[EvidenceElektrinaVedeni]] = relationship(
+        primaryjoin=(
+            'and_(EvidenceRozvodoveSkrine.node_id == EvidenceElektrinaVedeni.end_skrin_node_id, '
+            'EvidenceElektrinaVedeni.vyrazeno_dne.is_(None))'
+        ),
         foreign_keys='EvidenceElektrinaVedeni.end_skrin_node_id',
         order_by='EvidenceElektrinaVedeni.fid',
         viewonly=True,
@@ -817,12 +828,29 @@ class EvidenceElektrinaVedeni(Base):
         Index('elektrina_vedeni_jisteni_idx', 'jisteni'),
         Index(
             'elektrina_vedeni_jediny_privod_idx', 'end_node_id', unique=True,
-            postgresql_where=text("end_typ IN ('koncove_zarizeni', 'jisteni')"),
+            postgresql_where=text("vyrazeno_dne IS NULL AND end_typ IN ('koncove_zarizeni', 'jisteni')"),
         ),
         Index(
             'elektrina_vedeni_jisteni_vyvod_idx', 'start_node_id', unique=True,
-            postgresql_where=text("start_typ = 'jisteni'"),
+            postgresql_where=text("vyrazeno_dne IS NULL AND start_typ = 'jisteni'"),
         ),
+        Index('elektrina_vedeni_uzemi_idx', 'uzemi_fid'),
+        Index('elektrina_vedeni_pridani_idx', 'pridani_zmena_fid'),
+        Index('elektrina_vedeni_odebrani_idx', 'odebrani_zmena_fid'),
+        CheckConstraint("napeti_kv > 0 AND napeti_kv <> 'NaN'::numeric", name='elektrina_vedeni_napeti_check'),
+        CheckConstraint("druh_vedeni IN ('venkovni', 'kabelove')", name='elektrina_vedeni_druh_check'),
+        CheckConstraint(
+            "(rok_uvedeni IS NULL OR (uvedeno_dne IS NULL AND rok_uvedeni BETWEEN 1800 AND 9999))"
+            " AND (NOT stari_odhad OR ((rok_uvedeni IS NOT NULL OR uvedeno_dne IS NOT NULL)"
+            " AND nullif(btrim(stari_podklad), '') IS NOT NULL))",
+            name='elektrina_vedeni_stari_check',
+        ),
+        CheckConstraint(
+            "(uvedeno_dne IS NULL OR vyrazeno_dne >= uvedeno_dne)"
+            " AND (rok_uvedeni IS NULL OR extract(year FROM vyrazeno_dne) >= rok_uvedeni)",
+            name='elektrina_vedeni_data_check',
+        ),
+        CheckConstraint(ELEKTRINA_DOKLAD_DELKY_CHECK, name='elektrina_vedeni_delka_podklad_check'),
         {'schema': 'evidence'},
     )
     fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -846,8 +874,157 @@ class EvidenceElektrinaVedeni(Base):
     )
     jisteni: Mapped[int | None] = mapped_column(
         BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue(),
-        comment='Node_id nejbližšího jištění, pokud se shoduje na všech evidovaných trasách. Jinak NULL.',
+        comment='Node_id shodného nejbližšího jištění na všech živých trasách. U vyřazeného kabelu se již nepřepočítává.',
     )
+
+    uzemi_fid: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_uzemi.fid'))
+    napeti_kv: Mapped[Decimal | None] = mapped_column(Numeric(9, 3))
+    druh_vedeni: Mapped[str | None] = mapped_column(Text)
+    uvedeno_dne: Mapped[date | None] = mapped_column(Date)
+    rok_uvedeni: Mapped[int | None] = mapped_column(SmallInteger)
+    stari_odhad: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
+    stari_podklad: Mapped[str | None] = mapped_column(Text)
+    vyrazeno_dne: Mapped[date | None] = mapped_column(Date)
+    dolozena_delka_m: Mapped[Decimal | None] = mapped_column(Numeric(12, 3))
+    delka_podklad: Mapped[str | None] = mapped_column(Text)
+    pridani_zmena_fid: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_zmeny.fid'))
+    odebrani_zmena_fid: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_zmeny.fid'))
+
+
+class EvidenceElektrinaUzemi(Base):
+    __tablename__ = 'elektrina_uzemi'
+    __table_args__ = (
+        UniqueConstraint('id_uzemi', name='elektrina_uzemi_id_key'),
+        {'schema': 'evidence'},
+    )
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    nazev: Mapped[str] = mapped_column(Text)
+    drzitel_licence: Mapped[str] = mapped_column(Text)
+    evidencni_cislo: Mapped[str] = mapped_column(Text)
+    id_uzemi: Mapped[str] = mapped_column(Text)
+
+
+class EvidenceElektrinaZmeny(Base):
+    __tablename__ = 'elektrina_zmeny'
+    __table_args__ = (
+        Index('elektrina_zmeny_uzemi_datum_idx', 'uzemi_fid', 'datum'),
+        CheckConstraint("zmena_kapacity_mwe <> 'NaN'::numeric", name='elektrina_zmeny_kapacita_check'),
+        {'schema': 'evidence'},
+    )
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    uzemi_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_uzemi.fid'))
+    datum: Mapped[date] = mapped_column(Date)
+    popis: Mapped[str] = mapped_column(Text)
+    zmena_kapacity_mwe: Mapped[Decimal | None] = mapped_column(Numeric(14, 5))
+    podklad: Mapped[str | None] = mapped_column(Text)
+
+
+class EvidenceElektrinaTrafostanice(Base):
+    __tablename__ = 'elektrina_trafostanice'
+    __table_args__ = (
+        UniqueConstraint('uzemi_fid', 'oznaceni', name='elektrina_ts_oznaceni_key'),
+        CheckConstraint(
+            "vstupni_napeti_kv > 0 AND vstupni_napeti_kv <> 'NaN'::numeric"
+            " AND vystupni_napeti_kv > 0 AND vystupni_napeti_kv <> 'NaN'::numeric",
+            name='elektrina_ts_napeti_check',
+        ),
+        CheckConstraint('vyrazeno_dne >= uvedeno_dne', name='elektrina_ts_data_check'),
+        {'schema': 'evidence'},
+    )
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    uzemi_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_uzemi.fid'))
+    oznaceni: Mapped[str] = mapped_column(Text)
+    vstupni_napeti_kv: Mapped[Decimal | None] = mapped_column(Numeric(9, 3))
+    vystupni_napeti_kv: Mapped[Decimal | None] = mapped_column(Numeric(9, 3))
+    uvedeno_dne: Mapped[date | None] = mapped_column(Date)
+    vyrazeno_dne: Mapped[date | None] = mapped_column(Date)
+
+
+class EvidenceElektrinaFyzickeTrasy(Base):
+    __tablename__ = 'elektrina_trasy'
+    __table_args__ = (
+        CheckConstraint(ELEKTRINA_DOKLAD_DELKY_CHECK, name='elektrina_trasy_delka_podklad_check'),
+        Index('elektrina_trasy_geom_idx', 'geom', postgresql_using='gist'),
+        {'schema': 'evidence'},
+    )
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    oznaceni: Mapped[str] = mapped_column(Text)
+    geom: Mapped[WKBElement] = mapped_column(Geometry('LINESTRING', srid=3857, spatial_index=False))
+    delka: Mapped[float | None] = mapped_column(DOUBLE_PRECISION, Computed(PIPE_LENGTH_EXPRESSION, persisted=True))
+    dolozena_delka_m: Mapped[Decimal | None] = mapped_column(Numeric(12, 3))
+    delka_podklad: Mapped[str | None] = mapped_column(Text)
+
+
+class EvidenceElektrinaVedeniTrasy(Base):
+    __tablename__ = 'elektrina_vedeni_trasy'
+    __table_args__ = (
+        PrimaryKeyConstraint('vedeni_fid', 'trasa_fid', name='elektrina_vedeni_trasy_pkey'),
+        UniqueConstraint('vedeni_fid', 'poradi', name='elektrina_vedeni_trasy_poradi_key'),
+        CheckConstraint('poradi > 0', name='elektrina_vedeni_trasy_poradi_check'),
+        Index('elektrina_vedeni_trasy_trasa_idx', 'trasa_fid'),
+        {'schema': 'evidence'},
+    )
+    vedeni_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_vedeni.fid'))
+    trasa_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_trasy.fid'))
+    poradi: Mapped[int] = mapped_column(Integer)
+
+
+class EvidenceElektrinaVedeniTs(Base):
+    __tablename__ = 'elektrina_vedeni_ts'
+    __table_args__ = (
+        CheckConstraint('platnost_do > platnost_od', name='elektrina_vedeni_ts_data_check'),
+        ExcludeConstraint(
+            (literal_column("numrange(vedeni_fid::numeric, vedeni_fid::numeric, '[]')"), '&&'),
+            (literal_column("daterange(platnost_od, platnost_do, '[)')"), '&&'),
+            using='gist', name='elektrina_vedeni_ts_bez_prekryvu',
+        ),
+        Index('elektrina_vedeni_ts_vedeni_idx', 'vedeni_fid'),
+        Index('elektrina_vedeni_ts_ts_idx', 'ts_fid'),
+        {'schema': 'evidence'},
+    )
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    vedeni_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_vedeni.fid'))
+    ts_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_trafostanice.fid'))
+    platnost_od: Mapped[date] = mapped_column(Date)
+    platnost_do: Mapped[date | None] = mapped_column(Date)
+
+
+class EvidenceElektrinaVykazOm(Base):
+    __tablename__ = 'elektrina_vykaz_om'
+    __table_args__ = (
+        PrimaryKeyConstraint('uzemi_fid', 'rok', 'napeti_kv', name='elektrina_vykaz_om_pkey'),
+        CheckConstraint(
+            "rok BETWEEN 1800 AND 9999 AND napeti_kv > 0 AND napeti_kv <> 'NaN'::numeric AND pocet_om >= 0",
+            name='elektrina_vykaz_om_hodnoty_check',
+        ),
+        {'schema': 'evidence'},
+    )
+    uzemi_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_uzemi.fid'))
+    rok: Mapped[int] = mapped_column(SmallInteger)
+    napeti_kv: Mapped[Decimal] = mapped_column(Numeric(9, 3))
+    pocet_om: Mapped[int] = mapped_column(Integer)
+    podklad: Mapped[str] = mapped_column(Text)
+
+
+class EvidenceElektrinaVykazy(Base):
+    __tablename__ = 'elektrina_vykazy'
+    __table_args__ = (
+        UniqueConstraint('uzemi_fid', 'typ', 'rok', 'verze', name='elektrina_vykazy_verze_key'),
+        CheckConstraint(
+            "typ IN ('ERU-E4', '12-L', 'kvalita_udrzba') AND rok BETWEEN 1800 AND 9999 AND verze > 0",
+            name='elektrina_vykazy_identita_check',
+        ),
+        CheckConstraint("jsonb_typeof(obsah) = 'object'", name='elektrina_vykazy_obsah_check'),
+        {'schema': 'evidence'},
+    )
+    fid: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    uzemi_fid: Mapped[int] = mapped_column(BigInteger, ForeignKey('evidence.elektrina_uzemi.fid'))
+    typ: Mapped[str] = mapped_column(Text)
+    rok: Mapped[int] = mapped_column(SmallInteger)
+    verze: Mapped[int] = mapped_column(Integer)
+    metodika: Mapped[str] = mapped_column(Text)
+    obsah: Mapped[dict] = mapped_column(JSONB)
+    podklad: Mapped[str | None] = mapped_column(Text)
 
 
 class EvidenceElektrinaTrasy(Base):
